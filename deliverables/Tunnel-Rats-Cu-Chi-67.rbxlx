@@ -443,65 +443,10 @@ CU CHI — 1967</string>
 					<CoordinateFrame name="CFrame"><X>-154</X><Y>6</Y><Z>-15.75</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
 					<Color3uint8 name="Color3uint8">4282922532</Color3uint8>
 					<token name="Material">528</token>
+					<bool name="CanQuery">true</bool>
 					<BinaryString name="AttributesSerialize">AQAAAAwAAABTZWxlY3RlZE1vZGUCBwAAAEZyaWVuZHM=</BinaryString>
 					<BinaryString name="Tags">TG9iYnlNb2RlQm9hcmQ=</BinaryString>
 				</Properties>
-				<Item class="SurfaceGui" referent="RBX0000000000000000000000000000009C">
-					<Properties>
-						<string name="Name">ModeGui</string>
-						<float name="LightInfluence">0.2</float>
-						<token name="SizingMode">1</token>
-						<token name="Face">2</token>
-						<float name="PixelsPerStud">40</float>
-						<BinaryString name="AttributesSerialize"></BinaryString>
-						<BinaryString name="Tags"></BinaryString>
-					</Properties>
-					<Item class="TextLabel" referent="RBX0000000000000000000000000000009D">
-						<Properties>
-							<string name="Name">Title</string>
-							<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
-							<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
-							<float name="BackgroundTransparency">1</float>
-							<string name="Text">РЕЖИМ ИГРЫ</string>
-							<bool name="TextScaled">true</bool>
-							<UDim2 name="Size"><XS>1</XS><XO>0</XO><YS>0.3</YS><YO>0</YO></UDim2>
-							<BinaryString name="AttributesSerialize"></BinaryString>
-							<BinaryString name="Tags"></BinaryString>
-						</Properties>
-					</Item>
-					<Item class="TextButton" referent="RBX0000000000000000000000000000009E">
-						<Properties>
-							<string name="Name">FriendsButton</string>
-							<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
-							<string name="Text">С ДРУЗЬЯМИ</string>
-							<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
-							<UDim2 name="Position"><XS>0.05</XS><XO>0</XO><YS>0.38</YS><YO>0</YO></UDim2>
-							<bool name="TextScaled">true</bool>
-							<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
-							<int name="BorderSizePixel">0</int>
-							<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
-							<bool name="Modal">false</bool>
-							<BinaryString name="AttributesSerialize"></BinaryString>
-							<BinaryString name="Tags"></BinaryString>
-						</Properties>
-					</Item>
-					<Item class="TextButton" referent="RBX0000000000000000000000000000009F">
-						<Properties>
-							<string name="Name">PublicButton</string>
-							<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
-							<string name="Text">ПУБЛИЧНАЯ</string>
-							<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
-							<UDim2 name="Position"><XS>0.53</XS><XO>0</XO><YS>0.38</YS><YO>0</YO></UDim2>
-							<bool name="TextScaled">true</bool>
-							<Color3 name="BackgroundColor3"><R>0.22745098039215686</R><G>0.24313725490196078</G><B>0.1568627450980392</B></Color3>
-							<int name="BorderSizePixel">0</int>
-							<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
-							<bool name="Modal">false</bool>
-							<BinaryString name="AttributesSerialize"></BinaryString>
-							<BinaryString name="Tags"></BinaryString>
-						</Properties>
-					</Item>
-				</Item>
 			</Item>
 			<Item class="Part" referent="RBX000000000000000000000000000000A0">
 				<Properties>
@@ -49375,6 +49320,17 @@ local function label(parent: Instance, name: string, value: string, position: UD
 	}, parent) :: TextLabel
 end
 
+local function connectButton(button: GuiButton, callback: () -> ())
+	-- Activated supports mouse, touch and gamepad activation.  Keep a mouse-only
+	-- fallback for lightweight Studio/mock environments without GuiButton events.
+	local activated = button.Activated
+	if activated then
+		activated:Connect(callback)
+	else
+		button.MouseButton1Click:Connect(callback)
+	end
+end
+
 local function button(parent: Instance, name: string, value: string, position: UDim2, size: UDim2, color: Color3?, textSize: number?): TextButton
 	local result = make("TextButton", {
 		Name = name,
@@ -49384,6 +49340,7 @@ local function button(parent: Instance, name: string, value: string, position: U
 		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		AutoButtonColor = true,
+		Active = true,
 		Text = value,
 		TextColor3 = PAPER,
 		TextSize = textSize or 16,
@@ -49562,7 +49519,7 @@ function ClientUI.Create(context: any): any
 		languageButton.LayoutOrder = index
 		languageButtons[languageInfo.Code] = languageButton
 		local languageCode = languageInfo.Code
-		languageButton.MouseButton1Click:Connect(function()
+		connectButton(languageButton, function()
 			chooseLanguage(languageCode)
 		end)
 	end
@@ -49649,10 +49606,10 @@ function ClientUI.Create(context: any): any
 			AmbientBrightness = 0.05, ColorSaturation = 0.05, ColorContrast = 0.05, CameraShake = 0.05,
 		}
 		local step = steps[key] or 0.05
-		minus.MouseButton1Click:Connect(function()
+		connectButton(minus, function()
 			changeNumber(key, -step)
 		end)
-		plus.MouseButton1Click:Connect(function()
+		connectButton(plus, function()
 			changeNumber(key, step)
 		end)
 		value.FocusLost:Connect(function(enterPressed)
@@ -49683,7 +49640,7 @@ function ClientUI.Create(context: any): any
 		local help = label(row, "Help", translated(labelKey .. "Help"), UDim2.new(0, 10, 0, 31), UDim2.new(0.62, -10, 0, 32), 11, KHAKI)
 		setKey(help, labelKey .. "Help")
 		local toggle = button(row, "Toggle", "", UDim2.new(0.68, 0, 0.5, -16), UDim2.new(0.28, 0, 0, 32), DARK, 14)
-		toggle.MouseButton1Click:Connect(function()
+		connectButton(toggle, function()
 			settings[key] = not settings[key]
 			commit()
 		end)
@@ -49710,7 +49667,7 @@ function ClientUI.Create(context: any): any
 		for choiceIndex, quality in ipairs({ "Low", "Medium", "High" }) do
 			local choice = button(row, quality, translated(quality:lower()), UDim2.new(0.53, (choiceIndex - 1) * 74, 0.5, -15), UDim2.new(0, 68, 0, 30), DARK, 12)
 			local qualityName = quality
-			choice.MouseButton1Click:Connect(function()
+			connectButton(choice, function()
 				settings.Quality = qualityName
 				commit()
 			end)
@@ -49742,24 +49699,24 @@ function ClientUI.Create(context: any): any
 	local status = label(footer, "Status", "", UDim2.new(0.54, 0, 0, 0), UDim2.new(0.46, 0, 0, 32), 13, KHAKI)
 	local footerHelp = label(footer, "FooterHelp", translated("settingsFooterHelp"), UDim2.new(0, 0, 0, 39), UDim2.new(1, 0, 0, 34), 11, KHAKI)
 	setKey(footerHelp, "settingsFooterHelp")
-	saveButton.MouseButton1Click:Connect(function()
+	connectButton(saveButton, function()
 		settingsSave:FireServer(settings)
 		status.Text = translated("saved")
 	end)
-	resetButton.MouseButton1Click:Connect(function()
+	connectButton(resetButton, function()
 		local selectedLanguage = settings.Language
 		settings = Shared.SanitizeSettings(nil, Shared.DEFAULTS)
 		settings.Language = selectedLanguage
 		commit()
 	end)
-	closeButton.MouseButton1Click:Connect(function()
+	connectButton(closeButton, function()
 		settingsOpen = false
 		layer.Visible = false
 		if context.OnSettingsClosed then
 			context.OnSettingsClosed()
 		end
 	end)
-	launcher.MouseButton1Click:Connect(function()
+	connectButton(launcher, function()
 		api.ToggleSettings()
 	end)
 
@@ -49799,7 +49756,7 @@ function ClientUI.Create(context: any): any
 		local choice = button(splashButtons, "Language_" .. languageInfo.Code, languageInfo.Native, UDim2.new(0, 0, 0, 0), UDim2.new(0.16, -6, 1, 0), DARK, 14)
 		choice.LayoutOrder = index
 		local languageCode = languageInfo.Code
-		choice.MouseButton1Click:Connect(function()
+		connectButton(choice, function()
 			chooseLanguage(languageCode)
 		end)
 	end
@@ -49823,12 +49780,12 @@ function ClientUI.Create(context: any): any
 	local lobbyGui = playerGui:FindFirstChild("LobbyUI") or playerGui:WaitForChild("LobbyUI", 5)
 	local rolePanel: Frame? = nil
 	local function connectModeButton(modeButton: Instance?, mode: string)
-		if not modeButton or not modeButton:IsA("TextButton")
+		if not modeButton or not (modeButton:IsA("TextButton") or modeButton:IsA("ImageButton"))
 			or modeButton:GetAttribute("TunnelRatsModeConnected") == true then
 			return
 		end
 		modeButton:SetAttribute("TunnelRatsModeConnected", true)
-		modeButton.MouseButton1Click:Connect(function()
+		connectButton(modeButton :: GuiButton, function()
 			modeRequest:FireServer(mode)
 		end)
 	end
@@ -49854,13 +49811,13 @@ function ClientUI.Create(context: any): any
 			setKey(roleButton, roleKey)
 			roleButtons[role] = roleButton
 			local roleName = role
-			roleButton.MouseButton1Click:Connect(function()
+			connectButton(roleButton, function()
 				roleRequest:FireServer(roleName)
 			end)
 		end
 		local readyButton = lobbyGui:FindFirstChild("ReadyButton", true)
-		if readyButton and readyButton:IsA("TextButton") then
-			readyButton.MouseButton1Click:Connect(function()
+		if readyButton and (readyButton:IsA("TextButton") or readyButton:IsA("ImageButton")) then
+			connectButton(readyButton :: GuiButton, function()
 				readyRequest:FireServer(player:GetAttribute("TunnelRatsReady") ~= true)
 			end)
 		end
@@ -49869,21 +49826,31 @@ function ClientUI.Create(context: any): any
 		end
 	end
 
-	-- The authored lobby also has SurfaceGui buttons on ModeBoard.  They are
-	-- separate instances from LobbyUI, so wire them explicitly as well.
-	local worldLobby = Workspace:FindFirstChild("Map_Lobby")
-	if worldLobby then
-		for _, descendant in ipairs(worldLobby:GetDescendants()) do
-			if descendant:IsA("TextButton") then
-				if descendant.Name == "FriendsButton" then
-					connectModeButton(descendant, "Friends")
-				elseif descendant.Name == "PublicButton" then
-					connectModeButton(descendant, "Public")
+	-- SurfaceGui buttons can live in Workspace in older places, or in PlayerGui
+	-- after the injector relocates them for Roblox input delivery.  Walk both
+	-- locations; the connection attribute prevents duplicate handlers.
+	local function connectSurfaceModeButtons(root: Instance)
+		for _, descendant in ipairs(root:GetDescendants()) do
+			if descendant:IsA("SurfaceGui") then
+				for _, child in ipairs(descendant:GetDescendants()) do
+					if child:IsA("TextButton") or child:IsA("ImageButton") then
+						descendant.Active = true
+						if child.Name == "FriendsButton" then
+							connectModeButton(child, "Friends")
+						elseif child.Name == "PublicButton" then
+							connectModeButton(child, "Public")
+						end
+					end
 				end
 			end
 		end
+	end
+	local worldLobby = Workspace:FindFirstChild("Map_Lobby")
+	if worldLobby then
+		connectSurfaceModeButtons(worldLobby)
 		localizeRoot(worldLobby)
 	end
+	connectSurfaceModeButtons(playerGui)
 	if lobbyGui then
 		local controlsHelp = label(lobbyGui, "ControlsHelp", translated("lobbyControlsHelp"), UDim2.new(1, -420, 0, 20), UDim2.new(0, 388, 0, 58), 12, KHAKI)
 		setKey(controlsHelp, "lobbyControlsHelp")
@@ -49891,8 +49858,8 @@ function ClientUI.Create(context: any): any
 
 	local endingGui = playerGui:FindFirstChild("EndingScreenUI") or playerGui:WaitForChild("EndingScreenUI", 5)
 	local returnButton = endingGui and endingGui:FindFirstChild("ReturnToLobbyButton", true)
-	if returnButton and returnButton:IsA("TextButton") then
-		returnButton.MouseButton1Click:Connect(function()
+	if returnButton and (returnButton:IsA("TextButton") or returnButton:IsA("ImageButton")) then
+		connectButton(returnButton :: GuiButton, function()
 			returnRequest:FireServer()
 		end)
 	end
@@ -57336,16 +57303,17 @@ return {
 					<UDim2 name="Size"><XS>0</XS><XO>6</XO><YS>0</YS><YO>6</YO></UDim2>
 					<Vector2 name="AnchorPoint"><X>0.5</X><Y>0.5</Y></Vector2>
 					<int name="ZIndex">10</int>
+					<bool name="Active">false</bool>
 					<BinaryString name="AttributesSerialize"></BinaryString>
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 				<Item class="UICorner" referent="RBX00000000000000000000000000001164">
 					<Properties>
 						<string name="Name">UICorner</string>
-						<UDim name="BottomLeftRadius"><S>0</S><O>2</O></UDim>
-						<UDim name="BottomRightRadius"><S>0</S><O>2</O></UDim>
-						<UDim name="TopLeftRadius"><S>0</S><O>2</O></UDim>
-						<UDim name="TopRightRadius"><S>0</S><O>2</O></UDim>
+						<UDim name="BottomLeftRadius"><S>0</S><O>3</O></UDim>
+						<UDim name="BottomRightRadius"><S>0</S><O>3</O></UDim>
+						<UDim name="TopLeftRadius"><S>0</S><O>3</O></UDim>
+						<UDim name="TopRightRadius"><S>0</S><O>3</O></UDim>
 						<BinaryString name="AttributesSerialize"></BinaryString>
 						<BinaryString name="Tags"></BinaryString>
 					</Properties>
@@ -58679,6 +58647,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAQAAAAgAAABNYXJrVHlwZQIFAAAAQXJyb3c=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58740,6 +58709,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAgAAAAgAAABNYXJrVHlwZQIFAAAAQ3Jvc3M=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58801,6 +58771,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEAwAAAAgAAABNYXJrVHlwZQIFAAAAU2t1bGw=</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -58862,6 +58833,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0</XS><XO>77</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize">AgAAAAYAAABIb3RrZXkEBAAAAAgAAABNYXJrVHlwZQIEAAAAU2FmZQ==</BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -59388,6 +59360,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.5</XS><XO>-4</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -59416,6 +59389,7 @@ return {
 							<int name="BorderSizePixel">0</int>
 							<UDim2 name="Size"><XS>0.5</XS><XO>-4</XO><YS>1</YS><YO>0</YO></UDim2>
 							<bool name="Modal">false</bool>
+							<bool name="Active">true</bool>
 							<BinaryString name="AttributesSerialize"></BinaryString>
 							<BinaryString name="Tags"></BinaryString>
 						</Properties>
@@ -59445,6 +59419,7 @@ return {
 						<int name="BorderSizePixel">0</int>
 						<UDim2 name="Size"><XS>1</XS><XO>-40</XO><YS>0</YS><YO>52</YO></UDim2>
 						<bool name="Modal">false</bool>
+						<bool name="Active">true</bool>
 						<BinaryString name="AttributesSerialize">AQAAAAUAAABSZWFkeQMA</BinaryString>
 						<BinaryString name="Tags"></BinaryString>
 					</Properties>
@@ -59725,6 +59700,7 @@ return {
 						<int name="BorderSizePixel">0</int>
 						<UDim2 name="Size"><XS>0</XS><XO>300</XO><YS>0</YS><YO>50</YO></UDim2>
 						<bool name="Modal">false</bool>
+						<bool name="Active">true</bool>
 						<BinaryString name="AttributesSerialize">AQAAAAYAAABBY3Rpb24CDQAAAFJldHVyblRvTG9iYnk=</BinaryString>
 						<BinaryString name="Tags"></BinaryString>
 					</Properties>
@@ -59799,6 +59775,67 @@ return {
 						<BinaryString name="Tags">RW5kaW5nRGF0YQ==</BinaryString>
 					</Properties>
 				</Item>
+			</Item>
+		</Item>
+		<Item class="SurfaceGui" referent="RBX0000000000000000000000000000009C">
+			<Properties>
+				<string name="Name">ModeGui</string>
+				<float name="LightInfluence">0.2</float>
+				<token name="SizingMode">1</token>
+				<token name="Face">2</token>
+				<float name="PixelsPerStud">40</float>
+				<bool name="Active">true</bool>
+				<Ref name="Adornee">RBX0000000000000000000000000000009B</Ref>
+				<bool name="ResetOnSpawn">false</bool>
+				<BinaryString name="AttributesSerialize"></BinaryString>
+				<BinaryString name="Tags"></BinaryString>
+			</Properties>
+			<Item class="TextLabel" referent="RBX0000000000000000000000000000009D">
+				<Properties>
+					<string name="Name">Title</string>
+					<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
+					<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
+					<float name="BackgroundTransparency">1</float>
+					<string name="Text">РЕЖИМ ИГРЫ</string>
+					<bool name="TextScaled">true</bool>
+					<UDim2 name="Size"><XS>1</XS><XO>0</XO><YS>0.3</YS><YO>0</YO></UDim2>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
+			</Item>
+			<Item class="TextButton" referent="RBX0000000000000000000000000000009E">
+				<Properties>
+					<string name="Name">FriendsButton</string>
+					<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
+					<string name="Text">С ДРУЗЬЯМИ</string>
+					<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
+					<UDim2 name="Position"><XS>0.05</XS><XO>0</XO><YS>0.38</YS><YO>0</YO></UDim2>
+					<bool name="TextScaled">true</bool>
+					<Color3 name="BackgroundColor3"><R>0.33725490196078434</R><G>0.35294117647058826</G><B>0.21176470588235294</B></Color3>
+					<int name="BorderSizePixel">0</int>
+					<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
+					<bool name="Modal">false</bool>
+					<bool name="Active">true</bool>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
+			</Item>
+			<Item class="TextButton" referent="RBX0000000000000000000000000000009F">
+				<Properties>
+					<string name="Name">PublicButton</string>
+					<Color3 name="TextColor3"><R>0.8470588235294118</R><G>0.7764705882352941</G><B>0.596078431372549</B></Color3>
+					<string name="Text">ПУБЛИЧНАЯ</string>
+					<Font name="FontFace"><Family><url>rbxasset://fonts/families/SpecialElite.json</url></Family><Weight>400</Weight><Style>Normal</Style></Font>
+					<UDim2 name="Position"><XS>0.53</XS><XO>0</XO><YS>0.38</YS><YO>0</YO></UDim2>
+					<bool name="TextScaled">true</bool>
+					<Color3 name="BackgroundColor3"><R>0.22745098039215686</R><G>0.24313725490196078</G><B>0.1568627450980392</B></Color3>
+					<int name="BorderSizePixel">0</int>
+					<UDim2 name="Size"><XS>0.42</XS><XO>0</XO><YS>0.5</YS><YO>0</YO></UDim2>
+					<bool name="Modal">false</bool>
+					<bool name="Active">true</bool>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
 			</Item>
 		</Item>
 	</Item>
@@ -62307,14 +62344,26 @@ requestTeamInventory.OnServerInvoke = function(player: Player): any
 	}
 end
 
-local function applyLookIntent(character: Model, input: any)
+local function applyLookIntent(character: Model, input: any, moving: boolean?)
+	-- The local camera is already smooth and independent of the avatar.  Do not
+	-- rewrite Neck motors during locomotion either: a replicated joint correction
+	-- can push the connected body through a wall or back to an older pose.
+	if moving == true or input.Moving == true then
+		return
+	end
 	if type(input.Yaw) == "number" then
 		local lookPitch = type(input.Pitch) == "number" and input.Pitch or 0
 		Character.ApplyLook(character, input.Yaw, lookPitch)
 	end
 end
 
-local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number)
+local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number, moving: boolean)
+	-- Never write the physics root while the avatar is walking.  Besides causing
+	-- visible snaps, root rotation changes the camera-relative movement basis and
+	-- can make the character appear to return to its previous position.
+	if moving then
+		return
+	end
 	local ok, currentYaw, currentPitch, currentRoll = pcall(function()
 		return root.CFrame:ToEulerAnglesYXZ()
 	end)
@@ -62357,6 +62406,10 @@ local function updateMovement(player: Player, deltaTime: number)
 	end
 	local state = stateFor(player)
 	local input = movementInput[player.UserId] or {}
+	-- Native AutoRotate and the server body-turn controller must not both write
+	-- HumanoidRootPart.  Leaving AutoRotate enabled makes walking fight the
+	-- camera-relative movement basis and can produce the old-position snap.
+	humanoid.AutoRotate = false
 	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
 	if gameState ~= "Playing" and gameState ~= "Lobby" then
 		if state.Crawling or state.Crouching or state.Sprinting then
@@ -62393,13 +62446,15 @@ local function updateMovement(player: Player, deltaTime: number)
 	else
 		state.Stamina = math.min(staminaMax, state.Stamina + configNumber("Movement", "StaminaRegenPerSecond", 12) * deltaTime)
 	end
+	local moveDirection = humanoid.MoveDirection
+	local physicallyMoving = input.Moving == true or (moveDirection and moveDirection.Magnitude or 0) > 0.1
 	if type(input.Yaw) == "number" then
-		turnBodyToward(character, root, input.Yaw, deltaTime)
+		turnBodyToward(character, root, input.Yaw, deltaTime, physicallyMoving)
 	end
-	if os.clock() - (state.LastDepenetrationCheck or 0) >= 0.5 then
-		state.LastDepenetrationCheck = os.clock()
-		Character.TryDepenetrate(character)
-	end
+	-- Depenetration is reserved for explicit spawn/placement paths.  Running it
+	-- every half second while walking can teleport a player through a wall or
+	-- back to an older position; normal locomotion must be left to the physics
+	-- engine and the client/server input intent.
 
 	-- Environment is sampled at the head.  Swimming changes movement even
 	-- while the server is enforcing the low crawl collision volume.
@@ -62435,7 +62490,7 @@ local function updateMovement(player: Player, deltaTime: number)
 	humanoid.CameraOffset = crawling and Vector3.new(0, -1.375, -0.5)
 		or crouching and Vector3.new(0, -0.6, -0.2)
 		or Vector3.new(0, 0, -0.45)
-	applyLookIntent(character, input)
+	applyLookIntent(character, input, physicallyMoving)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)
 	setAttribute(player, "TunnelRatsForcedCrawl", forcedCrawl)
@@ -62760,6 +62815,8 @@ local lastPistolEquipped = false
 local lastMouseLocation: Vector2? = nil
 local lastTouchPosition: Vector2? = nil
 local touchLookActive = false
+local cursorReleased = false
+local TAB_KEY = Enum.KeyCode and Enum.KeyCode.Tab or nil
 local mouseModeInitialized = false
 local previousFpsLookActive = false
 -- These are assigned below, after the input/UI helpers have been declared.
@@ -62858,6 +62915,9 @@ local function isFirstPersonArea(_root: BasePart?): boolean
 end
 
 local function setMouseMode()
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		cursorReleased = false
+	end
 	-- LockFirstPerson is a runtime setting, not a global StarterPlayer setting.
 	-- Opening a menu releases the pointer without switching the view back to an
 	-- orbit camera.  The custom camera remains in control of the actual view,
@@ -62865,25 +62925,34 @@ local function setMouseMode()
 	-- contract consistent.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local firstPersonArea = isFirstPersonArea(root)
-	local fpsLookActive = firstPersonArea and not blockingGameplayInput()
+	local fpsLookActive = firstPersonArea and not blockingGameplayInput() and not cursorReleased
 	-- Opening a menu releases the pointer, but must not silently switch
 	-- surface/tunnel gameplay (or the lobby) back to an orbit camera mode.
 	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
 	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
 	pcall(function()
-		player.CameraMode = firstPersonArea and cameraModeFirstPerson or cameraModeClassic
+		-- Native LockFirstPerson also owns the mouse lock.  Use it only while
+		-- the custom controller actually wants locked FPS input; menus and the
+		-- Tab-released cursor must be able to use ordinary GUI input instead.
+		player.CameraMode = firstPersonArea and fpsLookActive and cameraModeFirstPerson or cameraModeClassic
 		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = firstPersonArea and 0.5 or 12
 	end)
 	local touchDevice = UserInputService.TouchEnabled == true
 	local behavior = fpsLookActive and not touchDevice and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	local modeChanged = not mouseModeInitialized or previousFpsLookActive ~= fpsLookActive
-	if UserInputService.MouseBehavior ~= behavior then
-		UserInputService.MouseBehavior = behavior
-	end
-	UserInputService.MouseIconEnabled = not fpsLookActive
-	if modeChanged and not fpsLookActive then
-		-- Establish a baseline when returning to the free-cursor Lobby/menu.
+	pcall(function()
+		if UserInputService.MouseBehavior ~= behavior then
+			UserInputService.MouseBehavior = behavior
+		end
+	end)
+	pcall(function()
+		UserInputService.MouseIconEnabled = not fpsLookActive
+	end)
+	if modeChanged then
+		-- Never carry a cursor position from the previous camera mode into the
+		-- next one.  A stale absolute position otherwise looks like a large mouse
+		-- delta and makes the view jump back to the previous point.
 		lastMouseLocation = UserInputService:GetMouseLocation()
 		lastTouchPosition = nil
 		touchLookActive = false
@@ -62916,6 +62985,20 @@ end
 blockingGameplayInput = function(): boolean
 	local state = Workspace:GetAttribute("TunnelRatsGameState")
 	return blockingInput() or state ~= "Playing" or mapOpen or markOpen
+end
+
+-- Tab is an explicit cursor mode, not a second camera input.  While released,
+-- Mouse.Move supplies absolute deltas and visible buttons remain clickable;
+-- Tab again returns to the centered, locked first-person pointer.
+local function toggleCursorRelease()
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or blockingInput() then
+		return
+	end
+	cursorReleased = not cursorReleased
+	lastMouseLocation = UserInputService:GetMouseLocation()
+	lastTouchPosition = nil
+	touchLookActive = false
+	setMouseMode()
 end
 
 local function findTool(name: string, equippedOnly: boolean?): Tool?
@@ -63014,7 +63097,19 @@ local function sendMovement(force: boolean?)
 	lastMovementPush = now
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	local moveDirection = humanoid and humanoid.MoveDirection
+	local moving = moveDirection ~= nil and moveDirection.Magnitude > 0.1
+	-- MoveDirection can briefly be zero while the native camera is being
+	-- replaced.  Key intent keeps the server from treating that frame as idle
+	-- and rewriting the physics root during locomotion.
+	if not moving then
+		for _, key in ipairs({ Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D }) do
+			if key and UserInputService:IsKeyDown(key) then
+				moving = true
+				break
+			end
+		end
+	end
 	crouchState:FireServer({
 		Crawling = crawlIntent or crawlHeld,
 		Crouching = crouchIntent and not (crawlIntent or crawlHeld),
@@ -63230,6 +63325,7 @@ local function setupCharacter(character: Model)
 	lastMouseLocation = nil
 	lastTouchPosition = nil
 	touchLookActive = false
+	cursorReleased = false
 	firstPersonRenderStates = {}
 	setFirstPersonHeadHidden(character, isFirstPersonArea(character:FindFirstChild("HumanoidRootPart")))
 	crawlHeld = false
@@ -63357,7 +63453,26 @@ local function ensureCenterReticle(): Frame?
 	if Enum.ApplyStrokeMode then
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end
+	local corner = crosshair:FindFirstChild("UICorner")
+	if not corner or not corner:IsA("UICorner") then
+		corner = Instance.new("UICorner")
+		corner.Name = "UICorner"
+		corner.Parent = crosshair
+	end
+	if UDim then
+		corner.CornerRadius = UDim.new(0, 3)
+	end
 	return crosshair :: Frame
+end
+
+local function connectButton(button: GuiButton, callback: () -> ())
+	-- Use the multi-platform event so touch and gamepad activation also work.
+	local activated = button.Activated
+	if activated then
+		activated:Connect(callback)
+	else
+		button.MouseButton1Click:Connect(callback)
+	end
 end
 
 local function ensureUnequipButton(): TextButton?
@@ -63365,8 +63480,21 @@ local function ensureUnequipButton(): TextButton?
 	if not interface then
 		return nil
 	end
+	local function connect(button: TextButton)
+		if button:GetAttribute("TunnelRatsUnequipConnected") == true then
+			return
+		end
+		button:SetAttribute("TunnelRatsUnequipConnected", true)
+		button.Active = true
+		connectButton(button, function()
+			if not blockingMenuInput() then
+				unequipRequest:FireServer()
+			end
+		end)
+	end
 	local existing = interface:FindFirstChild("UnequipButton", true)
 	if existing and existing:IsA("TextButton") then
+		connect(existing :: TextButton)
 		return existing :: TextButton
 	end
 	local button = Instance.new("TextButton")
@@ -63384,12 +63512,8 @@ local function ensureUnequipButton(): TextButton?
 	button.Visible = false
 	button.ZIndex = 20
 	button:SetAttribute("TunnelRatsDynamic", true)
-	button.MouseButton1Click:Connect(function()
-		if not blockingMenuInput() then
-			unequipRequest:FireServer()
-		end
-	end)
 	button.Parent = interface
+	connect(button)
 	return button
 end
 
@@ -63895,7 +64019,8 @@ end
 local function guiObjectIsVisible(object: Instance): boolean
 	local current: Instance? = object
 	while current do
-		if (current:IsA("ScreenGui") or current:IsA("LayerCollector")) and current.Enabled == false then
+		if (current:IsA("ScreenGui") or current:IsA("LayerCollector") or current:IsA("SurfaceGui"))
+			and current.Enabled == false then
 			return false
 		end
 		if (current:IsA("GuiObject") or current:IsA("Frame") or current:IsA("TextLabel")
@@ -63907,13 +64032,42 @@ local function guiObjectIsVisible(object: Instance): boolean
 	return true
 end
 
+local function trackSurfaceButtonHover(button: GuiButton)
+	if button:GetAttribute("TunnelRatsHoverConnected") == true then
+		return
+	end
+	local surface: SurfaceGui? = nil
+	local current = button.Parent
+	while current do
+		if current:IsA("SurfaceGui") then
+			surface = current
+			break
+		end
+		current = current.Parent
+	end
+	local ok = pcall(function()
+		button.MouseEnter:Connect(function()
+			button:SetAttribute("TunnelRatsPointerInside", true)
+		end)
+		button.MouseLeave:Connect(function()
+			button:SetAttribute("TunnelRatsPointerInside", false)
+		end)
+	end)
+	if ok then
+		button:SetAttribute("TunnelRatsHoverConnected", true)
+		if surface then
+			surface:SetAttribute("TunnelRatsHoverTracking", true)
+		end
+	end
+end
+
 -- GuiButton.Modal belongs to the button, not ScreenGui.  A visible menu button
 -- may release the pointer; an invisible/closed one must never do so.  Audit both
 -- PlayerGui and the authored lobby SurfaceGuis every frame so cloned or newly
 -- opened menus cannot leave a stale Modal button behind.
 local function auditModalButtons()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local freeCursor = not (isFirstPersonArea(root) and not blockingGameplayInput())
+	local freeCursor = cursorReleased or not (isFirstPersonArea(root) and not blockingGameplayInput())
 	-- Keep the known menu/overlay roots in sync with their actual state.  In
 	-- particular, a closed Modal button must not remain visible through an
 	-- ancestor that was left enabled by an older place or a state transition.
@@ -63941,10 +64095,31 @@ local function auditModalButtons()
 	end
 	local function visit(rootInstance: Instance)
 		for _, descendant in ipairs(rootInstance:GetDescendants()) do
+			-- A SurfaceGui is not clickable until Active is enabled.  This is
+			-- especially important for the authored ModeBoard in the lobby.
+			if descendant:IsA("SurfaceGui") then
+				local hasVisibleInteractive = false
+				for _, child in ipairs(descendant:GetDescendants()) do
+					local interactive = child:IsA("TextButton") or child:IsA("ImageButton")
+						or child:IsA("TextBox") or child:IsA("ScrollingFrame")
+					if interactive and guiObjectIsVisible(child) then
+						hasVisibleInteractive = true
+					end
+					if child:IsA("TextButton") or child:IsA("ImageButton") then
+						pcall(function()
+							trackSurfaceButtonHover(child :: GuiButton)
+						end)
+					end
+				end
+				pcall(function()
+					descendant.Active = hasVisibleInteractive
+				end)
+			end
 			if descendant:IsA("TextButton") or descendant:IsA("ImageButton") then
 				local visible = guiObjectIsVisible(descendant)
 				local shouldModal = visible and freeCursor
 				pcall(function()
+					descendant.Active = visible
 					if descendant.Modal ~= shouldModal then
 						descendant.Modal = shouldModal
 					end
@@ -63960,25 +64135,83 @@ local function auditModalButtons()
 	end
 end
 
+local function surfaceGuiForPart(part: BasePart): SurfaceGui?
+	-- Interactive SurfaceGuis are parented to PlayerGui by the injector and
+	-- retain their world target through Adornee.
+	for _, descendant in ipairs(playerGui():GetDescendants()) do
+		if descendant:IsA("SurfaceGui") and descendant.Adornee == part then
+			return descendant
+		end
+	end
+	-- Older places keep the container on the part itself.
+	return part:FindFirstChildOfClass("SurfaceGui")
+end
+
+local function pointerOverWorldGui(position: Vector2): boolean
+	-- PlayerGui:GetGuiObjectsAtPosition does not include SurfaceGui buttons.
+	-- In the free-cursor Lobby, use the camera ray only as a fallback so the
+	-- authored ModeBoard cannot turn the camera under the pointer.
+	local ok, result = pcall(function(): boolean
+		local camera = Workspace.CurrentCamera
+		if not camera or not camera.ViewportPointToRay then
+			return false
+		end
+		local ray = camera:ViewportPointToRay(math.floor(position.X), math.floor(position.Y))
+		if not ray then
+			return false
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		if player.Character then
+			params.FilterDescendantsInstances = { player.Character }
+		end
+		params.IgnoreWater = true
+		local hit = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+		if not hit or not hit.Instance:IsA("BasePart") then
+			return false
+		end
+		local surface = surfaceGuiForPart(hit.Instance)
+		if not surface or surface.Active == false or surface.Enabled == false then
+			return false
+		end
+		local hoverTracked = surface:GetAttribute("TunnelRatsHoverTracking") == true
+		for _, descendant in ipairs(surface:GetDescendants()) do
+			if (descendant:IsA("TextButton") or descendant:IsA("ImageButton") or descendant:IsA("TextBox"))
+				and guiObjectIsVisible(descendant) then
+				if not hoverTracked or descendant:GetAttribute("TunnelRatsPointerInside") == true then
+					-- Older places may not have hover events connected.  The raycast
+					-- fallback is deliberately limited to those legacy surfaces.
+					return true
+				end
+			end
+		end
+		return false
+	end)
+	return ok and result == true
+end
+
 local function pointerOverInteractiveGui(position: Vector2?): boolean
-	-- GUI hit-testing is used for the free-cursor Lobby and for the start of a
-	-- touch drag.  It is not used to consume FPS mouse deltas while locked.
+	-- GUI hit-testing is used for free-cursor look, touch drags, and click
+	-- suppression.  Locked mouse deltas do not use this hit-test.
+	local point = position or UserInputService:GetMouseLocation()
 	local ok, objects = pcall(function()
-		local point = position or UserInputService:GetMouseLocation()
 		return playerGui():GetGuiObjectsAtPosition(math.floor(point.X), math.floor(point.Y))
 	end)
-	if not ok or type(objects) ~= "table" then
-		return false
-	end
-	for _, object in ipairs(objects) do
-		local current: Instance? = object
-		while current do
-			if (current:IsA("GuiButton") or current:IsA("TextButton") or current:IsA("TextBox") or current:IsA("ScrollingFrame"))
-				and guiObjectIsVisible(current) then
-				return true
+	if ok and type(objects) == "table" then
+		for _, object in ipairs(objects) do
+			local current: Instance? = object
+			while current do
+				if (current:IsA("GuiButton") or current:IsA("TextButton") or current:IsA("TextBox") or current:IsA("ScrollingFrame"))
+					and guiObjectIsVisible(current) then
+					return true
+				end
+				current = current.Parent
 			end
-			current = current.Parent
 		end
+	end
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state ~= "Playing" or cursorReleased then
+		return pointerOverWorldGui(point)
 	end
 	return false
 end
@@ -64004,14 +64237,16 @@ local function touchLookAllowed(): boolean
 end
 
 local function updateMouseLook()
-	-- Lobby retains its free-cursor menu behavior.  Playing is handled by
-	-- InputChanged below; polling absolute coordinates there
-	-- would fight the locked pointer and could apply a delta twice.
+	-- Absolute coordinates are the primary input for a free cursor (Lobby or
+	-- Tab-released gameplay).  Locked gameplay has no absolute fallback: its
+	-- InputChanged.Delta path is the sole owner of mouse movement.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	-- Playing uses InputChanged deltas with the locked pointer.  The lobby keeps
-	-- a free cursor, so its first-person view still uses absolute mouse motion.
-	if state == "Playing" and isFirstPersonArea(root) then
+	local playingFirstPerson = state == "Playing" and isFirstPersonArea(root)
+	-- Locked FPS movement belongs exclusively to InputChanged.Delta.  Polling
+	-- GetMouseLocation in this mode can apply the same physical movement twice,
+	-- and a center-lock position change can look like a jump to the old point.
+	if playingFirstPerson and not cursorReleased then
 		return
 	end
 	local location = UserInputService:GetMouseLocation()
@@ -64023,22 +64258,26 @@ local function updateMouseLook()
 	applyLookDelta(location.X - previous.X, location.Y - previous.Y)
 end
 
--- Mouse.Move is only needed while the native cursor is free in Lobby.
+-- Mouse.Move is needed for absolute/free-cursor look.  While the normal FPS
+-- pointer is locked, InputChanged.Delta is the sole owner; skipping this event
+-- and the RenderStepped poll prevents a center-lock event being counted twice.
 pcall(function()
 	local mouse = player:GetMouse()
 	mouse.Move:Connect(function()
-		updateMouseLook()
+		local state = Workspace:GetAttribute("TunnelRatsGameState")
+		if state ~= "Playing" or cursorReleased or blockingGameplayInput() then
+			updateMouseLook()
+		end
 	end)
 end)
 
 UserInputService.InputChanged:Connect(function(input: InputObject)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
-		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or blockingGameplayInput() then
+		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or cursorReleased or blockingGameplayInput() then
 			return
 		end
-		-- LockCenter is what makes this delta reliable in Studio.  InputChanged
-		-- supplies the attempted mouse movement directly; do not also read
-		-- GetMouseLocation here, which would double-count the same motion.
+		-- In the locked path there is no free cursor over a button.  Menus and
+		-- Tab-released input return above, so their clicks never reach this path.
 		local delta = input.Delta
 		applyLookDelta(delta.X, delta.Y)
 	elseif input.UserInputType == Enum.UserInputType.Touch then
@@ -64071,6 +64310,9 @@ local function updateCamera(deltaTime: number)
 	local camera = Workspace.CurrentCamera
 	if not root or not camera then
 		return
+	end
+	if humanoid then
+		humanoid.AutoRotate = false
 	end
 	local firstPersonArea = isFirstPersonArea(root)
 	-- Reapply local visibility after Roblox's camera/transparency scripts.  The
@@ -64113,7 +64355,8 @@ local function updateCamera(deltaTime: number)
 	if math.abs(targetBlend - crawlCameraBlend) < 0.001 then
 		crawlCameraBlend = targetBlend
 	end
-	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	local moveDirection = humanoid and humanoid.MoveDirection
+	local moving = moveDirection ~= nil and moveDirection.Magnitude > 0.1
 	if crawling then
 		crawlPhase += dt * (moving and 7 or 2)
 	else
@@ -64488,6 +64731,14 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		lastTouchPosition = input.Position
 		return
 	end
+	if TAB_KEY ~= nil and input.KeyCode == TAB_KEY then
+		-- ContextActionService is not required for this fallback: on desktop the
+		-- InputBegan event is sufficient, and GUI/keyboard focus still wins.
+		if not processed and not blockingInput() then
+			toggleCursorRelease()
+		end
+		return
+	end
 	if processed or blockingInput() then
 		return
 	end
@@ -64520,7 +64771,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 			heal:FireServer()
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		tryShoot()
+		local position = input.Position or UserInputService:GetMouseLocation()
+		if not pointerOverInteractiveGui(position) then
+			tryShoot()
+		end
 	end
 end)
 
@@ -64566,6 +64820,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			end
 			-- The server publishes Playing just before it teleports players to the
 			-- surface.  Switch immediately instead of showing one lobby orbit frame.
+			cursorReleased = false
 			setMouseMode()
 			startMatchAudio()
 			clearTransientVisuals()
@@ -64852,9 +65107,10 @@ setMouseMode()
 local interface = playerGui():WaitForChild("HorrorHUD", 5)
 if interface then
 	for _, descendant in ipairs(interface:GetDescendants()) do
-		if descendant:IsA("TextButton") and descendant.Name:match("^Mark_") then
+		if (descendant:IsA("TextButton") or descendant:IsA("ImageButton")) and descendant.Name:match("^Mark_") then
+			descendant.Active = true
 			local markType = descendant:GetAttribute("MarkType") or "Arrow"
-			descendant.MouseButton1Click:Connect(function()
+			connectButton(descendant :: GuiButton, function()
 				selectedMark = markType
 				requestWallMark(selectedMark)
 			end)

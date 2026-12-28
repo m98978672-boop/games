@@ -158,8 +158,15 @@ def main() -> int:
                 "Size": [0, 6, 0, 6],
                 "BackgroundColor3": [255, 255, 255],
                 "BackgroundTransparency": 0,
+                "Active": False,
                 "ZIndex": 10,
             })
+            corner = next((node for node in crosshair.get("ch", []) if node.get("c") == "UICorner"), None)
+            if corner is None:
+                corner = make("UICorner", "UICorner", p={"CornerRadius": [0, 3]})
+                crosshair.setdefault("ch", []).append(corner)
+            else:
+                corner.setdefault("p", {})["CornerRadius"] = [0, 3]
             stroke = next((node for node in crosshair.get("ch", []) if node.get("c") == "UIStroke"), None)
             if stroke is None:
                 stroke = make("UIStroke", "UIStroke", p={
@@ -218,14 +225,83 @@ def main() -> int:
     # Closed Modal buttons must not release the first-person pointer.  Start
     # with every authored button non-modal; Client.lua enables Modal only for
     # visible lobby/menu/ending buttons and disables it again when closed.
+    # SurfaceGui also needs Active=true before its buttons can receive clicks.
+    interactive_gui_classes = {"TextButton", "ImageButton", "TextBox", "ScrollingFrame"}
+    button_classes = {"TextButton", "ImageButton"}
+
     def prepare_gui(node: dict) -> None:
-        if node.get("c") in {"TextButton", "ImageButton"}:
-            node.setdefault("p", {})["Modal"] = False
+        if node.get("c") in button_classes:
+            node.setdefault("p", {}).update({"Modal": False, "Active": True})
+        if node.get("c") == "SurfaceGui" and any(
+            child.get("c") in interactive_gui_classes
+            for child in descendants(node)
+        ):
+            node.setdefault("p", {})["Active"] = True
         for child in node.get("ch", []):
             prepare_gui(child)
 
     for service_node in services.values():
         prepare_gui(service_node)
+
+    # Roblox only delivers button input to SurfaceGuis parented to PlayerGui
+    # (normally via StarterGui).  Keep the visual adornee on the authored part,
+    # but move the interactive container into StarterGui.  Adornee references
+    # use the scene exporter's @id format and remain valid in the RBXLX writer.
+    def relocate_interactive_surface_guis() -> None:
+        workspace = services.get("Workspace")
+        if workspace is None:
+            return
+        starter_gui = service("StarterGui")
+        nodes_by_id: dict[str, dict] = {}
+
+        def index_nodes(node: dict) -> None:
+            if node.get("id") is not None:
+                nodes_by_id[str(node["id"])] = node
+            for child in node.get("ch", []):
+                index_nodes(child)
+
+        for service_node in services.values():
+            index_nodes(service_node)
+
+        def relocate(parent: dict) -> None:
+            for child in list(parent.get("ch", [])):
+                interactive = child.get("c") == "SurfaceGui" and any(
+                    descendant.get("c") in interactive_gui_classes
+                    for descendant in descendants(child)
+                )
+                if interactive:
+                    props = child.setdefault("p", {})
+                    adornee = props.get("Adornee")
+                    if (not adornee or adornee == "@null") and parent.get("c") in base_part_classes \
+                            and parent.get("id") is not None:
+                        adornee = "@" + str(parent["id"])
+                        props["Adornee"] = adornee
+                    if adornee and adornee != "@null":
+                        # It is now a direct StarterGui child; retain one clone
+                        # across character respawns like the authored HUDs.
+                        props["ResetOnSpawn"] = False
+                        target = nodes_by_id.get(str(adornee).removeprefix("@"))
+                        if target is not None:
+                            # SurfaceGui input also requires a queryable adornee.
+                            target.setdefault("p", {})["CanQuery"] = True
+                        parent["ch"].remove(child)
+                        starter_gui.setdefault("ch", []).append(child)
+                        continue
+                relocate(child)
+
+        relocate(workspace)
+        # Also normalize containers relocated by an earlier injector run.
+        for node in descendants(starter_gui):
+            if node.get("c") != "SurfaceGui" or not node.get("p", {}).get("Adornee"):
+                continue
+            if not any(child.get("c") in interactive_gui_classes for child in descendants(node)):
+                continue
+            node.setdefault("p", {})["ResetOnSpawn"] = False
+            target = nodes_by_id.get(str(node["p"]["Adornee"]).removeprefix("@"))
+            if target is not None:
+                target.setdefault("p", {})["CanQuery"] = True
+
+    relocate_interactive_surface_guis()
 
     # Project the module's own mappings into authored Sound placeholders.  This
     # is a serialization convenience, not another audio configuration: the
@@ -312,8 +388,9 @@ def main() -> int:
         "AvatarJointUpgrade_SerializedRollout": "enum:RolloutState.Disabled",
         "LoadCharacterAppearance": True,
         "CreateDefaultPlayerModule": True,
-        # Lobby starts in Classic with a free cursor.  Client.lua switches to
-        # LockFirstPerson and fixes both zoom values at 0.5 in surface/tunnels.
+        # Lobby starts in Classic with a free cursor.  Client.lua uses
+        # LockFirstPerson only for locked gameplay; menus and the Tab-released
+        # cursor use Classic so native input cannot fight the custom camera.
         "CameraMode": "enum:CameraMode.Classic",
         "CameraMinZoomDistance": 0.5,
         "CameraMaxZoomDistance": 12,

@@ -81,6 +81,17 @@ local function label(parent: Instance, name: string, value: string, position: UD
 	}, parent) :: TextLabel
 end
 
+local function connectButton(button: GuiButton, callback: () -> ())
+	-- Activated supports mouse, touch and gamepad activation.  Keep a mouse-only
+	-- fallback for lightweight Studio/mock environments without GuiButton events.
+	local activated = button.Activated
+	if activated then
+		activated:Connect(callback)
+	else
+		button.MouseButton1Click:Connect(callback)
+	end
+end
+
 local function button(parent: Instance, name: string, value: string, position: UDim2, size: UDim2, color: Color3?, textSize: number?): TextButton
 	local result = make("TextButton", {
 		Name = name,
@@ -90,6 +101,7 @@ local function button(parent: Instance, name: string, value: string, position: U
 		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		AutoButtonColor = true,
+		Active = true,
 		Text = value,
 		TextColor3 = PAPER,
 		TextSize = textSize or 16,
@@ -268,7 +280,7 @@ function ClientUI.Create(context: any): any
 		languageButton.LayoutOrder = index
 		languageButtons[languageInfo.Code] = languageButton
 		local languageCode = languageInfo.Code
-		languageButton.MouseButton1Click:Connect(function()
+		connectButton(languageButton, function()
 			chooseLanguage(languageCode)
 		end)
 	end
@@ -355,10 +367,10 @@ function ClientUI.Create(context: any): any
 			AmbientBrightness = 0.05, ColorSaturation = 0.05, ColorContrast = 0.05, CameraShake = 0.05,
 		}
 		local step = steps[key] or 0.05
-		minus.MouseButton1Click:Connect(function()
+		connectButton(minus, function()
 			changeNumber(key, -step)
 		end)
-		plus.MouseButton1Click:Connect(function()
+		connectButton(plus, function()
 			changeNumber(key, step)
 		end)
 		value.FocusLost:Connect(function(enterPressed)
@@ -389,7 +401,7 @@ function ClientUI.Create(context: any): any
 		local help = label(row, "Help", translated(labelKey .. "Help"), UDim2.new(0, 10, 0, 31), UDim2.new(0.62, -10, 0, 32), 11, KHAKI)
 		setKey(help, labelKey .. "Help")
 		local toggle = button(row, "Toggle", "", UDim2.new(0.68, 0, 0.5, -16), UDim2.new(0.28, 0, 0, 32), DARK, 14)
-		toggle.MouseButton1Click:Connect(function()
+		connectButton(toggle, function()
 			settings[key] = not settings[key]
 			commit()
 		end)
@@ -416,7 +428,7 @@ function ClientUI.Create(context: any): any
 		for choiceIndex, quality in ipairs({ "Low", "Medium", "High" }) do
 			local choice = button(row, quality, translated(quality:lower()), UDim2.new(0.53, (choiceIndex - 1) * 74, 0.5, -15), UDim2.new(0, 68, 0, 30), DARK, 12)
 			local qualityName = quality
-			choice.MouseButton1Click:Connect(function()
+			connectButton(choice, function()
 				settings.Quality = qualityName
 				commit()
 			end)
@@ -448,24 +460,24 @@ function ClientUI.Create(context: any): any
 	local status = label(footer, "Status", "", UDim2.new(0.54, 0, 0, 0), UDim2.new(0.46, 0, 0, 32), 13, KHAKI)
 	local footerHelp = label(footer, "FooterHelp", translated("settingsFooterHelp"), UDim2.new(0, 0, 0, 39), UDim2.new(1, 0, 0, 34), 11, KHAKI)
 	setKey(footerHelp, "settingsFooterHelp")
-	saveButton.MouseButton1Click:Connect(function()
+	connectButton(saveButton, function()
 		settingsSave:FireServer(settings)
 		status.Text = translated("saved")
 	end)
-	resetButton.MouseButton1Click:Connect(function()
+	connectButton(resetButton, function()
 		local selectedLanguage = settings.Language
 		settings = Shared.SanitizeSettings(nil, Shared.DEFAULTS)
 		settings.Language = selectedLanguage
 		commit()
 	end)
-	closeButton.MouseButton1Click:Connect(function()
+	connectButton(closeButton, function()
 		settingsOpen = false
 		layer.Visible = false
 		if context.OnSettingsClosed then
 			context.OnSettingsClosed()
 		end
 	end)
-	launcher.MouseButton1Click:Connect(function()
+	connectButton(launcher, function()
 		api.ToggleSettings()
 	end)
 
@@ -505,7 +517,7 @@ function ClientUI.Create(context: any): any
 		local choice = button(splashButtons, "Language_" .. languageInfo.Code, languageInfo.Native, UDim2.new(0, 0, 0, 0), UDim2.new(0.16, -6, 1, 0), DARK, 14)
 		choice.LayoutOrder = index
 		local languageCode = languageInfo.Code
-		choice.MouseButton1Click:Connect(function()
+		connectButton(choice, function()
 			chooseLanguage(languageCode)
 		end)
 	end
@@ -529,12 +541,12 @@ function ClientUI.Create(context: any): any
 	local lobbyGui = playerGui:FindFirstChild("LobbyUI") or playerGui:WaitForChild("LobbyUI", 5)
 	local rolePanel: Frame? = nil
 	local function connectModeButton(modeButton: Instance?, mode: string)
-		if not modeButton or not modeButton:IsA("TextButton")
+		if not modeButton or not (modeButton:IsA("TextButton") or modeButton:IsA("ImageButton"))
 			or modeButton:GetAttribute("TunnelRatsModeConnected") == true then
 			return
 		end
 		modeButton:SetAttribute("TunnelRatsModeConnected", true)
-		modeButton.MouseButton1Click:Connect(function()
+		connectButton(modeButton :: GuiButton, function()
 			modeRequest:FireServer(mode)
 		end)
 	end
@@ -560,13 +572,13 @@ function ClientUI.Create(context: any): any
 			setKey(roleButton, roleKey)
 			roleButtons[role] = roleButton
 			local roleName = role
-			roleButton.MouseButton1Click:Connect(function()
+			connectButton(roleButton, function()
 				roleRequest:FireServer(roleName)
 			end)
 		end
 		local readyButton = lobbyGui:FindFirstChild("ReadyButton", true)
-		if readyButton and readyButton:IsA("TextButton") then
-			readyButton.MouseButton1Click:Connect(function()
+		if readyButton and (readyButton:IsA("TextButton") or readyButton:IsA("ImageButton")) then
+			connectButton(readyButton :: GuiButton, function()
 				readyRequest:FireServer(player:GetAttribute("TunnelRatsReady") ~= true)
 			end)
 		end
@@ -575,21 +587,31 @@ function ClientUI.Create(context: any): any
 		end
 	end
 
-	-- The authored lobby also has SurfaceGui buttons on ModeBoard.  They are
-	-- separate instances from LobbyUI, so wire them explicitly as well.
-	local worldLobby = Workspace:FindFirstChild("Map_Lobby")
-	if worldLobby then
-		for _, descendant in ipairs(worldLobby:GetDescendants()) do
-			if descendant:IsA("TextButton") then
-				if descendant.Name == "FriendsButton" then
-					connectModeButton(descendant, "Friends")
-				elseif descendant.Name == "PublicButton" then
-					connectModeButton(descendant, "Public")
+	-- SurfaceGui buttons can live in Workspace in older places, or in PlayerGui
+	-- after the injector relocates them for Roblox input delivery.  Walk both
+	-- locations; the connection attribute prevents duplicate handlers.
+	local function connectSurfaceModeButtons(root: Instance)
+		for _, descendant in ipairs(root:GetDescendants()) do
+			if descendant:IsA("SurfaceGui") then
+				for _, child in ipairs(descendant:GetDescendants()) do
+					if child:IsA("TextButton") or child:IsA("ImageButton") then
+						descendant.Active = true
+						if child.Name == "FriendsButton" then
+							connectModeButton(child, "Friends")
+						elseif child.Name == "PublicButton" then
+							connectModeButton(child, "Public")
+						end
+					end
 				end
 			end
 		end
+	end
+	local worldLobby = Workspace:FindFirstChild("Map_Lobby")
+	if worldLobby then
+		connectSurfaceModeButtons(worldLobby)
 		localizeRoot(worldLobby)
 	end
+	connectSurfaceModeButtons(playerGui)
 	if lobbyGui then
 		local controlsHelp = label(lobbyGui, "ControlsHelp", translated("lobbyControlsHelp"), UDim2.new(1, -420, 0, 20), UDim2.new(0, 388, 0, 58), 12, KHAKI)
 		setKey(controlsHelp, "lobbyControlsHelp")
@@ -597,8 +619,8 @@ function ClientUI.Create(context: any): any
 
 	local endingGui = playerGui:FindFirstChild("EndingScreenUI") or playerGui:WaitForChild("EndingScreenUI", 5)
 	local returnButton = endingGui and endingGui:FindFirstChild("ReturnToLobbyButton", true)
-	if returnButton and returnButton:IsA("TextButton") then
-		returnButton.MouseButton1Click:Connect(function()
+	if returnButton and (returnButton:IsA("TextButton") or returnButton:IsA("ImageButton")) then
+		connectButton(returnButton :: GuiButton, function()
 			returnRequest:FireServer()
 		end)
 	end

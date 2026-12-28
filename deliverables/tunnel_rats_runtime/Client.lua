@@ -125,6 +125,8 @@ local lastPistolEquipped = false
 local lastMouseLocation: Vector2? = nil
 local lastTouchPosition: Vector2? = nil
 local touchLookActive = false
+local cursorReleased = false
+local TAB_KEY = Enum.KeyCode and Enum.KeyCode.Tab or nil
 local mouseModeInitialized = false
 local previousFpsLookActive = false
 -- These are assigned below, after the input/UI helpers have been declared.
@@ -223,6 +225,9 @@ local function isFirstPersonArea(_root: BasePart?): boolean
 end
 
 local function setMouseMode()
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" then
+		cursorReleased = false
+	end
 	-- LockFirstPerson is a runtime setting, not a global StarterPlayer setting.
 	-- Opening a menu releases the pointer without switching the view back to an
 	-- orbit camera.  The custom camera remains in control of the actual view,
@@ -230,25 +235,34 @@ local function setMouseMode()
 	-- contract consistent.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local firstPersonArea = isFirstPersonArea(root)
-	local fpsLookActive = firstPersonArea and not blockingGameplayInput()
+	local fpsLookActive = firstPersonArea and not blockingGameplayInput() and not cursorReleased
 	-- Opening a menu releases the pointer, but must not silently switch
 	-- surface/tunnel gameplay (or the lobby) back to an orbit camera mode.
 	local cameraModeClassic = Enum.CameraMode and Enum.CameraMode.Classic or "Classic"
 	local cameraModeFirstPerson = Enum.CameraMode and Enum.CameraMode.LockFirstPerson or "LockFirstPerson"
 	pcall(function()
-		player.CameraMode = firstPersonArea and cameraModeFirstPerson or cameraModeClassic
+		-- Native LockFirstPerson also owns the mouse lock.  Use it only while
+		-- the custom controller actually wants locked FPS input; menus and the
+		-- Tab-released cursor must be able to use ordinary GUI input instead.
+		player.CameraMode = firstPersonArea and fpsLookActive and cameraModeFirstPerson or cameraModeClassic
 		player.CameraMinZoomDistance = 0.5
 		player.CameraMaxZoomDistance = firstPersonArea and 0.5 or 12
 	end)
 	local touchDevice = UserInputService.TouchEnabled == true
 	local behavior = fpsLookActive and not touchDevice and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
 	local modeChanged = not mouseModeInitialized or previousFpsLookActive ~= fpsLookActive
-	if UserInputService.MouseBehavior ~= behavior then
-		UserInputService.MouseBehavior = behavior
-	end
-	UserInputService.MouseIconEnabled = not fpsLookActive
-	if modeChanged and not fpsLookActive then
-		-- Establish a baseline when returning to the free-cursor Lobby/menu.
+	pcall(function()
+		if UserInputService.MouseBehavior ~= behavior then
+			UserInputService.MouseBehavior = behavior
+		end
+	end)
+	pcall(function()
+		UserInputService.MouseIconEnabled = not fpsLookActive
+	end)
+	if modeChanged then
+		-- Never carry a cursor position from the previous camera mode into the
+		-- next one.  A stale absolute position otherwise looks like a large mouse
+		-- delta and makes the view jump back to the previous point.
 		lastMouseLocation = UserInputService:GetMouseLocation()
 		lastTouchPosition = nil
 		touchLookActive = false
@@ -281,6 +295,20 @@ end
 blockingGameplayInput = function(): boolean
 	local state = Workspace:GetAttribute("TunnelRatsGameState")
 	return blockingInput() or state ~= "Playing" or mapOpen or markOpen
+end
+
+-- Tab is an explicit cursor mode, not a second camera input.  While released,
+-- Mouse.Move supplies absolute deltas and visible buttons remain clickable;
+-- Tab again returns to the centered, locked first-person pointer.
+local function toggleCursorRelease()
+	if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or blockingInput() then
+		return
+	end
+	cursorReleased = not cursorReleased
+	lastMouseLocation = UserInputService:GetMouseLocation()
+	lastTouchPosition = nil
+	touchLookActive = false
+	setMouseMode()
 end
 
 local function findTool(name: string, equippedOnly: boolean?): Tool?
@@ -379,7 +407,19 @@ local function sendMovement(force: boolean?)
 	lastMovementPush = now
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	local moveDirection = humanoid and humanoid.MoveDirection
+	local moving = moveDirection ~= nil and moveDirection.Magnitude > 0.1
+	-- MoveDirection can briefly be zero while the native camera is being
+	-- replaced.  Key intent keeps the server from treating that frame as idle
+	-- and rewriting the physics root during locomotion.
+	if not moving then
+		for _, key in ipairs({ Enum.KeyCode.W, Enum.KeyCode.A, Enum.KeyCode.S, Enum.KeyCode.D }) do
+			if key and UserInputService:IsKeyDown(key) then
+				moving = true
+				break
+			end
+		end
+	end
 	crouchState:FireServer({
 		Crawling = crawlIntent or crawlHeld,
 		Crouching = crouchIntent and not (crawlIntent or crawlHeld),
@@ -595,6 +635,7 @@ local function setupCharacter(character: Model)
 	lastMouseLocation = nil
 	lastTouchPosition = nil
 	touchLookActive = false
+	cursorReleased = false
 	firstPersonRenderStates = {}
 	setFirstPersonHeadHidden(character, isFirstPersonArea(character:FindFirstChild("HumanoidRootPart")))
 	crawlHeld = false
@@ -722,7 +763,26 @@ local function ensureCenterReticle(): Frame?
 	if Enum.ApplyStrokeMode then
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	end
+	local corner = crosshair:FindFirstChild("UICorner")
+	if not corner or not corner:IsA("UICorner") then
+		corner = Instance.new("UICorner")
+		corner.Name = "UICorner"
+		corner.Parent = crosshair
+	end
+	if UDim then
+		corner.CornerRadius = UDim.new(0, 3)
+	end
 	return crosshair :: Frame
+end
+
+local function connectButton(button: GuiButton, callback: () -> ())
+	-- Use the multi-platform event so touch and gamepad activation also work.
+	local activated = button.Activated
+	if activated then
+		activated:Connect(callback)
+	else
+		button.MouseButton1Click:Connect(callback)
+	end
 end
 
 local function ensureUnequipButton(): TextButton?
@@ -730,8 +790,21 @@ local function ensureUnequipButton(): TextButton?
 	if not interface then
 		return nil
 	end
+	local function connect(button: TextButton)
+		if button:GetAttribute("TunnelRatsUnequipConnected") == true then
+			return
+		end
+		button:SetAttribute("TunnelRatsUnequipConnected", true)
+		button.Active = true
+		connectButton(button, function()
+			if not blockingMenuInput() then
+				unequipRequest:FireServer()
+			end
+		end)
+	end
 	local existing = interface:FindFirstChild("UnequipButton", true)
 	if existing and existing:IsA("TextButton") then
+		connect(existing :: TextButton)
 		return existing :: TextButton
 	end
 	local button = Instance.new("TextButton")
@@ -749,12 +822,8 @@ local function ensureUnequipButton(): TextButton?
 	button.Visible = false
 	button.ZIndex = 20
 	button:SetAttribute("TunnelRatsDynamic", true)
-	button.MouseButton1Click:Connect(function()
-		if not blockingMenuInput() then
-			unequipRequest:FireServer()
-		end
-	end)
 	button.Parent = interface
+	connect(button)
 	return button
 end
 
@@ -1260,7 +1329,8 @@ end
 local function guiObjectIsVisible(object: Instance): boolean
 	local current: Instance? = object
 	while current do
-		if (current:IsA("ScreenGui") or current:IsA("LayerCollector")) and current.Enabled == false then
+		if (current:IsA("ScreenGui") or current:IsA("LayerCollector") or current:IsA("SurfaceGui"))
+			and current.Enabled == false then
 			return false
 		end
 		if (current:IsA("GuiObject") or current:IsA("Frame") or current:IsA("TextLabel")
@@ -1272,13 +1342,42 @@ local function guiObjectIsVisible(object: Instance): boolean
 	return true
 end
 
+local function trackSurfaceButtonHover(button: GuiButton)
+	if button:GetAttribute("TunnelRatsHoverConnected") == true then
+		return
+	end
+	local surface: SurfaceGui? = nil
+	local current = button.Parent
+	while current do
+		if current:IsA("SurfaceGui") then
+			surface = current
+			break
+		end
+		current = current.Parent
+	end
+	local ok = pcall(function()
+		button.MouseEnter:Connect(function()
+			button:SetAttribute("TunnelRatsPointerInside", true)
+		end)
+		button.MouseLeave:Connect(function()
+			button:SetAttribute("TunnelRatsPointerInside", false)
+		end)
+	end)
+	if ok then
+		button:SetAttribute("TunnelRatsHoverConnected", true)
+		if surface then
+			surface:SetAttribute("TunnelRatsHoverTracking", true)
+		end
+	end
+end
+
 -- GuiButton.Modal belongs to the button, not ScreenGui.  A visible menu button
 -- may release the pointer; an invisible/closed one must never do so.  Audit both
 -- PlayerGui and the authored lobby SurfaceGuis every frame so cloned or newly
 -- opened menus cannot leave a stale Modal button behind.
 local function auditModalButtons()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local freeCursor = not (isFirstPersonArea(root) and not blockingGameplayInput())
+	local freeCursor = cursorReleased or not (isFirstPersonArea(root) and not blockingGameplayInput())
 	-- Keep the known menu/overlay roots in sync with their actual state.  In
 	-- particular, a closed Modal button must not remain visible through an
 	-- ancestor that was left enabled by an older place or a state transition.
@@ -1306,10 +1405,31 @@ local function auditModalButtons()
 	end
 	local function visit(rootInstance: Instance)
 		for _, descendant in ipairs(rootInstance:GetDescendants()) do
+			-- A SurfaceGui is not clickable until Active is enabled.  This is
+			-- especially important for the authored ModeBoard in the lobby.
+			if descendant:IsA("SurfaceGui") then
+				local hasVisibleInteractive = false
+				for _, child in ipairs(descendant:GetDescendants()) do
+					local interactive = child:IsA("TextButton") or child:IsA("ImageButton")
+						or child:IsA("TextBox") or child:IsA("ScrollingFrame")
+					if interactive and guiObjectIsVisible(child) then
+						hasVisibleInteractive = true
+					end
+					if child:IsA("TextButton") or child:IsA("ImageButton") then
+						pcall(function()
+							trackSurfaceButtonHover(child :: GuiButton)
+						end)
+					end
+				end
+				pcall(function()
+					descendant.Active = hasVisibleInteractive
+				end)
+			end
 			if descendant:IsA("TextButton") or descendant:IsA("ImageButton") then
 				local visible = guiObjectIsVisible(descendant)
 				local shouldModal = visible and freeCursor
 				pcall(function()
+					descendant.Active = visible
 					if descendant.Modal ~= shouldModal then
 						descendant.Modal = shouldModal
 					end
@@ -1325,25 +1445,83 @@ local function auditModalButtons()
 	end
 end
 
+local function surfaceGuiForPart(part: BasePart): SurfaceGui?
+	-- Interactive SurfaceGuis are parented to PlayerGui by the injector and
+	-- retain their world target through Adornee.
+	for _, descendant in ipairs(playerGui():GetDescendants()) do
+		if descendant:IsA("SurfaceGui") and descendant.Adornee == part then
+			return descendant
+		end
+	end
+	-- Older places keep the container on the part itself.
+	return part:FindFirstChildOfClass("SurfaceGui")
+end
+
+local function pointerOverWorldGui(position: Vector2): boolean
+	-- PlayerGui:GetGuiObjectsAtPosition does not include SurfaceGui buttons.
+	-- In the free-cursor Lobby, use the camera ray only as a fallback so the
+	-- authored ModeBoard cannot turn the camera under the pointer.
+	local ok, result = pcall(function(): boolean
+		local camera = Workspace.CurrentCamera
+		if not camera or not camera.ViewportPointToRay then
+			return false
+		end
+		local ray = camera:ViewportPointToRay(math.floor(position.X), math.floor(position.Y))
+		if not ray then
+			return false
+		end
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		if player.Character then
+			params.FilterDescendantsInstances = { player.Character }
+		end
+		params.IgnoreWater = true
+		local hit = Workspace:Raycast(ray.Origin, ray.Direction * 1000, params)
+		if not hit or not hit.Instance:IsA("BasePart") then
+			return false
+		end
+		local surface = surfaceGuiForPart(hit.Instance)
+		if not surface or surface.Active == false or surface.Enabled == false then
+			return false
+		end
+		local hoverTracked = surface:GetAttribute("TunnelRatsHoverTracking") == true
+		for _, descendant in ipairs(surface:GetDescendants()) do
+			if (descendant:IsA("TextButton") or descendant:IsA("ImageButton") or descendant:IsA("TextBox"))
+				and guiObjectIsVisible(descendant) then
+				if not hoverTracked or descendant:GetAttribute("TunnelRatsPointerInside") == true then
+					-- Older places may not have hover events connected.  The raycast
+					-- fallback is deliberately limited to those legacy surfaces.
+					return true
+				end
+			end
+		end
+		return false
+	end)
+	return ok and result == true
+end
+
 local function pointerOverInteractiveGui(position: Vector2?): boolean
-	-- GUI hit-testing is used for the free-cursor Lobby and for the start of a
-	-- touch drag.  It is not used to consume FPS mouse deltas while locked.
+	-- GUI hit-testing is used for free-cursor look, touch drags, and click
+	-- suppression.  Locked mouse deltas do not use this hit-test.
+	local point = position or UserInputService:GetMouseLocation()
 	local ok, objects = pcall(function()
-		local point = position or UserInputService:GetMouseLocation()
 		return playerGui():GetGuiObjectsAtPosition(math.floor(point.X), math.floor(point.Y))
 	end)
-	if not ok or type(objects) ~= "table" then
-		return false
-	end
-	for _, object in ipairs(objects) do
-		local current: Instance? = object
-		while current do
-			if (current:IsA("GuiButton") or current:IsA("TextButton") or current:IsA("TextBox") or current:IsA("ScrollingFrame"))
-				and guiObjectIsVisible(current) then
-				return true
+	if ok and type(objects) == "table" then
+		for _, object in ipairs(objects) do
+			local current: Instance? = object
+			while current do
+				if (current:IsA("GuiButton") or current:IsA("TextButton") or current:IsA("TextBox") or current:IsA("ScrollingFrame"))
+					and guiObjectIsVisible(current) then
+					return true
+				end
+				current = current.Parent
 			end
-			current = current.Parent
 		end
+	end
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state ~= "Playing" or cursorReleased then
+		return pointerOverWorldGui(point)
 	end
 	return false
 end
@@ -1369,14 +1547,16 @@ local function touchLookAllowed(): boolean
 end
 
 local function updateMouseLook()
-	-- Lobby retains its free-cursor menu behavior.  Playing is handled by
-	-- InputChanged below; polling absolute coordinates there
-	-- would fight the locked pointer and could apply a delta twice.
+	-- Absolute coordinates are the primary input for a free cursor (Lobby or
+	-- Tab-released gameplay).  Locked gameplay has no absolute fallback: its
+	-- InputChanged.Delta path is the sole owner of mouse movement.
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	-- Playing uses InputChanged deltas with the locked pointer.  The lobby keeps
-	-- a free cursor, so its first-person view still uses absolute mouse motion.
-	if state == "Playing" and isFirstPersonArea(root) then
+	local playingFirstPerson = state == "Playing" and isFirstPersonArea(root)
+	-- Locked FPS movement belongs exclusively to InputChanged.Delta.  Polling
+	-- GetMouseLocation in this mode can apply the same physical movement twice,
+	-- and a center-lock position change can look like a jump to the old point.
+	if playingFirstPerson and not cursorReleased then
 		return
 	end
 	local location = UserInputService:GetMouseLocation()
@@ -1388,22 +1568,26 @@ local function updateMouseLook()
 	applyLookDelta(location.X - previous.X, location.Y - previous.Y)
 end
 
--- Mouse.Move is only needed while the native cursor is free in Lobby.
+-- Mouse.Move is needed for absolute/free-cursor look.  While the normal FPS
+-- pointer is locked, InputChanged.Delta is the sole owner; skipping this event
+-- and the RenderStepped poll prevents a center-lock event being counted twice.
 pcall(function()
 	local mouse = player:GetMouse()
 	mouse.Move:Connect(function()
-		updateMouseLook()
+		local state = Workspace:GetAttribute("TunnelRatsGameState")
+		if state ~= "Playing" or cursorReleased or blockingGameplayInput() then
+			updateMouseLook()
+		end
 	end)
 end)
 
 UserInputService.InputChanged:Connect(function(input: InputObject)
 	if input.UserInputType == Enum.UserInputType.MouseMovement then
-		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or blockingGameplayInput() then
+		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or cursorReleased or blockingGameplayInput() then
 			return
 		end
-		-- LockCenter is what makes this delta reliable in Studio.  InputChanged
-		-- supplies the attempted mouse movement directly; do not also read
-		-- GetMouseLocation here, which would double-count the same motion.
+		-- In the locked path there is no free cursor over a button.  Menus and
+		-- Tab-released input return above, so their clicks never reach this path.
 		local delta = input.Delta
 		applyLookDelta(delta.X, delta.Y)
 	elseif input.UserInputType == Enum.UserInputType.Touch then
@@ -1436,6 +1620,9 @@ local function updateCamera(deltaTime: number)
 	local camera = Workspace.CurrentCamera
 	if not root or not camera then
 		return
+	end
+	if humanoid then
+		humanoid.AutoRotate = false
 	end
 	local firstPersonArea = isFirstPersonArea(root)
 	-- Reapply local visibility after Roblox's camera/transparency scripts.  The
@@ -1478,7 +1665,8 @@ local function updateCamera(deltaTime: number)
 	if math.abs(targetBlend - crawlCameraBlend) < 0.001 then
 		crawlCameraBlend = targetBlend
 	end
-	local moving = humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0.1
+	local moveDirection = humanoid and humanoid.MoveDirection
+	local moving = moveDirection ~= nil and moveDirection.Magnitude > 0.1
 	if crawling then
 		crawlPhase += dt * (moving and 7 or 2)
 	else
@@ -1853,6 +2041,14 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		lastTouchPosition = input.Position
 		return
 	end
+	if TAB_KEY ~= nil and input.KeyCode == TAB_KEY then
+		-- ContextActionService is not required for this fallback: on desktop the
+		-- InputBegan event is sufficient, and GUI/keyboard focus still wins.
+		if not processed and not blockingInput() then
+			toggleCursorRelease()
+		end
+		return
+	end
 	if processed or blockingInput() then
 		return
 	end
@@ -1885,7 +2081,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 			heal:FireServer()
 		end
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
-		tryShoot()
+		local position = input.Position or UserInputService:GetMouseLocation()
+		if not pointerOverInteractiveGui(position) then
+			tryShoot()
+		end
 	end
 end)
 
@@ -1931,6 +2130,7 @@ gameEvent.OnClientEvent:Connect(function(event: string, ...)
 			end
 			-- The server publishes Playing just before it teleports players to the
 			-- surface.  Switch immediately instead of showing one lobby orbit frame.
+			cursorReleased = false
 			setMouseMode()
 			startMatchAudio()
 			clearTransientVisuals()
@@ -2217,9 +2417,10 @@ setMouseMode()
 local interface = playerGui():WaitForChild("HorrorHUD", 5)
 if interface then
 	for _, descendant in ipairs(interface:GetDescendants()) do
-		if descendant:IsA("TextButton") and descendant.Name:match("^Mark_") then
+		if (descendant:IsA("TextButton") or descendant:IsA("ImageButton")) and descendant.Name:match("^Mark_") then
+			descendant.Active = true
 			local markType = descendant:GetAttribute("MarkType") or "Arrow"
-			descendant.MouseButton1Click:Connect(function()
+			connectButton(descendant :: GuiButton, function()
 				selectedMark = markType
 				requestWallMark(selectedMark)
 			end)

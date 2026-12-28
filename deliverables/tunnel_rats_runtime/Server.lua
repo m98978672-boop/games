@@ -1513,14 +1513,26 @@ requestTeamInventory.OnServerInvoke = function(player: Player): any
 	}
 end
 
-local function applyLookIntent(character: Model, input: any)
+local function applyLookIntent(character: Model, input: any, moving: boolean?)
+	-- The local camera is already smooth and independent of the avatar.  Do not
+	-- rewrite Neck motors during locomotion either: a replicated joint correction
+	-- can push the connected body through a wall or back to an older pose.
+	if moving == true or input.Moving == true then
+		return
+	end
 	if type(input.Yaw) == "number" then
 		local lookPitch = type(input.Pitch) == "number" and input.Pitch or 0
 		Character.ApplyLook(character, input.Yaw, lookPitch)
 	end
 end
 
-local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number)
+local function turnBodyToward(character: Model, root: BasePart, targetYaw: number, deltaTime: number, moving: boolean)
+	-- Never write the physics root while the avatar is walking.  Besides causing
+	-- visible snaps, root rotation changes the camera-relative movement basis and
+	-- can make the character appear to return to its previous position.
+	if moving then
+		return
+	end
 	local ok, currentYaw, currentPitch, currentRoll = pcall(function()
 		return root.CFrame:ToEulerAnglesYXZ()
 	end)
@@ -1563,6 +1575,10 @@ local function updateMovement(player: Player, deltaTime: number)
 	end
 	local state = stateFor(player)
 	local input = movementInput[player.UserId] or {}
+	-- Native AutoRotate and the server body-turn controller must not both write
+	-- HumanoidRootPart.  Leaving AutoRotate enabled makes walking fight the
+	-- camera-relative movement basis and can produce the old-position snap.
+	humanoid.AutoRotate = false
 	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
 	if gameState ~= "Playing" and gameState ~= "Lobby" then
 		if state.Crawling or state.Crouching or state.Sprinting then
@@ -1599,13 +1615,15 @@ local function updateMovement(player: Player, deltaTime: number)
 	else
 		state.Stamina = math.min(staminaMax, state.Stamina + configNumber("Movement", "StaminaRegenPerSecond", 12) * deltaTime)
 	end
+	local moveDirection = humanoid.MoveDirection
+	local physicallyMoving = input.Moving == true or (moveDirection and moveDirection.Magnitude or 0) > 0.1
 	if type(input.Yaw) == "number" then
-		turnBodyToward(character, root, input.Yaw, deltaTime)
+		turnBodyToward(character, root, input.Yaw, deltaTime, physicallyMoving)
 	end
-	if os.clock() - (state.LastDepenetrationCheck or 0) >= 0.5 then
-		state.LastDepenetrationCheck = os.clock()
-		Character.TryDepenetrate(character)
-	end
+	-- Depenetration is reserved for explicit spawn/placement paths.  Running it
+	-- every half second while walking can teleport a player through a wall or
+	-- back to an older position; normal locomotion must be left to the physics
+	-- engine and the client/server input intent.
 
 	-- Environment is sampled at the head.  Swimming changes movement even
 	-- while the server is enforcing the low crawl collision volume.
@@ -1641,7 +1659,7 @@ local function updateMovement(player: Player, deltaTime: number)
 	humanoid.CameraOffset = crawling and Vector3.new(0, -1.375, -0.5)
 		or crouching and Vector3.new(0, -0.6, -0.2)
 		or Vector3.new(0, 0, -0.45)
-	applyLookIntent(character, input)
+	applyLookIntent(character, input, physicallyMoving)
 	setAttribute(player, "TunnelRatsCrawling", crawling)
 	setAttribute(player, "TunnelRatsCrouching", crouching)
 	setAttribute(player, "TunnelRatsForcedCrawl", forcedCrawl)
