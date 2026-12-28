@@ -46016,6 +46016,13 @@ return WallMarkUtil
 					<BinaryString name="Tags"></BinaryString>
 				</Properties>
 			</Item>
+			<Item class="RemoteEvent" referent="RBX00000000000000000000000000001232">
+				<Properties>
+					<string name="Name">TunnelRatsUnequip</string>
+					<BinaryString name="AttributesSerialize"></BinaryString>
+					<BinaryString name="Tags"></BinaryString>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="ModuleScript" referent="RBX0000000000000000000000000000006D">
 			<Properties>
@@ -46434,13 +46441,13 @@ local TRANSLATIONS: { [string]: { string } } = {
 	colorContrastHelp = { "Changes the difference between light and dark.", "Меняет разницу между светлыми и тёмными участками.", "Cambia la diferencia entre zonas claras y oscuras.", "Change le contraste entre zones claires et sombres.", "Ändert den Kontrast zwischen hellen und dunklen Bereichen.", "Altera o contraste entre áreas claras e escuras." },
 	cameraShakeHelp = { "Controls camera shake during scares and hits.", "Управляет тряской камеры при скримерах и попаданиях.", "Controla la sacudida de cámara durante sustos y golpes.", "Contrôle la secousse de la caméra pendant les frayeurs et les coups.", "Steuert Kameraverwacklung bei Schreckmomenten und Treffern.", "Controla o tremor da câmera durante sustos e impactos." },
 	subtitlesHelp = { "Shows or hides spoken dialogue subtitles.", "Показывает или скрывает субтитры к речи.", "Muestra u oculta los subtítulos del diálogo.", "Affiche ou masque les sous-titres des dialogues.", "Zeigt oder verbirgt Untertitel für Sprechdialoge.", "Mostra ou oculta as legendas dos dialogues." },
-	crosshairHelp = { "Shows or hides the pistol crosshair.", "Показывает или скрывает прицел пистолета.", "Muestra u oculta la mira del pistola.", "Affiche ou masque le réticule du pistolet.", "Zeigt oder verbirgt das Pistolen-Fadenkreuz.", "Mostra ou oculta a mira da pistola." },
+	crosshairHelp = { "Shows or hides the center aiming dot.", "Показывает или скрывает центральную точку прицела.", "Muestra u oculta el punto central de puntería.", "Affiche ou masque le point central de visée.", "Zeigt oder verbirgt den zentralen Zielpunkt.", "Mostra ou oculta o ponto central de mira." },
 	keyHintsHelp = { "Shows or hides keyboard control hints.", "Показывает или скрывает подсказки клавиш управления.", "Muestra u oculta las pistas de teclas de control.", "Affiche ou masque les indices des touches de contrôle.", "Zeigt oder verbirgt Tastaturhinweise.", "Mostra ou oculta as dicas de teclas de controle." },
 	shadowsHelp = { "Turns dynamic shadows on or off.", "Включает или отключает динамические тени.", "Activa o desactiva las sombras dinámicas.", "Active ou désactive les ombres dynamiques.", "Schaltet dynamische Schatten ein oder aus.", "Ativa ou desativa as sombras dynamics." },
 	qualityHelp = { "Low favors performance; High adds blur and depth of field.", "Низкое качество экономит ресурсы; высокое добавляет blur и глубину резкости.", "Baja prioriza el rendimiento; Alta añade desenfoque y profundidad de campo.", "Faible privilégie les performances ; Élevée ajoute flou et profondeur de champ.", "Niedrig spart Leistung; Hoch fügt Unschärfe und Tiefenschärfe hinzu.", "Baixa prioriza o desempenho; Alta adiciona desfoque e profundidad de campo." },
 	settingsHelp = { "Opens settings. Press P to toggle this panel.", "Открывает настройки. Нажмите P, чтобы открыть или закрыть панель.", "Abre los ajustes. Pulsa P para mostrar u ocultar este panel.", "Ouvre les paramètres. Appuyez sur P pour afficher ou masquer ce panneau.", "Öffnet die Einstellungen. Drücke P zum Ein- oder Ausblenden.", "Abre as configurações. Pressione P para mostrar ou ocultar este painel." },
 	settingsFooterHelp = { "Save stores your profile; Defaults restores defaults; Language changes UI text; Close returns to the menu.", "Сохранить сохраняет профиль; По умолчанию восстанавливает значения; Язык меняет текст интерфейса; Закрыть возвращает в меню.", "Guardar guarda tu perfil; Predeterminados restaura valores; Idioma cambia el texto; Cerrar vuelve al menú.", "Enregistrer enregistre votre profil ; Défaut restaure les valeurs ; Langue change le texte ; Fermer retourne au menu.", "Speichern speichert dein Profil; Standard stellt Werte wieder her; Sprache ändert UI-Text; Schließen kehrt zum Menü zurück.", "Salvar guarda seu perfil; Padrões restaura valores; Idioma altera o texto; Fechar volta ao menu." },
-	lobbyControlsHelp = { "Move the mouse to look; the cursor stays free for buttons. C: prone. P: settings.", "Двигайте мышь для поворота камеры; курсор остаётся свободным для кнопок. C: ползти. P: настройки.", "Mueve el ratón para girar; el cursor permanece libre para los botones. C: gateo. P: ajustes.", "Déplacez la souris pour tourner ; le curseur reste libre pour les boutons. C : ramper. P : paramètres.", "Bewege die Maus zum Drehen; der Cursor bleibt für Buttons frei. C: Kriechen. P: Einstellungen.", "Mova o mouse para girar; o cursor permanece livre para os botões. C: rastejar. P: configurações." },
+	lobbyControlsHelp = { "Lobby: move the mouse to look; the cursor stays free for buttons. Playing: mouse or finger look, center dot. Q: unequip. C: prone. P: settings.", "Lobby: двигайте мышь для поворота, курсор свободен для кнопок. В игре: мышь или палец, центральная точка. Q: убрать предмет. C: ползти. P: настройки.", "Lobby: mueva el ratón; el cursor queda libre para los botones. En partida: ratón o dedo, punto central. Q: soltar objeto. C: gateo. P: ajustes.", "Lobby : déplacez la souris ; le curseur reste libre. En jeu : souris ou doigt, point central. Q : retirer l'objet. C : ramper. P : paramètres.", "Lobby: Maus zum Drehen, Cursor für Buttons frei. Im Spiel: Maus oder Finger, zentraler Punkt. Q: Gegenstand ablegen. C: Kriechen. P: Einstellungen.", "Lobby: mova o mouse; o cursor fica livre para os botões. Na partida: mouse ou dedo, ponto central. Q: soltar item. C: rastejar. P: configurações." },
 	on = { "On", "Вкл", "Activado", "Activé", "An", "Ligado" },
 	off = { "Off", "Выкл", "Desactivado", "Désactivé", "Aus", "Desligado" },
 	notReady = { "NOT READY", "НЕ ГОТОВ", "NO LISTO", "PAS PRÊT", "NICHT BEREIT", "NÃO PRONTO" },
@@ -46475,6 +46482,7 @@ local TRANSLATIONS: { [string]: { string } } = {
 	flashlightHint = { "[F] Flashlight", "[F] Фонарь", "[F] Linterna", "[F] Lampe torche", "[F] Taschenlampe", "[F] Lanterna" },
 	mapHint = { "[M] Old map", "[M] Старая карта", "[M] Mapa viejo", "[M] Vieille carte", "[M] Alte Karte", "[M] Mapa velho" },
 	markHint = { "[G] Leave a wall mark", "[G] Оставить метку на стене", "[G] Dejar una marca en la pared", "[G] Laisser une marque au mur", "[G] Wandmarke setzen", "[G] Deixar marca na parede" },
+	unequip = { "Unequip all [Q]", "Убрать все [Q]", "Soltar todo [Q]", "Retirer tout [Q]", "Alle ablegen [Q]", "Soltar todos [Q]" },
 	objective = { "OBJECTIVE: open the hatch and descend into the tunnel", "ЦЕЛЬ: откройте люк и спуститесь в туннель", "OBJETIVO: abre la escotilla y baja al túnel", "OBJECTIF : ouvrez la trappe et descendez dans le tunnel", "AUFGABE: Öffne die Luke und steige in den Tunnel", "OBJETIVO: abra a escotilha e desça para o túnel" },
 	mapSlot = { "MAP —", "КАРТА —", "MAPA —", "CARTE —", "KARTE —", "MAPA —" },
 	documentsSlot = { "DOCUMENTS —", "ДОКУМЕНТЫ —", "DOCUMENTOS —", "DOCUMENTS —", "DOKUMENTE —", "DOCUMENTOS —" },
@@ -51408,7 +51416,7 @@ return Game
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001232">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001233">
 			<Properties>
 				<string name="Name">BuildTunnelHorrorTemplate</string>
 				<ProtectedString name="Source"><![CDATA[--[[
@@ -54111,7 +54119,7 @@ end
 				<BinaryString name="Tags"></BinaryString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000001233">
+		<Item class="ModuleScript" referent="RBX00000000000000000000000000001234">
 			<Properties>
 				<string name="Name">TerrainFillOperations</string>
 				<ProtectedString name="Source"><![CDATA[-- Recovered from the ZIP exporter's Terrain:FillBlock log.
@@ -58307,8 +58315,9 @@ if Workspace:GetAttribute("TunnelRatsGameState") == nil then
 	Workspace:SetAttribute("TunnelRatsGameState", "Lobby")
 end
 
--- Shift-lock is a server-side player setting.  Leaving it enabled can override
--- the lobby's free cursor even when the LocalScript requests Default mode.
+-- LeftShift is sprint in this game, so do not enable Roblox's legacy Shift
+-- lock toggle.  The client uses UserInputService.MouseBehavior.LockCenter
+-- directly during Playing; that explicit mode is independent of Shift-lock.
 pcall(function()
 	StarterPlayer.EnableMouseLockOption = false
 end)
@@ -58329,6 +58338,7 @@ local lobbyGet = ensureChild(remotes, "TunnelRatsLobbyGet", "RemoteFunction") ::
 local gameEvent = ensureChild(remotes, "TunnelRatsGameEvent", "RemoteEvent") :: RemoteEvent
 local shoot = ensureChild(remotes, "TunnelRatsShoot", "RemoteEvent") :: RemoteEvent
 local equipRequest = ensureChild(remotes, "TunnelRatsEquip", "RemoteEvent") :: RemoteEvent
+local unequipRequest = ensureChild(remotes, "TunnelRatsUnequip", "RemoteEvent") :: RemoteEvent
 local badgeRequest = ensureChild(remotes, "TunnelRatsBadgeRequest", "RemoteEvent") :: RemoteEvent
 local healRequest = ensureChild(remotes, "TunnelRatsHealRequest", "RemoteEvent") :: RemoteEvent
 -- These names are part of the supplied template's public remote contract.
@@ -58748,6 +58758,26 @@ local function findTool(player: Player, name: string): Tool?
 end
 
 local EQUIPPABLE_TOOLS = { Pistol = true, Flashlight = true, ChalkMarker = true, OldPaperMap = true }
+-- A manual unequip lasts for the current attempt.  Gear refreshes and respawns
+-- must not silently turn the item back on; a new match starts with a fresh loadout.
+local manuallyUnequipped: { [number]: { [string]: boolean } } = {}
+local function markUnequipped(player: Player, name: string)
+	local flags = manuallyUnequipped[player.UserId]
+	if not flags then
+		flags = {}
+		manuallyUnequipped[player.UserId] = flags
+	end
+	flags[name] = true
+end
+local function clearUnequipped(player: Player, name: string)
+	local flags = manuallyUnequipped[player.UserId]
+	if flags then
+		flags[name] = nil
+	end
+end
+local stateFor: (Player) -> any
+local updateFlashlightTool: (Player) -> ()
+local stopFlashlight: (Player) -> ()
 
 local function prepareTool(tool: Tool): boolean
 	-- Roblox's default equip path welds a direct Handle to the right hand.
@@ -58787,7 +58817,7 @@ local function prepareTool(tool: Tool): boolean
 	return true
 end
 
-local function equipTool(player: Player, name: string): boolean
+local function equipTool(player: Player, name: string, userInitiated: boolean?): boolean
 	if not EQUIPPABLE_TOOLS[name] then
 		return false
 	end
@@ -58800,12 +58830,46 @@ local function equipTool(player: Player, name: string): boolean
 	if not prepareTool(tool) then
 		return false
 	end
+	local flashlightUnequipped = false
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Tool") and child ~= tool and backpack then
+			flashlightUnequipped = flashlightUnequipped or child.Name == "Flashlight"
 			child.Parent = backpack
 		end
 	end
+	if flashlightUnequipped then
+		stopFlashlight(player)
+	end
 	tool.Parent = character
+	if userInitiated == true then
+		-- Only the explicitly equipped tool leaves the manual-unequip list.
+		clearUnequipped(player, name)
+	end
+	return true
+end
+
+stopFlashlight = function(player: Player)
+	local state = stateFor(player)
+	state.FlashlightOn = false
+	updateFlashlightTool(player)
+	gameEvent:FireClient(player, "FlashlightChanged", false, state.Battery)
+end
+
+local function unequipTool(player: Player, name: string): boolean
+	local character = player.Character
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if character == nil or backpack == nil then
+		return false
+	end
+	local tool = character:FindFirstChild(name)
+	if not tool or not tool:IsA("Tool") then
+		return false
+	end
+	tool.Parent = backpack
+	if name == "Flashlight" then
+		stopFlashlight(player)
+	end
+	markUnequipped(player, name)
 	return true
 end
 
@@ -58815,10 +58879,20 @@ local function unequipTools(player: Player)
 	if character == nil or backpack == nil then
 		return
 	end
+	local hadFlashlight = false
 	for _, child in ipairs(character:GetChildren()) do
 		if child:IsA("Tool") then
+			hadFlashlight = hadFlashlight or child.Name == "Flashlight"
+			markUnequipped(player, child.Name)
 			child.Parent = backpack
 		end
+	end
+	if hadFlashlight then
+		stopFlashlight(player)
+	end
+	-- Q also means "stay unarmed" when nothing is currently equipped.
+	for name in pairs(EQUIPPABLE_TOOLS) do
+		markUnequipped(player, name)
 	end
 end
 
@@ -58864,7 +58938,7 @@ local function clearWallMarks()
 	lastMarkTime = {}
 end
 
-local function stateFor(player: Player): any
+stateFor = function(player: Player): any
 	local state = runtimeState[player.UserId]
 	if state == nil then
 		state = newRuntimeState()
@@ -58910,7 +58984,7 @@ local function resetPlayerAfterDeath(player: Player, character: Model)
 	Character.Reset(character)
 end
 
-local function updateFlashlightTool(player: Player)
+updateFlashlightTool = function(player: Player)
 	local state = stateFor(player)
 	local tool = findTool(player, "Flashlight")
 	if tool then
@@ -58926,7 +59000,7 @@ local function updateFlashlightTool(player: Player)
 	setAttribute(player, "TunnelRatsFlashlightOn", state.FlashlightOn and state.Battery > 0)
 end
 
-local function giveGear(player: Player)
+local function giveGear(player: Player, autoEquipPistol: boolean?)
 	local character = player.Character
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if character == nil or backpack == nil then
@@ -58992,7 +59066,8 @@ local function giveGear(player: Player)
 		end
 	end
 	updateFlashlightTool(player)
-	if Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+	if autoEquipPistol == true and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+		and not (manuallyUnequipped[player.UserId] and manuallyUnequipped[player.UserId].Pistol)
 		and not (character:FindFirstChild("Pistol") and character:FindFirstChild("Pistol"):IsA("Tool")) then
 		equipTool(player, "Pistol")
 	end
@@ -59101,6 +59176,7 @@ local function startGame()
 			Workspace:SetAttribute("TunnelRatsGameState", "Playing")
 			Workspace:SetAttribute("TunnelRatsMatchStartedAt", os.clock())
 		for _, player in ipairs(players) do
+			manuallyUnequipped[player.UserId] = nil
 			runtimeState[player.UserId] = newRuntimeState()
 			movementInput[player.UserId] = {}
 			player:SetAttribute("TunnelRatsCrawling", false)
@@ -59172,7 +59248,9 @@ local function startGame()
 				else
 					character:PivotTo(CFrame.new(18, 3, index * 4 - 6))
 				end
-				giveGear(player)
+				-- Initial match equip is explicit; routine gear refreshes must not
+				-- undo a player's manual unequip.
+				giveGear(player, true)
 			end)
 		end
 	end)
@@ -59395,10 +59473,34 @@ end)
 
 equipRequest.OnServerEvent:Connect(function(player: Player, name: any)
 	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
-	if (gameState ~= "Playing" and gameState ~= "Lobby") or type(name) ~= "string" then
+	if (gameState ~= "Playing" and gameState ~= "Lobby") or type(name) ~= "string"
+		or not EQUIPPABLE_TOOLS[name] then
 		return
 	end
-	equipTool(player, name)
+	local character = player.Character
+	local equipped = character and character:FindFirstChild(name)
+	if equipped and equipped:IsA("Tool") then
+		-- Pressing the same slot again is an explicit unequip, not a request
+		-- that the next gear refresh immediately reverses.
+		unequipTool(player, name)
+	else
+		equipTool(player, name, true)
+	end
+end)
+
+unequipRequest.OnServerEvent:Connect(function(player: Player, name: any)
+	local gameState = Workspace:GetAttribute("TunnelRatsGameState")
+	if gameState ~= "Playing" and gameState ~= "Lobby" then
+		return
+	end
+	if name ~= nil and (type(name) ~= "string" or not EQUIPPABLE_TOOLS[name]) then
+		return
+	end
+	if name == nil then
+		unequipTools(player)
+	else
+		unequipTool(player, name)
+	end
 end)
 
 local MARK_TYPES = { Arrow = true, Cross = true, Skull = true, Safe = true }
@@ -59709,7 +59811,7 @@ local function initializePlayer(player: Player, existing: boolean)
 		task.spawn(function()
 			Character.Reset(character)
 			syncPlayerQuestAttributes(player)
-			giveGear(player)
+			giveGear(player, Workspace:GetAttribute("TunnelRatsGameState") == "Playing")
 			local role = player:GetAttribute("TunnelRatsRole") or "Rifleman"
 			setRole(player, role)
 		end)
@@ -59719,7 +59821,7 @@ local function initializePlayer(player: Player, existing: boolean)
 		local settings, hasSaved = loadSettings(player)
 		notifySettings(player, settings, hasSaved)
 		if existing then
-			giveGear(player)
+			giveGear(player, false)
 		end
 		broadcastLobby()
 	end)
@@ -59735,6 +59837,7 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	revisions[player.UserId] = nil
 	runtimeState[player.UserId] = nil
 	movementInput[player.UserId] = nil
+	manuallyUnequipped[player.UserId] = nil
 	for _, mark in ipairs(wallMarks[player.UserId] or {}) do
 		if mark.Parent then
 			mark:Destroy()
@@ -59790,6 +59893,7 @@ local Character = require(ReplicatedStorage:WaitForChild("TunnelRatsCharacter"))
 local ClientUI = require(ReplicatedStorage:WaitForChild("TunnelRatsClientUI"))
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local equipRequest = remotes:WaitForChild("TunnelRatsEquip") :: RemoteEvent
+local unequipRequest = remotes:WaitForChild("TunnelRatsUnequip") :: RemoteEvent
 local settingsGet = remotes:WaitForChild("TunnelRatsSettingsGet") :: RemoteFunction
 local shoot = remotes:WaitForChild("TunnelRatsShoot") :: RemoteEvent
 local heal = remotes:WaitForChild("TunnelRatsHealRequest") :: RemoteEvent
@@ -59854,6 +59958,14 @@ local lastObjectiveText: string? = nil
 local lastQuestSignature: string? = nil
 local lastPistolEquipped = false
 local lastMouseLocation: Vector2? = nil
+local lastTouchPosition: Vector2? = nil
+local touchLookActive = false
+local mouseModeInitialized = false
+local previousFpsLookActive = false
+-- These are assigned below, after the input/UI helpers have been declared.
+-- Forward declarations keep setMouseMode from accidentally resolving globals.
+local blockingGameplayInput: () -> boolean
+local blockingMenuInput: () -> boolean
 
 local function playerGui(): PlayerGui
 	return player:WaitForChild("PlayerGui")
@@ -59917,7 +60029,7 @@ local function applyVisualSettings(incoming: any)
 		depth.Enabled = settings.Quality == "High"
 	end
 	player.CameraFieldOfView = settings.FieldOfView
-	-- Camera look below uses raw screen-position deltas and applies the
+	-- Camera look below uses raw InputChanged pixel deltas and applies the
 	-- player's setting exactly once.  Do not scale the same delta a second
 	-- time through MouseDeltaSensitivity.
 	UserInputService.MouseDeltaSensitivity = 1
@@ -59937,11 +60049,27 @@ local function isEndingVisible(): boolean
 end
 
 local function setMouseMode()
-	-- Keep the native cursor free in every state.  Camera look is driven by
-	-- screen-position deltas in updateMouseLook, so it does not depend on a
-	-- locked pointer or on a right-button drag.
-	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	UserInputService.MouseIconEnabled = true
+	-- Playing uses the standard FPS contract: LockCenter keeps the pointer
+	-- centered and InputChanged supplies its movement delta.  Lobby,
+	-- settings, map, ending, and other modal states deliberately keep a free
+	-- cursor so their buttons remain usable.
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	local fpsLookActive = state == "Playing" and not blockingGameplayInput()
+	local touchDevice = UserInputService.TouchEnabled == true
+	local behavior = fpsLookActive and not touchDevice and Enum.MouseBehavior.LockCenter or Enum.MouseBehavior.Default
+	local modeChanged = not mouseModeInitialized or previousFpsLookActive ~= fpsLookActive
+	if UserInputService.MouseBehavior ~= behavior then
+		UserInputService.MouseBehavior = behavior
+	end
+	UserInputService.MouseIconEnabled = not fpsLookActive
+	if modeChanged and not fpsLookActive then
+		-- Establish a baseline when returning to the free-cursor Lobby/menu.
+		lastMouseLocation = UserInputService:GetMouseLocation()
+		lastTouchPosition = nil
+		touchLookActive = false
+	end
+	mouseModeInitialized = true
+	previousFpsLookActive = fpsLookActive
 end
 
 local function revealHUDDetails(seconds: number)
@@ -59961,11 +60089,11 @@ local function blockingInput(): boolean
 		or focusedTextBox() or isEndingVisible() or not interactiveState()
 end
 
-local function blockingMenuInput(): boolean
+blockingMenuInput = function(): boolean
 	return blockingInput() or mapOpen or markOpen
 end
 
-local function blockingGameplayInput(): boolean
+blockingGameplayInput = function(): boolean
 	local state = Workspace:GetAttribute("TunnelRatsGameState")
 	return blockingInput() or state ~= "Playing" or mapOpen or markOpen
 end
@@ -59990,6 +60118,10 @@ local function findTool(name: string, equippedOnly: boolean?): Tool?
 end
 
 local function setFlashlightLight(enabled: boolean)
+	local tool = findTool("Flashlight", true)
+	if not tool then
+		enabled = false
+	end
 	local character = player.Character
 	local head = character and character:FindFirstChild("Head")
 	if head then
@@ -60005,7 +60137,6 @@ local function setFlashlightLight(enabled: boolean)
 		end
 		light.Enabled = enabled
 	end
-	local tool = findTool("Flashlight")
 	if tool then
 		for _, descendant in ipairs(tool:GetDescendants()) do
 			if descendant:IsA("Light") then
@@ -60162,6 +60293,8 @@ end
 local function setupCharacter(character: Model)
 	currentCharacter = character
 	lastMouseLocation = nil
+	lastTouchPosition = nil
+	touchLookActive = false
 	headPartTransparency = {}
 	headDecalVisibility = {}
 	setFirstPersonHeadHidden(character, true)
@@ -60227,7 +60360,7 @@ local function toggleFlashlight()
 	if blockingMenuInput() then
 		return
 	end
-	if not findTool("Flashlight") then
+	if not findTool("Flashlight", true) then
 		ui.ShowMessage("flashlightRequired")
 		return
 	end
@@ -60238,6 +60371,39 @@ end
 
 local function hud(): Instance?
 	return playerGui():FindFirstChild("HorrorHUD")
+end
+
+local function ensureUnequipButton(): TextButton?
+	local interface = hud()
+	if not interface then
+		return nil
+	end
+	local existing = interface:FindFirstChild("UnequipButton", true)
+	if existing and existing:IsA("TextButton") then
+		return existing :: TextButton
+	end
+	local button = Instance.new("TextButton")
+	button.Name = "UnequipButton"
+	button.Text = Shared.Translate("unequip", settings.Language)
+	button.Position = UDim2.new(0.5, -82, 1, -108)
+	button.Size = UDim2.new(0, 164, 0, 32)
+	button.BackgroundColor3 = Color3.fromRGB(24, 26, 20)
+	button.BackgroundTransparency = 0.2
+	button.BorderSizePixel = 0
+	button.TextColor3 = Color3.fromRGB(228, 226, 216)
+	button.TextSize = 14
+	button.Font = Enum.Font.RobotoMono
+	button.TextXAlignment = Enum.TextXAlignment.Center
+	button.Visible = false
+	button.ZIndex = 20
+	button:SetAttribute("TunnelRatsDynamic", true)
+	button.MouseButton1Click:Connect(function()
+		if not blockingMenuInput() then
+			unequipRequest:FireServer()
+		end
+	end)
+	button.Parent = interface
+	return button
 end
 
 local function setOverlayVisibility()
@@ -60617,13 +60783,12 @@ local function guiObjectIsVisible(object: Instance): boolean
 	return true
 end
 
-local function pointerOverInteractiveGui(): boolean
-	-- GetMouseDelta is not reliable with MouseBehavior.Default on every
-	-- Studio version.  Absolute mouse location is available with a free
-	-- cursor; use it only to avoid turning while the pointer is on a button.
+local function pointerOverInteractiveGui(position: Vector2?): boolean
+	-- GUI hit-testing is used for the free-cursor Lobby and for the start of a
+	-- touch drag.  It is not used to consume FPS mouse deltas while locked.
 	local ok, objects = pcall(function()
-		local position = UserInputService:GetMouseLocation()
-		return playerGui():GetGuiObjectsAtPosition(math.floor(position.X), math.floor(position.Y))
+		local point = position or UserInputService:GetMouseLocation()
+		return playerGui():GetGuiObjectsAtPosition(math.floor(point.X), math.floor(point.Y))
 	end)
 	if not ok or type(objects) ~= "table" then
 		return false
@@ -60651,39 +60816,64 @@ local function applyLookDelta(deltaX: number, deltaY: number)
 	pitch = math.clamp(pitch, -1.45, 1.45)
 end
 
+local function touchLookAllowed(): boolean
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state == "Playing" then
+		return not blockingGameplayInput()
+	elseif state == "Lobby" then
+		return not blockingMenuInput()
+	end
+	return false
+end
+
 local function updateMouseLook()
+	-- Lobby retains its free-cursor menu behavior.  Playing is handled by
+	-- InputChanged below; polling absolute coordinates there
+	-- would fight the locked pointer and could apply a delta twice.
+	local state = Workspace:GetAttribute("TunnelRatsGameState")
+	if state ~= "Lobby" then
+		return
+	end
 	local location = UserInputService:GetMouseLocation()
 	local previous = lastMouseLocation
 	lastMouseLocation = location
-	if not previous then
+	if previous == nil or blockingMenuInput() or pointerOverInteractiveGui(location) then
 		return
 	end
-	local state = Workspace:GetAttribute("TunnelRatsGameState")
-	if state ~= "Playing" and state ~= "Lobby" then
-		return
-	end
-	if state == "Playing" and blockingGameplayInput() then
-		return
-	end
-	if state == "Lobby" and blockingMenuInput() then
-		return
-	end
-	if pointerOverInteractiveGui() then
-		return
-	end
-	-- Use absolute positions rather than InputChanged.Delta: this remains
-	-- functional with the approved free-native-cursor behavior in Studio.
 	applyLookDelta(location.X - previous.X, location.Y - previous.Y)
 end
 
--- Mouse.Move makes the update responsive between render steps.  Both entry
--- points use the same previous-position record, so a render immediately after
--- the event sees zero delta and cannot apply the movement twice.
+-- Mouse.Move is only needed while the native cursor is free in Lobby.
 pcall(function()
 	local mouse = player:GetMouse()
 	mouse.Move:Connect(function()
 		updateMouseLook()
 	end)
+end)
+
+UserInputService.InputChanged:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.MouseMovement then
+		if Workspace:GetAttribute("TunnelRatsGameState") ~= "Playing" or blockingGameplayInput() then
+			return
+		end
+		-- LockCenter is what makes this delta reliable in Studio.  InputChanged
+		-- supplies the attempted mouse movement directly; do not also read
+		-- GetMouseLocation here, which would double-count the same motion.
+		local delta = input.Delta
+		applyLookDelta(delta.X, delta.Y)
+	elseif input.UserInputType == Enum.UserInputType.Touch then
+		if not touchLookActive or not touchLookAllowed() then
+			lastTouchPosition = input.Position
+			return
+		end
+		local previous = lastTouchPosition
+		lastTouchPosition = input.Position
+		if previous then
+			applyLookDelta(input.Position.X - previous.X, input.Position.Y - previous.Y)
+		elseif input.Delta then
+			applyLookDelta(input.Delta.X, input.Delta.Y)
+		end
+	end
 end)
 
 local function updateCamera(_deltaTime: number)
@@ -60725,14 +60915,15 @@ local function updateCamera(_deltaTime: number)
 		desiredEye = root.Position + Vector3.new(0, eyeHeight, 0) + flatLook * 0.35
 	end
 	cameraEye = desiredEye
-	local look = lookRotation.LookVector
 	local shake = os.clock() < scareUntil and settings.CameraShake * 0.06 or 0
 	local shakeRotation = CFrame.Angles(
 		math.sin(os.clock() * 47) * shake,
 		math.cos(os.clock() * 61) * shake,
 		0
 	)
-	camera.CFrame = CFrame.lookAt(cameraEye, cameraEye + (lookRotation * shakeRotation).LookVector)
+	-- Multiply the eye translation by the yaw/pitch rotation directly.  This
+	-- keeps the center reticle aligned with the actual camera forward vector.
+	camera.CFrame = CFrame.new(cameraEye) * lookRotation * shakeRotation
 	camera.Focus = camera.CFrame
 	-- Body yaw is applied by Server.lua from the validated movement intent.
 	-- A LocalScript must never rewrite HumanoidRootPart: doing so would bypass
@@ -60909,9 +61100,19 @@ local function updateHUD(deltaTime: number)
 	local batteryBar = interface:FindFirstChild("BatteryBar", true)
 	setBarFill(batteryBar, battery / 100)
 	setBarCaption(batteryBar, "")
+	local unequipButton = ensureUnequipButton()
+	if unequipButton then
+		unequipButton.Text = Shared.Translate("unequip", settings.Language)
+		unequipButton.Visible = Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+			and not blockingGameplayInput()
+	end
 	local crosshair = interface:FindFirstChild("Crosshair", true)
 	if crosshair then
-		crosshair.Visible = settings.Crosshair and pistolEquipped and not blockingGameplayInput()
+		-- The dot marks the FPS aim direction even when the player has put
+		-- the pistol away; it is not a weapon-ammo indicator.
+		crosshair.Visible = settings.Crosshair
+			and Workspace:GetAttribute("TunnelRatsGameState") == "Playing"
+			and not blockingGameplayInput()
 		if crosshair:IsA("Frame") then
 			local hit = os.clock() < hitConfirmedUntil
 			crosshair.BackgroundColor3 = hit and Color3.fromRGB(255, 82, 62) or Color3.fromRGB(216, 198, 152)
@@ -61053,12 +61254,26 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 		end
 		return
 	end
+	if input.UserInputType == Enum.UserInputType.Touch then
+		-- A touch only steers the camera when the drag began in the world;
+		-- touches on buttons, sliders, and text boxes remain GUI input.
+		touchLookActive = not processed and touchLookAllowed()
+			and not pointerOverInteractiveGui(input.Position)
+		lastTouchPosition = input.Position
+		return
+	end
 	if processed or blockingInput() then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.LeftShift then
 		sprintIntent = true
 		sendMovement(true)
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.Q then
+		if not blockingMenuInput() then
+			unequipRequest:FireServer()
+		end
 		return
 	end
 	if not markOpen and input.KeyCode == Enum.KeyCode.One then
@@ -61092,6 +61307,10 @@ UserInputService.InputBegan:Connect(function(input: InputObject, processed: bool
 end)
 
 UserInputService.InputEnded:Connect(function(input: InputObject)
+	if input.UserInputType == Enum.UserInputType.Touch then
+		touchLookActive = false
+		lastTouchPosition = nil
+	end
 	if input.KeyCode == Enum.KeyCode.LeftControl then
 		setCrouching(false)
 	elseif input.KeyCode == Enum.KeyCode.LeftShift then
@@ -61337,6 +61556,7 @@ ui = ClientUI.Create({
 		setMouseMode()
 	end,
 })
+ensureUnequipButton()
 
 local ok, initialSettings, hasSaved = pcall(function()
 	return settingsGet:InvokeServer()
@@ -61412,21 +61632,21 @@ print("[TunnelRats] Client controller initialized")
 			</Item>
 		</Item>
 	</Item>
-	<Item class="Players" referent="RBX00000000000000000000000000001234">
+	<Item class="Players" referent="RBX00000000000000000000000000001235">
 		<Properties>
 			<string name="Name">Players</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="ScriptContext" referent="RBX00000000000000000000000000001235">
+	<Item class="ScriptContext" referent="RBX00000000000000000000000000001236">
 		<Properties>
 			<string name="Name">ScriptContext</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
 			<BinaryString name="Tags"></BinaryString>
 		</Properties>
 	</Item>
-	<Item class="Teams" referent="RBX00000000000000000000000000001236">
+	<Item class="Teams" referent="RBX00000000000000000000000000001237">
 		<Properties>
 			<string name="Name">Teams</string>
 			<BinaryString name="AttributesSerialize"></BinaryString>
