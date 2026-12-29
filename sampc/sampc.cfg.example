@@ -1,0 +1,14 @@
+# SamPC config example — TOML subset: [section] key = value, comments with #
+
+[machine]
+ram_mb = 16
+headless = false
+
+[display]
+window_width = 960
+window_height = 540
+
+[engine]
+cycles_per_frame = 1000000
+max_frames = 0
+log_file = "sampc.log"
