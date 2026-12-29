@@ -1,31 +1,31 @@
 {
- "updated": "2026-12-28T22:47:03.643Z",
+ "updated": "2026-12-29T07:28:35.648Z",
  "relay": true,
  "pages": {
   "antiblock": true,
   "vpn": true
  },
  "proxies": {
-  "count": 31,
-  "updated": "2026-12-28T12:27:51.651Z"
+  "count": 32,
+  "updated": "2026-12-28T22:59:31.349Z"
  },
  "instances": {
   "invidious": 3,
   "piped": 3,
-  "updated": "2026-12-28T22:46:57.400Z",
+  "updated": "2026-12-29T07:28:30.812Z",
   "stale": false
  },
  "subs": {
   "jsdelivrVless": 500,
   "jsdelivrReality": 500,
-  "jsdelivrMobile": 42,
-  "jsdelivrRu": 21,
+  "jsdelivrMobile": 40,
+  "jsdelivrRu": 8,
   "mirror": 500,
-  "backup": 191
+  "backup": 249
  },
  "links": {
   "checked": 124,
   "dead": [],
-  "unknown": 26
+  "unknown": 24
  }
 }
