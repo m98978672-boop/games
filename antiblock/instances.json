@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29T07:28:30.812Z",
+ "updated": "2026-12-29T20:13:02.051Z",
  "invidious": [
   {
    "url": "https://yt.chocolatemoo53.com",
@@ -17,25 +17,25 @@
  "piped": [
   {
    "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 99
+   "ms": 65
   },
   {
    "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 138
+   "ms": 66
   },
   {
    "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 600
+   "ms": 151
   }
  ],
  "pipedApis": [
   {
    "url": "https://pipedapi.ducks.party",
-   "ms": 525
+   "ms": 415
   },
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 982
+   "ms": 1353
   }
  ],
  "player": {
@@ -44,8 +44,11 @@
    "h": true
   }
  },
- "stale": [],
+ "stale": [
+  "invidious"
+ ],
  "notes": [
+  "API Invidious недоступен или пуст",
   "официальный API Piped не ответил",
   "фронтенды переключены на запасной API https://pipedapi.ducks.party"
  ],
