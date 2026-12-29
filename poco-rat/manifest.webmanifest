@@ -1,0 +1,14 @@
+{
+  "name": "Пискля — 3D-крыска",
+  "short_name": "Пискля 🐀",
+  "description": "3D-крыска бегает по экрану телефона и играет с сыром, клубком и иконками. Выключается кнопкой в уведомлении.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1035",
+  "theme_color": "#1b1035",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

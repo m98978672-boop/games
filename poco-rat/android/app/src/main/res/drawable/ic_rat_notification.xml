@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Силуэт крыски для уведомления (система красит его в белый). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M5.5,7a2.8,2.8 0 1,0 5.6,0a2.8,2.8 0 1,0 -5.6,0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M12.9,7a2.8,2.8 0 1,0 5.6,0a2.8,2.8 0 1,0 -5.6,0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M4,13.5a8,6.5 0 1,0 16,0a8,6.5 0 1,0 -16,0" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M9,17.2a3,2.2 0 1,0 6,0a3,2.2 0 1,0 -6,0" />
+</vector>

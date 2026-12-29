@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка «Пискли»: мордочка серой крыски с розовыми ушками и сырком. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:fillColor="#2A1A5E" android:pathData="M0,0h108v108h-108z" />
+
+    <!-- уши -->
+    <path android:fillColor="#9AA3AD" android:pathData="M26,42a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
+    <path android:fillColor="#9AA3AD" android:pathData="M52,42a15,15 0 1,0 30,0a15,15 0 1,0 -30,0" />
+    <path android:fillColor="#F49BB4" android:pathData="M33,42a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+    <path android:fillColor="#F49BB4" android:pathData="M59,42a8,8 0 1,0 16,0a8,8 0 1,0 -16,0" />
+
+    <!-- голова -->
+    <path android:fillColor="#9AA3AD"
+        android:pathData="M24,62a30,27 0 1,0 60,0a30,27 0 1,0 -60,0" />
+    <path android:fillColor="#DFE6EC"
+        android:pathData="M38,72a16,13 0 1,0 32,0a16,13 0 1,0 -32,0" />
+
+    <!-- глаза -->
+    <path android:fillColor="#191314" android:pathData="M42,58a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+    <path android:fillColor="#191314" android:pathData="M58,58a4,5 0 1,0 8,0a4,5 0 1,0 -8,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M44,56a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0" />
+    <path android:fillColor="#FFFFFF" android:pathData="M60,56a1.6,1.6 0 1,0 3.2,0a1.6,1.6 0 1,0 -3.2,0" />
+
+    <!-- нос и улыбка -->
+    <path android:fillColor="#F2728C" android:pathData="M50,72a4,3 0 1,0 8,0a4,3 0 1,0 -8,0" />
+    <path android:strokeColor="#8A5A68" android:strokeWidth="2" android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M54,75 q0,5 -6,6 M54,75 q0,5 6,6" />
+
+    <!-- сыр в углу -->
+    <path android:fillColor="#FFC83D" android:pathData="M10,98 L38,80 L38,98 Z" />
+    <path android:fillColor="#E09A17" android:pathData="M18,92a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+    <path android:fillColor="#E09A17" android:pathData="M28,95a2.2,2.2 0 1,0 4.4,0a2.2,2.2 0 1,0 -4.4,0" />
+</vector>

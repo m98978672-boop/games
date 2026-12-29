@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    def ratVersionName = project.findProperty('pocoRatVersionName') ?: '1.0.0'
+    def ratVersionCode = (project.findProperty('pocoRatVersionCode') ?: '10000') as Integer
+
+    namespace 'com.pocorat.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.pocorat.app'
+        // Poco X6 5G из коробки — Android 14 / HyperOS; minSdk 24 держит старые Xiaomi
+        minSdk 24
+        targetSdk 34
+        versionCode ratVersionCode
+        versionName ratVersionName
+        resConfigs 'ru', 'en'
+    }
+
+    // Постоянный dev-ключ (тот же, что у Pocket One, из android/signing):
+    // без него следующее обновление APK не встанет поверх предыдущего.
+    def devKeystore = rootProject.file('signing/poco-rat-dev.p12')
+    def keystorePath = System.getenv('POCO_RAT_KEYSTORE_PATH')
+    def useKeystore = keystorePath ? file(keystorePath) : (devKeystore.exists() ? devKeystore : null)
+
+    signingConfigs {
+        release {
+            if (useKeystore != null) {
+                storeFile useKeystore
+                storePassword System.getenv('POCO_RAT_STORE_PASSWORD') ?: 'pocketone-dev-pass'
+                keyAlias System.getenv('POCO_RAT_KEY_ALIAS') ?: 'pocketone'
+                keyPassword System.getenv('POCO_RAT_KEY_PASSWORD') ?: 'pocketone-dev-pass'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig useKeystore != null ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources.excludes += ['META-INF/*.kotlin_module']
+    }
+}
+
+dependencies {
+    // Единственная зависимость: NotificationCompat для кнопок в уведомлении.
+    implementation 'androidx.core:core:1.13.1'
+}

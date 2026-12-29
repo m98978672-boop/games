@@ -320,6 +320,14 @@
       "engine": "../shared/engine.js",
       "badge": "footer",
       "note": "Остров Шакалов — воксельный боевик с выживанием и сюжетом (Three.js, vendor/), ГПСЧ и часы из ядра"
+    },
+    {
+      "id": "poco-rat",
+      "path": "poco-rat/index.html",
+      "kind": "pet",
+      "engine": "../shared/engine.js",
+      "badge": "topbar",
+      "note": "Пискля — 3D-крыска: Android-APK (poco-rat/android) бегает оверлеем поверх рабочего стола Poco и глушится кнопкой в уведомлении; index.html — веб-превью той же крыски на Three.js (vendor/), ГПСЧ из ядра"
     }
   ],
   "excluded": [
