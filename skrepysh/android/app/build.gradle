@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    def skrepyshVersionName = project.findProperty('skrepyshVersionName') ?: '1.0.0'
+    def skrepyshVersionCode = (project.findProperty('skrepyshVersionCode') ?: '10000') as Integer
+
+    namespace 'com.skrepysh.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.skrepysh.app'
+        // Любой телефон/планшет Android 7+; профиль устройства выбирается автоматически
+        minSdk 24
+        targetSdk 34
+        versionCode skrepyshVersionCode
+        versionName skrepyshVersionName
+        resConfigs 'ru', 'en'
+    }
+
+    // Постоянный dev-ключ: без него следующее обновление APK не встанет поверх предыдущего.
+    def devKeystore = rootProject.file('signing/skrepysh-dev.p12')
+    def keystorePath = System.getenv('SKREP_KEYSTORE_PATH')
+    def useKeystore = keystorePath ? file(keystorePath) : (devKeystore.exists() ? devKeystore : null)
+
+    signingConfigs {
+        release {
+            if (useKeystore != null) {
+                storeFile useKeystore
+                storePassword System.getenv('SKREP_STORE_PASSWORD') ?: 'pocketone-dev-pass'
+                keyAlias System.getenv('SKREP_KEY_ALIAS') ?: 'pocketone'
+                keyPassword System.getenv('SKREP_KEY_PASSWORD') ?: 'pocketone-dev-pass'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig useKeystore != null ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    buildFeatures {
+        // BuildConfig.VERSION_CODE нужен автообновлению для сравнения с GitHub
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources.excludes += ['META-INF/*.kotlin_module']
+    }
+}
+
+dependencies {
+    // Единственная зависимость: NotificationCompat для кнопок в уведомлении.
+    implementation 'androidx.core:core:1.13.1'
+}

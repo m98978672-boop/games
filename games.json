@@ -160,29 +160,6 @@
         "воксели"
       ],
       "description_en": "A first-person voxel survival shooter: your boat wrecks on an island ruled by bandits. Gather resources, craft ammo, fight off raids and storm the chieftain's fort. An 8-chapter story with two endings. Desktop only; in Russian."
-    },
-    {
-      "id": "poco-rat",
-      "title": "Пискля — крыска на рабочем столе Poco",
-      "genre": "pet",
-      "added": "2026-12",
-      "status": "в каталоге",
-      "cover": "poco-rat/cover.svg",
-      "url": "poco-rat/",
-      "description": "Настоящее Android-приложение (poco-rat.apk): 3D-крыска бегает буквально на главном экране Poco X6 5G поверх иконок и обоев, играет с сыром, клубком и шариком. Выключается красной кнопкой в уведомлении шторки или плиткой в шторке. Рядом — веб-превью той же крыски на Three.js.",
-      "authors": [
-        "Games"
-      ],
-      "tags": [
-        "крыска",
-        "Poco X6 5G",
-        "APK",
-        "рабочий стол",
-        "оверлей",
-        "питомец",
-        "3D"
-      ],
-      "description_en": "A real Android app (poco-rat.apk): a 3D rat runs literally on the Poco X6 5G home screen over icons and wallpaper, playing with cheese, yarn and a bell ball. Turn it off with the red button in the notification shade. A Three.js web preview of the same rat sits alongside."
     }
   ]
 }
