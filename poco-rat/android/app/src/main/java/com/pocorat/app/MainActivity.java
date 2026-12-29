@@ -33,8 +33,8 @@ public class MainActivity extends Activity {
 
     private SharedPreferences prefs;
     private RatView preview;
-    private TextView statusPerm, statusNotif, statusRun;
-    private Button btnPause;
+    private TextView statusPerm, statusNotif, statusRun, statusHome, statusUpdate;
+    private Button btnPause, btnUpdate;
     private Switch swPassTouch;
 
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
@@ -98,6 +98,74 @@ public class MainActivity extends Activity {
         return t;
     }
 
+    private Switch settingSwitch(String text, boolean checked,
+                                 CompoundButton.OnCheckedChangeListener l) {
+        Switch s = new Switch(this);
+        s.setText(text);
+        s.setTextColor(Color.WHITE);
+        s.setTextSize(15);
+        s.setChecked(checked);
+        if (l != null) s.setOnCheckedChangeListener(l);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, (int) dp(52));
+        lp.bottomMargin = (int) dp(6);
+        s.setLayoutParams(lp);
+        return s;
+    }
+
+    private void refreshUpdateUi() {
+        java.io.File pending = Updater.pendingFile(this);
+        if (btnUpdate != null) {
+            if (pending != null) {
+                btnUpdate.setText("⬇ Установить обновление " + Updater.pendingName(this));
+                btnUpdate.setVisibility(View.VISIBLE);
+            } else {
+                btnUpdate.setVisibility(View.GONE);
+            }
+        }
+        if (statusUpdate != null) {
+            if (pending != null) {
+                statusUpdate.setText("✅ Обновление " + Updater.pendingName(this)
+                        + " уже скачалось само — нажми оранжевую кнопку.");
+            } else if (Updater.isEnabled(this)) {
+                statusUpdate.setText("🔄 Автообновление ВКЛ: новые версии сами качаются с GitHub "
+                        + "в фоне (текущая: " + BuildConfig.VERSION_NAME + ")");
+            } else {
+                statusUpdate.setText("🔄 Автообновление ВЫКЛ (текущая: " + BuildConfig.VERSION_NAME + ")");
+            }
+        }
+    }
+
+    private void checkForUpdate(boolean force) {
+        if (statusUpdate != null) statusUpdate.setText("🔄 Проверяю обновления на GitHub…");
+        Updater.checkAsync(this, force, new Updater.Callback() {
+            @Override public void onResult(final Updater.Info info, final java.io.File apk,
+                                           final String error) {
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (apk != null) {
+                            refreshUpdateUi();
+                            Toast.makeText(MainActivity.this,
+                                    "Обновление скачалось! Нажми оранжевую кнопку.",
+                                    Toast.LENGTH_LONG).show();
+                        } else if (error == null && info != null) {
+                            if (statusUpdate != null) {
+                                statusUpdate.setText("✅ Стоит последняя версия "
+                                        + BuildConfig.VERSION_NAME + " — обновлять нечего");
+                            }
+                        } else if (error != null && !"skip".equals(error)) {
+                            if (statusUpdate != null) {
+                                statusUpdate.setText("⚠️ Проверка обновлений: " + error
+                                        + " (попробуй ещё раз позже)");
+                            }
+                        }
+                        refreshStatus();
+                    }
+                });
+            }
+        });
+    }
+
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = ratPrefs();
@@ -136,9 +204,13 @@ public class MainActivity extends Activity {
         statusPerm = label("", 14, 0xFFFFD76A);
         statusNotif = label("", 14, 0xFFFFD76A);
         statusRun = label("", 14, 0xFF9DFFC4);
+        statusHome = label("", 14, 0xFF9DFFC4);
+        statusUpdate = label("", 14, 0xFFFFD76A);
         root.addView(statusPerm);
         root.addView(statusNotif);
         root.addView(statusRun);
+        root.addView(statusHome);
+        root.addView(statusUpdate);
 
         Button btnPerm = bigButton("🔓 Разрешить поверх рабочего стола и приложений", 0xFF3B2A6B, Color.WHITE);
         btnPerm.setOnClickListener(new View.OnClickListener() {
@@ -278,6 +350,79 @@ public class MainActivity extends Activity {
         swPassTouch.setLayoutParams(swLp);
         root.addView(swPassTouch);
 
+        // --- буквально на рабочем столе: крыска знает, где главный экран ---
+        root.addView(settingSwitch("🏠 Только на рабочем столе (в играх прятаться)",
+                prefs.getBoolean("home_only", true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        prefs.edit().putBoolean("home_only", checked).apply();
+                        if (preview != null) preview.setOnHomeScreen(true);
+                        if (isRunning()) sendAction(RatService.ACTION_START);
+                        refreshStatus();
+                    }
+                }));
+
+        Button btnUsage = bigButton("📊 Разрешить знать, когда ты на рабочем столе", 0xFF1565C0, Color.WHITE);
+        btnUsage.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "Открой вручную: Настройки → "
+                            + "Приложения → Особый доступ → Доступ к статистике использования",
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+        });
+        root.addView(btnUsage);
+
+        // --- автономность: после перезагрузки, без открывания приложения ---
+        root.addView(settingSwitch("🚀 Сама запускаться после перезагрузки телефона",
+                prefs.getBoolean("autostart", true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        prefs.edit().putBoolean("autostart", checked).apply();
+                    }
+                }));
+
+        // --- автономное автообновление с GitHub ---
+        root.addView(settingSwitch("🔄 Автообновление (само скачает новую версию)",
+                prefs.getBoolean("auto_update", true),
+                new CompoundButton.OnCheckedChangeListener() {
+                    @Override public void onCheckedChanged(CompoundButton b, boolean checked) {
+                        prefs.edit().putBoolean("auto_update", checked).apply();
+                        refreshUpdateUi();
+                        if (checked) checkForUpdate(true);
+                    }
+                }));
+
+        Button btnCheck = bigButton("🔄 Проверить обновления сейчас", 0xFF3B2A6B, Color.WHITE);
+        btnCheck.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { checkForUpdate(true); }
+        });
+        root.addView(btnCheck);
+
+        btnUpdate = bigButton("⬇ Установить обновление", 0xFFE65100, Color.WHITE);
+        btnUpdate.setVisibility(View.GONE);
+        btnUpdate.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                java.io.File pending = Updater.pendingFile(MainActivity.this);
+                if (pending == null) { refreshUpdateUi(); return; }
+                if (Build.VERSION.SDK_INT >= 26
+                        && !getPackageManager().canRequestPackageInstalls()) {
+                    Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                    Toast.makeText(MainActivity.this,
+                            "Разреши установку из этого источника и нажми кнопку ещё раз",
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                startActivity(Updater.installIntent(MainActivity.this, pending));
+            }
+        });
+        root.addView(btnUpdate);
+
         final TextView speedLabel = label("", 14, 0xFFD8D2FF);
         final SeekBar speedBar = new SeekBar(this);
         float mult = prefs.getFloat("speed_mult", 1f);
@@ -327,13 +472,21 @@ public class MainActivity extends Activity {
                 + "1) Автозапуск — ВКЛ\n"
                 + "2) Батарея → Без ограничений\n"
                 + "3) Разрешить поверх других приложений — ВКЛ\n"
-                + "4) Уведомления — ВКЛ (иначе не будет кнопки выключения в шторке)\n\n"
+                + "4) Уведомления — ВКЛ (иначе не будет кнопки выключения в шторке)\n"
+                + "5) Доступ к статистике использования — ВКЛ (тогда крыска знает,\n"
+                + "   где рабочий стол, и живёт только там)\n\n"
+                + "🐀 Крыска полностью непрозрачная — с тёмным контуром видна на любых обоях. "
+                + "Прозрачно только пустое окно вокруг неё, иначе не было бы видно сам рабочий стол.\n"
+                + "🔄 Автообновление: крыска сама проверяет GitHub раз в 6 часов и скачивает "
+                + "новую версию в фоне; останется одно нажатие «Установить» из уведомления.\n"
+                + "🚀 После перезагрузки телефона крыска сама возвращается на рабочий стол.\n\n"
                 + "⏻ Как вырубить в любой момент: опусти шторку сверху → красная кнопка "
                 + "«Выключить крыску» в уведомлении. Крыска исчезнет сразу и полностью.", 14, 0xFFD8D2FF));
 
         scroll.addView(root);
         setContentView(scroll);
         refreshStatus();
+        if (Updater.isEnabled(this)) checkForUpdate(true);
     }
 
     private void refreshStatus() {
@@ -361,6 +514,19 @@ public class MainActivity extends Activity {
             boolean paused = ratPrefs().getBoolean("paused", false);
             btnPause.setText(paused ? "▶ Играть" : "⏸ Пауза");
         }
+        if (statusHome != null) {
+            boolean usage = RatService.hasUsageAccess(this);
+            boolean homeOnly = ratPrefs().getBoolean("home_only", true);
+            if (!usage) {
+                statusHome.setText("⚠️ Крыска не знает, где рабочий стол: дай доступ "
+                        + "«Статистика использования» (синяя кнопка ниже)");
+            } else {
+                statusHome.setText(homeOnly
+                        ? "🏠 Крыска живёт на рабочем столе и прячется в других приложениях"
+                        : "🏠 Крыска бегает везде; на рабочем столе — по сетке иконок");
+            }
+        }
+        refreshUpdateUi();
     }
 
     @Override protected void onResume() {

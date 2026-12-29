@@ -3,8 +3,8 @@ plugins {
 }
 
 android {
-    def ratVersionName = project.findProperty('pocoRatVersionName') ?: '1.0.0'
-    def ratVersionCode = (project.findProperty('pocoRatVersionCode') ?: '10000') as Integer
+    def ratVersionName = project.findProperty('pocoRatVersionName') ?: '1.1.0'
+    def ratVersionCode = (project.findProperty('pocoRatVersionCode') ?: '10100') as Integer
 
     namespace 'com.pocorat.app'
     compileSdk 34
@@ -34,6 +34,11 @@ android {
                 keyPassword System.getenv('POCO_RAT_KEY_PASSWORD') ?: 'pocketone-dev-pass'
             }
         }
+    }
+
+    buildFeatures {
+        // BuildConfig.VERSION_CODE нужен автообновлению для сравнения с GitHub
+        buildConfig true
     }
 
     buildTypes {

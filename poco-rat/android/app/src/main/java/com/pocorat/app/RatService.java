@@ -1,18 +1,26 @@
 package com.pocorat.app;
 
+import android.app.AppOpsManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.app.usage.UsageEvents;
+import android.app.usage.UsageStatsManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
 import android.graphics.PixelFormat;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.os.Process;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 
 import androidx.core.app.NotificationCompat;
@@ -44,9 +52,77 @@ public class RatService extends Service {
 
     private WindowManager wm;
     private RatView ratView;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    /** Раз в ~1.2 c: понимаем, где мы (рабочий стол?), и тихо проверяем автообновление. */
+    private final Runnable homePoll = new Runnable() {
+        @Override public void run() {
+            try { pollHomeAndUpdates(); } catch (Exception ignored) { }
+            handler.postDelayed(this, 1200);
+        }
+    };
 
     private SharedPreferences prefs() {
         return getSharedPreferences("rat", Context.MODE_PRIVATE);
+    }
+
+    public static boolean hasUsageAccess(Context c) {
+        try {
+            AppOpsManager ops = (AppOpsManager) c.getSystemService(Context.APP_OPS_SERVICE);
+            if (ops == null) return false;
+            int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    Process.myUid(), c.getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String foregroundPackage(Context c) {
+        if (!hasUsageAccess(c)) return null;
+        try {
+            UsageStatsManager usm = (UsageStatsManager) c.getSystemService(Context.USAGE_STATS_SERVICE);
+            if (usm == null) return null;
+            long now = System.currentTimeMillis();
+            UsageEvents events = usm.queryEvents(now - 20000, now);
+            if (events == null) return null;
+            UsageEvents.Event e = new UsageEvents.Event();
+            String fg = null;
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e);
+                if (e.getEventType() == UsageEvents.Event.ACTIVITY_RESUMED) {
+                    fg = e.getPackageName();
+                }
+            }
+            return fg;
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
+    private static String defaultLauncherPackage(Context c) {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+            ResolveInfo ri = c.getPackageManager().resolveActivity(home, 0);
+            if (ri != null && ri.activityInfo != null) return ri.activityInfo.packageName;
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    private void pollHomeAndUpdates() {
+        if (ratView != null) {
+            boolean homeOnly = prefs().getBoolean("home_only", true);
+            String fg = foregroundPackage(this);
+            String launcher = defaultLauncherPackage(this);
+            boolean onHome = fg == null || launcher == null
+                    || launcher.equals(fg) || getPackageName().equals(fg);
+            ratView.setOnHomeScreen(onHome);
+            // Режим «только на рабочем столе»: в чужих приложениях крыски просто нет.
+            boolean show = !homeOnly || !hasUsageAccess(this) || onHome;
+            ratView.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        }
+        // Автономное автообновление: внутри троттлинг раз в 6 часов, сеть — только GitHub.
+        Updater.checkAsync(this, false, null);
     }
 
     private PendingIntent pi(String action, int code, Intent extra) {
@@ -191,9 +267,13 @@ public class RatService extends Service {
         super.onCreate();
         addRatWindow();
         showNotification(prefs().getBoolean("paused", false));
+        handler.removeCallbacks(homePoll);
+        handler.post(homePoll);
+        Updater.checkAsync(this, false, null);
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(homePoll);
         removeRatWindow();
         prefs().edit().putBoolean("running", false).apply();
         super.onDestroy();

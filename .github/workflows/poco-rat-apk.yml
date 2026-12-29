@@ -49,8 +49,10 @@ jobs:
       - name: Версия
         id: version
         run: |
-          VERSION="1.0.0"
-          CODE=10000
+          VERSION="1.1.0"
+          # каждая сборка старше предыдущей по номеру — иначе автообновление в приложении
+          # не сможет отличить новую версию от установленной
+          CODE=$((10100 + GITHUB_RUN_NUMBER))
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#poco-rat-v}"
             CORE="${VERSION%%-*}"
@@ -106,6 +108,9 @@ jobs:
       - name: Подготовить артефакт
         run: |
           mkdir -p dist
+          printf 'pocoRatVersionName: %s\npocoRatVersionCode: %s\n' \
+            "${{ steps.version.outputs.name }}" "${{ steps.version.outputs.code }}" \
+            > dist/poco-rat-version.txt
           cp app/build/outputs/apk/release/app-release.apk dist/poco-rat.apk
           if [ -f fingerprint.txt ]; then cp fingerprint.txt dist/fingerprint.txt; fi
           ls -lh dist/
@@ -134,6 +139,7 @@ jobs:
       - name: Обновить rolling-релиз poco-rat-latest
         run: |
           FP=$(grep -m1 "certificate SHA-256" dist/fingerprint.txt 2>/dev/null || echo "dev-ключ (см. poco-rat/android/signing)")
+          VERLINES=$(cat dist/poco-rat-version.txt 2>/dev/null || echo "pocoRatVersionCode: 0")
           cat > notes.txt <<EOF
           🐀 Пискля — 3D-крыска, которая бегает БУКВАЛЬНО на рабочем столе Poco X6 5G: поверх иконок, виджетов и обоев главного экрана (и поверх любых открытых приложений).
 
@@ -146,8 +152,11 @@ jobs:
 
           Как вырубить в любой момент: шторка вниз → красная кнопка «⏻ Выключить крыску» в уведомлении. Или плитка «Крыска на рабочем столе» в шторке. Или красная кнопка на главном экране приложения.
 
+          Что нового: крыска полностью непрозрачная (с тёмным контуром); понимает, где рабочий стол, и в режиме «Только на рабочем столе» прячется в приложениях; сама возвращается на главный экран после перезагрузки телефона; автообновление с GitHub скачивается в фоне само — останется нажать «Установить».
+
           Подпись APK (SHA-256): $FP
           Сборка: ${{ github.sha }}
+          $VERLINES
           EOF
           gh release delete poco-rat-latest --yes --cleanup-tag || true
           gh release create poco-rat-latest dist/poco-rat.apk \

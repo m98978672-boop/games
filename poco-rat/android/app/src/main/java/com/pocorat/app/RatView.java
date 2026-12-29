@@ -30,13 +30,13 @@ public class RatView extends View {
     private static final int ST_WANDER = 0, ST_SNIFF = 1, ST_GROOM = 2,
             ST_SLEEP = 3, ST_CHASE = 4, ST_NIBBLE = 5, ST_TOUCH = 6;
 
-    /* шерсть: [основной, живот, розовый] */
+    /* шерсть: [основной, живот, розовый, тёмный контур] — все цвета полностью непрозрачные (FF) */
     private static final int[][] FURS = {
-            {0xFF9AA3AD, 0xFFDFE6EC, 0xFFF49BB4},
-            {0xFFEFE7DA, 0xFFFFFFFF, 0xFFF49BB4},
-            {0xFFC47B4A, 0xFFF2CF9F, 0xFFF4A9A0},
-            {0xFF6F4B34, 0xFFB08A68, 0xFFD18A96},
-            {0xFFE8A7B8, 0xFFFDE3EC, 0xFFF2728C}
+            {0xFF9AA3AD, 0xFFDFE6EC, 0xFFF49BB4, 0xFF5F6873},
+            {0xFFEFE7DA, 0xFFFFFFFF, 0xFFF49BB4, 0xFFB8AD9C},
+            {0xFFC47B4A, 0xFFF2CF9F, 0xFFF4A9A0, 0xFF8A4F26},
+            {0xFF6F4B34, 0xFFB08A68, 0xFFD18A96, 0xFF4A2E1D},
+            {0xFFE8A7B8, 0xFFFDE3EC, 0xFFF2728C, 0xFFB85C7A}
     };
 
     private final Random rnd = new Random();
@@ -46,6 +46,8 @@ public class RatView extends View {
     private float stateT, idleT, hopT = -1;
     private float tx, ty;              // цель бега
     private boolean paused, attached, inited, touchDown;
+    /** крыска сейчас на рабочем столе (служба определяет по UsageStats) */
+    private boolean onHome = true;
     private float poseSit, poseSleep;
     private float blinkT, nextBlink = 3f;
     private String thought = "";
@@ -75,6 +77,8 @@ public class RatView extends View {
     private final Paint yarnDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint bellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
     private final Path tailPath = new Path();
     private long lastMs;
@@ -108,7 +112,10 @@ public class RatView extends View {
         yarnDarkPaint.setColor(0xFFC22E5C);
         bellPaint.setColor(0xFFFFC400);
         linePaint.setStyle(Paint.Style.STROKE);
-        linePaint.setColor(0xB3FFFFFF);
+        linePaint.setColor(0xFFFFFFFF);
+        outlinePaint.setStyle(Paint.Style.STROKE);
+        outlinePaint.setStrokeCap(Paint.Cap.ROUND);
+        highlightPaint.setStyle(Paint.Style.FILL);
         reloadPrefs();
     }
 
@@ -116,12 +123,36 @@ public class RatView extends View {
     public void reloadPrefs() {
         SharedPreferences p = getContext().getSharedPreferences("rat", Context.MODE_PRIVATE);
         speedMult = p.getFloat("speed_mult", 1f);
+        onHome = p.getBoolean("home_only", true);
         int fur = p.getInt("fur", 0);
         if (fur < 0 || fur >= FURS.length) fur = 0;
         furPaint.setColor(FURS[fur][0]);
         bellyPaint.setColor(FURS[fur][1]);
         pinkPaint.setColor(FURS[fur][2]);
+        outlinePaint.setColor(FURS[fur][3]);
+        highlightPaint.setColor(FURS[fur][1]);
+        // Крыска полностью непрозрачная: ни один слой с альфой < 255.
+        // (Полупрозрачная только тень под ней — иначе не видно, где рабочий стол.)
+        furPaint.setAlpha(255);
+        bellyPaint.setAlpha(255);
+        pinkPaint.setAlpha(255);
+        darkPaint.setAlpha(255);
+        whitePaint.setAlpha(255);
+        outlinePaint.setAlpha(255);
+        highlightPaint.setAlpha(255);
+        tailPaint.setAlpha(255);
+        linePaint.setAlpha(255);
     }
+
+    /** Служба сообщает режиму: крыска сейчас на главном экране или в приложении. */
+    public void setOnHomeScreen(boolean v) {
+        if (onHome != v) {
+            onHome = v;
+            if (v) say("\uD83C\uDFE0 Дома!");
+        }
+    }
+
+    public boolean isOnHomeScreen() { return onHome; }
 
     public boolean isPaused() { return paused; }
 
@@ -218,8 +249,19 @@ public class RatView extends View {
     private void pickWander() {
         if (getWidth() == 0) return;
         float m = dp(48);
-        tx = m + rnd.nextFloat() * Math.max(1, getWidth() - 2 * m);
-        ty = m + rnd.nextFloat() * Math.max(1, getHeight() - 2 * m);
+        if (onHome) {
+            // На рабочем столе бегаем по сетке ячеек иконок Poco Launcher (4x6):
+            // так крыска буквально играет «по иконкам» главного экрана.
+            int cols = 4, rows = 6;
+            int col = rnd.nextInt(cols), row = rnd.nextInt(rows);
+            tx = (col + 0.5f) * getWidth() / cols + rr(-dp(12), dp(12));
+            ty = (row + 0.5f) * getHeight() / rows + rr(-dp(12), dp(12));
+            tx = clamp(tx, m, Math.max(m, getWidth() - m));
+            ty = clamp(ty, m, Math.max(m, getHeight() - m));
+        } else {
+            tx = m + rnd.nextFloat() * Math.max(1, getWidth() - 2 * m);
+            ty = m + rnd.nextFloat() * Math.max(1, getHeight() - 2 * m);
+        }
         state = ST_WANDER;
     }
 
@@ -325,6 +367,13 @@ public class RatView extends View {
         switch (state) {
             case ST_WANDER:
                 if (runTo(tx, ty, rr(105f, 135f), 20, dt)) {
+                    if (onHome && rnd.nextFloat() < 0.4f) {
+                        // добежала до ячейки с иконкой — поиграла с ней
+                        String[] homeEmoji = {"\uD83D\uDCF1", "\uD83C\uDFE0", "\u2B50", "\u2764\uFE0F",
+                                "\uD83D\uDD0D", "\uD83C\uDFAE", "\uD83D\uDCAC"};
+                        say(homeEmoji[rnd.nextInt(homeEmoji.length)]);
+                        burstHearts(1);
+                    }
                     if (rnd.nextFloat() < 0.4f && toyVisible) { state = ST_CHASE; }
                     else pickIdle();
                 }
@@ -497,7 +546,7 @@ public class RatView extends View {
             heartPaint.setTextSize(dp(19));
             heartPaint.setColor(0xFFFFFFFF);
             // белая подложка-облачко
-            shadowPaint.setColor(0xE6FFFFFF);
+            shadowPaint.setColor(0xFFFFFFFF);
             float tw = heartPaint.measureText(thought);
             rect.set(x - tw / 2 - dp(9), y - dp(66), x + tw / 2 + dp(9), y - dp(38));
             c.drawRoundRect(rect, dp(13), dp(13), shadowPaint);
@@ -554,12 +603,13 @@ public class RatView extends View {
             oval(c, pinkPaint, lg[0] + off + dp(4.5f), lg[1], dp(3.4f), dp(2.4f));
         }
 
-        // тело и животик
+        // тело и животик — всё сплошное, поверх — тёмный контур, чтобы крыска
+        // не сливалась с обоями и иконками рабочего стола
         oval(c, furPaint, 0, 0, L, W);
         oval(c, bellyPaint, dp(3), dp(3), L * 0.76f, W * 0.7f);
-        whitePaint.setAlpha(46);
-        oval(c, whitePaint, -dp(7), -dp(7), dp(16), dp(7));
-        whitePaint.setAlpha(255);
+        oval(c, highlightPaint, -dp(7), -dp(7), dp(16), dp(7));
+        outlinePaint.setStrokeWidth(dp(1.8f));
+        oval(c, outlinePaint, 0, 0, L, W);
 
         // голова
         float hx = L - dp(4) - sit * dp(11) - sleep * dp(13);
@@ -572,10 +622,13 @@ public class RatView extends View {
         float earOff = (sleep > 0.5f ? dp(2) : dp(0));
         oval(c, furPaint, hx - dp(8), hy - dp(11) + earOff, dp(9), dp(9));
         oval(c, furPaint, hx - dp(8), hy + dp(11) - earOff, dp(9), dp(9));
+        oval(c, outlinePaint, hx - dp(8), hy - dp(11) + earOff, dp(9), dp(9));
+        oval(c, outlinePaint, hx - dp(8), hy + dp(11) - earOff, dp(9), dp(9));
         oval(c, pinkPaint, hx - dp(8), hy - dp(11) + earOff, dp(5.2f), dp(5.2f));
         oval(c, pinkPaint, hx - dp(8), hy + dp(11) - earOff, dp(5.2f), dp(5.2f));
         // череп и мордочка
         oval(c, furPaint, hx, hy, hr * 1.08f, hr * 0.95f);
+        oval(c, outlinePaint, hx, hy, hr * 1.08f, hr * 0.95f);
         oval(c, bellyPaint, hx + dp(9), hy, dp(9), dp(6.4f));
         // нос
         float nosePulse = state == ST_SNIFF ? 1 + (float) Math.sin(t * 14) * 0.18f : 1f;
@@ -592,14 +645,12 @@ public class RatView extends View {
             oval(c, whitePaint, hx + dp(6), hy - dp(6.5f), dp(1), dp(1));
             oval(c, whitePaint, hx + dp(6), hy + dp(4.5f), dp(1), dp(1));
         }
-        // усы
+        // усы (сплошные белые)
         if (sleep < 0.4f) {
             linePaint.setStrokeWidth(dp(1f));
-            linePaint.setAlpha(170);
             c.drawLine(hx + dp(12), hy - dp(2), hx + dp(25), hy - dp(9), linePaint);
             c.drawLine(hx + dp(13), hy, hx + dp(26), hy - dp(3), linePaint);
             c.drawLine(hx + dp(12), hy + dp(2), hx + dp(25), hy + dp(9), linePaint);
-            linePaint.setAlpha(255);
         }
         // передние лапки при сидении/умывании
         if (sit > 0.15f) {
