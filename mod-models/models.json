@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "id": "develop-rat-civilizations-mod",
+    "title": "Rat Civilizations — полевой атлас 3D (веб-проект, не .glb)",
+    "receivedAt": "2026-12-30",
+    "sourceZip": "incoming/develop-rat-civilizations-mod.zip",
+    "sourceSha256": "4afc7bd8fdd45158800718e5bcd289ca4e887bed910ea40f590da184295c35fe",
+    "path": "develop-rat-civilizations-mod/",
+    "kind": "react-vite-three-web-app",
+    "modelsInside": "no .glb/.fbx/.obj files; animals and items are procedural voxel code in src/three/",
+    "check": "npm ci OK; vite build OK (dist/index.html 1.11 MB single-file); tsc --noEmit OK",
+    "report": "develop-rat-civilizations-mod/README.md"
+  }
+]

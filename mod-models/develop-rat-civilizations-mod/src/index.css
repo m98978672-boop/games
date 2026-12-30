@@ -1,0 +1,259 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --color-paper: #f3eee3;
+  --color-paper-2: #ede5d7;
+  --color-ink: #2a241e;
+  --color-ink-soft: #6f6558;
+  --color-line: #ded3c0;
+  --color-moss: #6f7b4f;
+  --color-moss-dark: #55603c;
+  --color-terra: #bf6f4a;
+  --color-gold: #c39a3a;
+  --color-cream: #fbf6ea;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  button {
+    cursor: pointer;
+  }
+  ::selection {
+    background: rgba(195, 154, 58, 0.35);
+  }
+  :focus-visible {
+    outline: 2px solid rgba(191, 111, 74, 0.75);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+/* ── Small shared UI atoms ───────────────────────────────────────────── */
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--color-ink-soft);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 36, 30, 0.1);
+  background: rgba(251, 246, 234, 0.62);
+  padding: 0.34rem 0.68rem;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--color-ink-soft);
+}
+
+.icon-btn {
+  display: grid;
+  place-items: center;
+  height: 2.4rem;
+  width: 2.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 36, 30, 0.1);
+  background: rgba(251, 246, 234, 0.82);
+  color: #3a3028;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 26px -18px rgba(60, 42, 22, 0.6);
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+.icon-btn:hover {
+  background: #fbf6ea;
+  transform: translateY(-1px);
+}
+.icon-btn:active {
+  transform: translateY(0);
+}
+.icon-btn--sm {
+  height: 2rem;
+  width: 2rem;
+  box-shadow: none;
+}
+
+.play-btn {
+  display: grid;
+  place-items: center;
+  height: 2.65rem;
+  width: 2.65rem;
+  flex: none;
+  border-radius: 999px;
+  background: #2a241e;
+  color: #fbf6ea;
+  box-shadow: 0 14px 26px -16px rgba(42, 36, 30, 0.85);
+  transition:
+    transform 0.18s ease,
+    background-color 0.18s ease;
+}
+.play-btn:hover {
+  background: #3a3128;
+  transform: translateY(-1px);
+}
+.play-btn:active {
+  transform: translateY(0);
+}
+
+.anim-progress {
+  width: 0%;
+  animation-name: animgrow;
+  animation-timing-function: linear;
+}
+.anim-progress.paused {
+  animation-play-state: paused;
+}
+@keyframes animgrow {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.spin-slow {
+  animation: spin-slow 8s linear infinite;
+}
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.soft-pulse {
+  animation: soft-pulse 2.6s ease-in-out infinite;
+}
+@keyframes soft-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+/* ── Scrollbars ──────────────────────────────────────────────────────── */
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(42, 36, 30, 0.22) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: rgba(42, 36, 30, 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── Stage backdrop (behind the transparent WebGL canvas) ────────────── */
+
+.stage-shell {
+  background: #ead6ba;
+  isolation: isolate;
+}
+
+.stage-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(
+    125% 95% at 64% 6%,
+    #fdf6e8 0%,
+    #f6ead7 32%,
+    #ecd8bd 66%,
+    #dcc2a1 100%
+  );
+}
+.stage-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(42, 36, 30, 0.085) 1px, transparent 1.15px);
+  background-size: 20px 20px;
+  opacity: 0.4;
+  -webkit-mask-image: radial-gradient(72% 62% at 52% 44%, #000 10%, transparent 80%);
+  mask-image: radial-gradient(72% 62% at 52% 44%, #000 10%, transparent 80%);
+}
+.stage-surface::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.2), transparent 32%, rgba(86, 60, 34, 0.1));
+  pointer-events: none;
+}
+
+.stage-halo {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(74%, 31rem);
+  aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 42%,
+    rgba(255, 249, 235, 0.92),
+    rgba(255, 246, 228, 0.28) 56%,
+    rgba(255, 246, 228, 0) 72%
+  );
+  border: 1px solid rgba(60, 48, 35, 0.07);
+  pointer-events: none;
+}
+.stage-halo--dash {
+  width: min(90%, 38rem);
+  background: none;
+  border: 1px dashed rgba(60, 48, 35, 0.16);
+}
+
+/* ── Accessibility nicety for reduced motion ─────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .spin-slow,
+  .soft-pulse {
+    animation: none;
+  }
+}
+
+/* Display serif is loaded in weight 600 only (plus its italic), so make the
+   family default to that weight even where Tailwind preflight resets headings. */
+.font-display {
+  font-weight: 600;
+}
