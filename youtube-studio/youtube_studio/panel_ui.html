@@ -342,7 +342,7 @@ function ytCardHtml(yt) {
            <button onclick="ytAction('borrow')">Подхватить токен youtube-bot</button>`}
     </div>
     ${!connected ? `<div class="hint">Нужен бесплатный OAuth-клиент Google (Web application) → файл <code>youtube-studio/client_secret.json</code>.
-      Redirect URI: <code>http://localhost:${esc(state.server.port)}/oauth2callback</code>. Подключать удобнее с компьютера (браузер откроется сам).</div>` : ''}`;
+      Redirect URI: <code>http://localhost:${esc(state && state.server ? state.server.port : 8780)}/oauth2callback</code>. Подключать удобнее с компьютера (браузер откроется сам).</div>` : ''}`;
 }
 function fieldHtml(f) {
   const v = f.value ?? '';
