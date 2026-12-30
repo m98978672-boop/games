@@ -21,10 +21,12 @@ from .logbus import LogBus
 from .state import Runtime
 from .util import atomic_write_text, ensure_dir, now_iso, read_json
 
-SCOPES = [
-    "https://www.googleapis.com/auth/youtube.upload",
-    "https://www.googleapis.com/auth/youtube.readonly",
-]
+# Минимальные разрешения для загрузки роликов (совместимо с токеном youtube-bot)
+MIN_SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
+# force-ssl: чтение и ответы на комментарии под своими видео
+COMMENT_SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
+# Что запрашиваем при подключении YouTube из панели: загрузка + комментарии
+SCOPES = MIN_SCOPES + COMMENT_SCOPES
 
 _OAUTH_FLOWS: dict[str, tuple[Any, float]] = {}
 _OAUTH_LOCK = threading.Lock()
@@ -49,7 +51,7 @@ class YouTubeClient:
             import googleapiclient  # noqa: F401
             import google_auth_oauthlib  # noqa: F401
         except Exception:
-            return {"connected": False, "ready": False, "channel": "", "detail": "не установлены google-библиотеки (pip install -r requirements.txt)", "scopes": []}
+            return {"connected": False, "ready": False, "channel": "", "detail": "не установлены google-библиотеки (pip install -r requirements.txt)", "scopes": [], "comments_ready": False}
         token_path = self.cfg.yt_token_path
         if not token_path.is_file():
             self._try_borrow_token()
@@ -58,22 +60,29 @@ class YouTubeClient:
             detail = "не подключен"
             if not secrets.is_file():
                 detail = "не подключен (нет client_secret.json — создайте бесплатный OAuth-клиент в Google Cloud Console)"
-            return {"connected": False, "ready": False, "channel": "", "detail": detail, "scopes": []}
+            return {"connected": False, "ready": False, "channel": "", "detail": detail, "scopes": [], "comments_ready": False}
         creds = self._load_credentials()
         if creds is None:
-            return {"connected": False, "ready": False, "channel": "", "detail": "токен недействителен — подключите YouTube заново", "scopes": []}
+            return {"connected": False, "ready": False, "channel": "", "detail": "токен недействителен — подключите YouTube заново", "scopes": [], "comments_ready": False}
         channel = ""
         try:
             info = self.channel_info()
             channel = info.get("channel") or ""
         except Exception:
             channel = ""
+        scopes = list(creds.scopes or [])
+        connected = set(MIN_SCOPES).issubset(set(scopes))
+        comments_ready = set(COMMENT_SCOPES).issubset(set(scopes))
+        detail = f"подключен{': ' + channel if channel else ''}"
+        if connected and not comments_ready:
+            detail += " (ответы на комментарии: подключите YouTube заново и выдайте разрешение на комментарии)"
         return {
-            "connected": True,
-            "ready": True,
+            "connected": connected,
+            "ready": connected,
             "channel": channel,
-            "detail": f"подключен{': ' + channel if channel else ''}",
-            "scopes": list(creds.scopes or []),
+            "detail": detail,
+            "scopes": scopes,
+            "comments_ready": comments_ready,
             "token_file": str(token_path),
         }
 
@@ -94,7 +103,7 @@ class YouTubeClient:
             if not isinstance(data, dict):
                 continue
             scopes = set(data.get("scopes") or [])
-            if not set(SCOPES).issubset(scopes):
+            if not set(MIN_SCOPES).issubset(scopes):
                 continue
             target = self.cfg.yt_token_path
             try:
@@ -217,6 +226,89 @@ class YouTubeClient:
                 }
             )
         return out
+
+    # ------------------------------------------------------------ комментарии
+    def channel_title(self) -> str:
+        try:
+            info = self.channel_info()
+            return str(info.get("channel") or "")
+        except Exception:  # noqa: BLE001
+            return ""
+
+    def comments_ready(self) -> bool:
+        st = self.status()
+        return bool(st.get("connected") and st.get("comments_ready"))
+
+    def list_comments(self, max_results: int = 60) -> list[dict[str, Any]]:
+        """Читает комментарии под последними видео канала (чужие и ответы зрителей).
+
+        Возвращает список словарей: video_id, video_title, thread_id, comment_id,
+        author, text, published_at, like_count. Свои ответы не возвращаются.
+        """
+        service = self._service()
+        channel_title = self.channel_title()
+        videos = self.recent_uploads(limit=6)
+        out: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for video in videos:
+            video_id = str(video.get("id") or "")
+            if not video_id:
+                continue
+            try:
+                resp = (
+                    service.commentThreads()
+                    .list(part="snippet,replies", videoId=video_id, textFormat="plainText", order="time", maxResults=30)
+                    .execute()
+                )
+            except Exception:  # noqa: BLE001 — комментарии могут быть выключены
+                continue
+            for thread in resp.get("items") or []:
+                snippet = (thread.get("snippet") or {}).get("topLevelComment") or {}
+                top_snippet = snippet.get("snippet") or {}
+                candidates = [top_snippet]
+                for reply in ((thread.get("replies") or {}).get("comments") or [])[:5]:
+                    if isinstance(reply, dict):
+                        candidates.append(reply.get("snippet") or {})
+                thread_id = str(thread.get("id") or "")
+                for item in candidates:
+                    author = str(item.get("authorDisplayName") or "").strip()
+                    if not author or author.lower() == (channel_title or "").strip().lower():
+                        continue  # свой ответ пропускаем
+                    text = str(item.get("textDisplay") or "").strip()
+                    if len(text) < 3:
+                        continue
+                    comment_id = str(item.get("id") or f"{thread_id}:{hash(text) % 100000}")
+                    if comment_id in seen:
+                        continue
+                    seen.add(comment_id)
+                    out.append(
+                        {
+                            "video_id": video_id,
+                            "video_title": str(video.get("title") or ""),
+                            "thread_id": thread_id,
+                            "comment_id": comment_id,
+                            "author": author[:80],
+                            "text": text[:1200],
+                            "published_at": str(item.get("publishedAt") or ""),
+                            "like_count": int(item.get("likeCount") or 0),
+                        }
+                    )
+                    if len(out) >= max_results:
+                        return out
+        return out
+
+    def reply_comment(self, parent_comment_id: str, text: str) -> dict[str, Any]:
+        """Отправляет ответ от имени канала под комментарий (parent_comment_id — id комментария или треда)."""
+        service = self._service()
+        clean = str(text or "").strip()[:400]
+        if not clean:
+            raise YouTubeError("пустой ответ")
+        resp = (
+            service.comments()
+            .insert(part="snippet", body={"snippet": {"parentId": str(parent_comment_id), "textOriginal": clean}})
+            .execute()
+        )
+        return {"id": (resp.get("id") or ""), "text": ((resp.get("snippet") or {}).get("textOriginal") or clean)}
 
     # ------------------------------------------------------------ загрузка
     def upload(

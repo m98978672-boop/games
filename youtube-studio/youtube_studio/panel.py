@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 
-from . import __version__
+from . import __version__, categories
 from .config import CONFIG_SPEC, Config
 from .logbus import LogBus
 from .pipeline import Pipeline
@@ -161,6 +161,24 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             "disk_max_gb": int(cfg.get("max_disk_gb") or 20),
         }
 
+    def _catalog_info() -> dict[str, Any]:
+        leaf = categories.leaf_for(str(cfg.get("catalog") or ""))
+        hours_today = 0.0
+        try:
+            hours_today = round(ctx.pipeline._long_seconds_today() / 3600.0, 2)
+        except Exception:  # noqa: BLE001
+            hours_today = 0.0
+        return {
+            "id": leaf["id"],
+            "label": f"{leaf.get('parent_label')} → {leaf.get('label')}",
+            "hint": str(leaf.get("niche") or ""),
+            "steam": categories.is_steam(leaf),
+            "kind": str(leaf.get("kind") or "facts"),
+            "daily_long_hours": float(cfg.get("daily_long_hours") or 0),
+            "long_duration_min": int(cfg.get("long_duration_min") or 60),
+            "long_hours_today": hours_today,
+        }
+
     def _state_payload(since: int = 0) -> dict[str, Any]:
         events = ctx.store.events_since(since, 400) if since >= 0 else ctx.store.recent_events(150)
         return {
@@ -176,6 +194,8 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             "last_event_id": ctx.store.last_event_id(),
             "now": time.time(),
             "uptime_s": int(time.time() - ctx.runtime.started_at),
+            "catalog": _catalog_info(),
+            "comments": ctx.store.comment_counts(),
         }
 
     @app.get("/api/state")
@@ -244,8 +264,9 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         if action == "produce":
             kind = str(body.get("kind") or "") or None
             title = str(body.get("title") or "").strip()[:110]
-            pipeline.request_once(kind=kind, title=title)
-            ctx.bus.info("панель", f"запрошен ролик{': ' + title if title else ''}")
+            catalog = str(body.get("catalog") or "").strip()
+            pipeline.request_once(kind=kind, title=title, catalog=catalog)
+            ctx.bus.info("панель", f"запрошен ролик{': ' + title if title else ''}{' (' + catalog + ')' if catalog else ''}")
             return {"ok": True, "action": action}
         if action == "retry_uploads":
             n = pipeline.retry_now()
@@ -296,6 +317,110 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         if not v or not v.get("thumb") or not Path(v["thumb"]).is_file():
             return Response(status_code=404)
         return FileResponse(v["thumb"], media_type="image/jpeg")
+
+    # ------------------------------------------------------------ каталоги
+    @app.get("/api/catalogs")
+    async def api_catalogs():
+        current = categories.leaf_for(str(cfg.get("catalog") or ""))
+        return {
+            "tree": categories.tree(current["id"]),
+            "current": _catalog_info(),
+        }
+
+    @app.post("/api/catalog/select")
+    async def api_catalog_select(request: Request):
+        body = await request.json()
+        leaf = categories.resolve(str(body.get("id") or ""))
+        if not leaf:
+            return JSONResponse({"error": "каталог не найден"}, status_code=404)
+        cfg.set("catalog", leaf["id"])
+        if body.get("apply_niche", True):
+            hint = str(leaf.get("niche") or "")
+            if hint and (not str(cfg.get("niche") or "").strip() or body.get("apply_niche") is True):
+                cfg.set("niche", hint)
+        if leaf.get("yt_category"):
+            cfg.set("youtube_category", int(leaf["yt_category"]))
+        cfg.save()
+        label = f"{leaf.get('parent_label')} → {leaf.get('label')}"
+        ctx.bus.ok("каталог", f"выбран каталог: {label}")
+        return {"ok": True, "catalog": leaf["id"], "label": label, "info": _catalog_info()}
+
+    @app.post("/api/catalog/make")
+    async def api_catalog_make(request: Request):
+        body = await request.json()
+        leaf = categories.resolve(str(body.get("id") or cfg.get("catalog") or ""))
+        if not leaf:
+            return JSONResponse({"error": "каталог не найден"}, status_code=404)
+        cfg.set("catalog", leaf["id"])
+        if body.get("apply_niche", True) and leaf.get("niche"):
+            cfg.set("niche", str(leaf["niche"]))
+        if leaf.get("yt_category"):
+            cfg.set("youtube_category", int(leaf["yt_category"]))
+        cfg.save()
+        kind = str(body.get("kind") or "")
+        if kind not in ("shorts", "long"):
+            kind = ctx.pipeline._choose_kind()
+        ctx.pipeline.request_once(kind=kind, catalog=leaf["id"])
+        ctx.bus.info("каталог", f"сделать сейчас: {leaf.get('parent_label')} → {leaf.get('label')} ({kind})")
+        return {"ok": True, "catalog": leaf["id"], "kind": kind}
+
+    # ------------------------------------------------------------ комментарии
+    def _comments_ctx() -> Any:
+        return getattr(ctx, "comments", None)
+
+    @app.get("/api/comments")
+    async def api_comments(limit: int = 60, status: str = ""):
+        items = ctx.store.list_comments(limit=limit, status=status or None)
+        yt_status: dict[str, Any] = {}
+        try:
+            yt_status = ctx.yt.status()
+        except Exception:  # noqa: BLE001
+            yt_status = {}
+        return {
+            "comments": items,
+            "counts": ctx.store.comment_counts(),
+            "settings": {
+                "enabled": bool(cfg.get("comments_enabled")),
+                "reply": bool(cfg.get("comments_reply")),
+                "tone": str(cfg.get("comments_reply_tone") or ""),
+                "check_min": int(cfg.get("comments_check_min") or 30),
+            },
+            "yt": {"connected": bool(yt_status.get("connected")), "comments_ready": bool(yt_status.get("comments_ready")),
+                   "channel": str(yt_status.get("channel") or "")},
+        }
+
+    @app.post("/api/comments/{comment_id}/reply")
+    async def api_comment_reply(comment_id: int, request: Request):
+        body = await request.json()
+        text = str(body.get("text") or "").strip()
+        worker = _comments_ctx()
+        ok = bool(worker.reply_to(comment_id, text)) if worker else False
+        return {"ok": ok, "counts": ctx.store.comment_counts(), "comments": ctx.store.list_comments(limit=60)}
+
+    @app.post("/api/comments/{comment_id}/skip")
+    async def api_comment_skip(comment_id: int):
+        ctx.store.update_comment(comment_id, status="skipped")
+        return {"ok": True, "counts": ctx.store.comment_counts(), "comments": ctx.store.list_comments(limit=60)}
+
+    @app.post("/api/comments/check")
+    async def api_comments_check():
+        worker = _comments_ctx()
+        stats = worker.tick() if worker else {}
+        return {
+            "ok": True,
+            "stats": stats,
+            "counts": ctx.store.comment_counts(),
+            "comments": ctx.store.list_comments(limit=60),
+        }
+
+    @app.post("/api/comments/reply_all")
+    async def api_comments_reply_all():
+        worker = _comments_ctx()
+        replied = 0
+        if worker:
+            stats = worker.tick()
+            replied = int(stats.get("replied") or 0)
+        return {"ok": True, "replied": replied, "counts": ctx.store.comment_counts(), "comments": ctx.store.list_comments(limit=60)}
 
     # ------------------------------------------------------------ YouTube
     @app.get("/api/youtube/status")

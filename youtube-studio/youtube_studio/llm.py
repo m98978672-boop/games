@@ -1,11 +1,12 @@
-"""LLM-клиент: локальный Ollama (бесплатно, без лимитов), любой OpenAI-совместимый
-API (бесплатные тарифы) или офлайн-шаблоны. Никаких обязательных платных подписок.
+"""LLM-клиент: бесплатный ИИ без ключа и настройки, локальный Ollama, любой
+OpenAI-совместимый API или офлайн-шаблоны. Никаких платных подписок.
 
-Порядок автоопределения:
-  1. STUDIO_LLM_BASE_URL / config llm_base_url (Ollama или OpenAI-совместимый)
+Порядок автоопределения (ничего настраивать не нужно):
+  1. STUDIO_LLM_BASE_URL / config llm_base_url — если адрес задан явно
   2. Локальный Ollama http://127.0.0.1:11434 (или OLLAMA_HOST)
-  3. Бесплатный API по ключу в окружении (OPENAI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY)
-  4. Шаблоны (templates.py) — работает вообще без ИИ и интернета
+  3. Бесплатный ИИ Pollinations без ключа и регистрации (llm_allow_free)
+  4. Бесплатный API по ключу в окружении (OPENAI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY)
+  5. Шаблоны (templates.py) — работает вообще без ИИ и интернета
 """
 from __future__ import annotations
 
@@ -20,6 +21,9 @@ from typing import Any
 
 from . import templates
 from .config import Config
+
+POLLINATIONS_BASE = "https://text.pollinations.ai/openai"
+POLLINATIONS_MODELS_URL = "https://text.pollinations.ai/models"
 
 OLLAMA_PREFERRED_MODELS = [
     "qwen2.5:7b", "qwen2.5:3b", "qwen3:8b", "llama3.1:8b", "llama3.2:3b",
@@ -127,10 +131,39 @@ def _openai_models(base: str, api_key: str) -> list[str]:
     return out
 
 
+def _pollinations_models() -> list[str]:
+    """Список бесплатных моделей Pollinations (без ключа). [] если сервис недоступен."""
+    try:
+        request = urllib.request.Request(POLLINATIONS_MODELS_URL, headers={"User-Agent": "youtube-studio/1.0"})
+        with urllib.request.urlopen(request, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+    except Exception:  # noqa: BLE001
+        return []
+    names: list[str] = []
+    if isinstance(data, list):
+        for item in data:
+            if isinstance(item, str) and item.strip():
+                names.append(item.strip())
+            elif isinstance(item, dict) and item.get("name"):
+                names.append(str(item["name"]).strip())
+    return names
+
+
+def _pick_pollinations_model(preferred: str, available: list[str]) -> str:
+    if preferred and preferred in available:
+        return preferred
+    for want in ("openai-fast", "openai", "openai-large", "openai-audio", "mistral", "qwen-coder"):
+        for m in available:
+            if m == want or m.startswith(want + ":"):
+                return m
+    return available[0]
+
+
 class LLM:
-    def __init__(self, cfg: Config, data_dir: str | os.PathLike | None = None):
+    def __init__(self, cfg: Config, data_dir: str | os.PathLike | None = None, offline: bool = False):
         self.cfg = cfg
         self.data_dir = data_dir
+        self.offline = bool(offline)   # демо/тесты: не трогаем сеть, сразу шаблоны
         self.backend = "template"      # ollama | openai | template
         self.base_url = ""
         self.model = ""
@@ -141,6 +174,13 @@ class LLM:
     # ------------------------------------------------------------ детект
     def detect(self) -> dict[str, Any]:
         cfg = self.cfg
+        if self.offline:
+            self.backend = "template"
+            self.base_url = ""
+            self.model = ""
+            self.api_key = ""
+            self.detail = "офлайн-режим (демо/тесты): работает шаблонный генератор"
+            return self.info()
         base = str(cfg.get("llm_base_url") or "").strip()
         model = str(cfg.get("llm_model") or "").strip()
         key = str(cfg.get("llm_api_key") or "").strip()
@@ -160,6 +200,12 @@ class LLM:
             if self.backend != "template":
                 return self.info()
         self.detail = "локальный Ollama не запущен"
+
+        # 2b) Бесплатный ИИ без ключа и без настройки — Pollinations
+        if bool(cfg.get("llm_allow_free")):
+            if self._try_pollinations(model):
+                return self.info()
+            self.detail = "бесплатный ИИ без ключа недоступен"
 
         # 3) Бесплатные/любой OpenAI-совместимый API по ключу в окружении
         free_sources = [
@@ -199,7 +245,7 @@ class LLM:
             if models:
                 self.backend = "openai"
                 self.base_url = base.rstrip("/")
-                if not self.base_url.endswith("/v1") and "/v1/" not in self.base_url:
+                if not self.base_url.endswith("/v1") and "/v1/" not in self.base_url and "/openai" not in self.base_url:
                     self.base_url += "/v1"
                 self.api_key = key
                 self.model = self._pick_model(model, models)
@@ -209,11 +255,31 @@ class LLM:
             if model or key:
                 self.backend = "openai"
                 self.base_url = base.rstrip("/")
-                if not self.base_url.endswith("/v1") and "/v1/" not in self.base_url:
+                if not self.base_url.endswith("/v1") and "/v1/" not in self.base_url and "/openai" not in self.base_url:
                     self.base_url += "/v1"
                 self.api_key = key
                 self.model = model or "default"
                 self.detail = f"OpenAI-совместимый API, модель {self.model}"
+
+    def _try_pollinations(self, preferred: str = "") -> bool:
+        """Бесплатный ИИ без ключа: Pollinations (text.pollinations.ai)."""
+        models = _pollinations_models()
+        if not models:
+            return False
+        model = _pick_pollinations_model(preferred or "", models)
+        self.backend = "openai"
+        self.base_url = POLLINATIONS_BASE
+        self.api_key = ""
+        self.model = model
+        # быстрая проверка, что чат правда отвечает
+        try:
+            self.chat([{"role": "user", "content": "Ответь одним словом: ок"}], temperature=0.0, timeout=30, json_mode=False)
+        except Exception as exc:  # noqa: BLE001
+            self.backend = "template"
+            self.detail = f"Pollinations недоступен ({exc.__class__.__name__})"
+            return False
+        self.detail = f"бесплатный ИИ Pollinations без ключа (модель {model})"
+        return True
 
     @staticmethod
     def _pick_model(preferred: str, available: list[str]) -> str:
@@ -265,7 +331,7 @@ class LLM:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
-        headers = {"Authorization": f"Bearer {self.api_key}"}
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
         try:
             data = _http_json(f"{self.base_url}/chat/completions", payload, headers=headers, timeout=timeout)
         except LLMError:
@@ -328,10 +394,18 @@ class LLM:
         raise LLMError("не удалось разобрать JSON из ответа")
 
     # ------------------------------------------------------------ генерация плана
-    def make_plan(self, kind: str, used_topics: list[str], rng: random.Random) -> dict[str, Any]:
+    def make_plan(
+        self,
+        kind: str,
+        used_topics: list[str],
+        rng: random.Random,
+        niche: str = "",
+        context: list[str] | None = None,
+    ) -> dict[str, Any]:
         cfg = self.cfg
-        niche = cfg.get("niche")
+        niche = str(niche or cfg.get("niche") or "")
         if self.backend != "template":
+            facts = "\n".join("- " + str(line) for line in (context or [])[:20])
             messages = [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {
@@ -339,7 +413,8 @@ class LLM:
                     "content": (
                         f"Тематика канала: {niche}\n"
                         f"Формат ролика: {'короткий вертикальный Shorts' if kind == 'shorts' else 'длинный горизонтальный выпуск'}.\n"
-                        f"Уже использованные темы (не повторяй): {', '.join(used_topics[-30:]) or 'нет'}.\n"
+                        + (f"Факты, которые можно использовать (не выдумывай сверх них):\n{facts}\n" if facts else "")
+                        + f"Уже использованные темы (не повторяй): {', '.join(used_topics[-30:]) or 'нет'}.\n"
                         f"Придумай одну свежую тему выпуска и верни JSON строго по схеме:\n{_PLAN_SCHEMA}"
                     ),
                 },
@@ -394,10 +469,12 @@ class LLM:
         target_chars: int,
         kind: str,
         rng: random.Random,
+        context: list[str] | None = None,
     ) -> dict[str, Any]:
         cfg = self.cfg
-        niche = cfg.get("niche")
+        niche = str(plan.get("niche") or cfg.get("niche") or "")
         if self.backend != "template":
+            facts = "\n".join("- " + str(line) for line in (context if context is not None else plan.get("context") or [])[:24])
             messages = [
                 {"role": "system", "content": _SYSTEM_PROMPT},
                 {
@@ -405,7 +482,10 @@ class LLM:
                     "content": (
                         f"Тема выпуска: {plan.get('title')}\n"
                         f"Тематика канала: {niche}\n"
-                        f"Часть №{part_index + 1}. {'Это первая часть.' if part_index == 0 else 'Продолжай с того места, где остановилась предыдущая часть.'}\n"
+                        + (f"Факты об объекте (используй только их, ничего не выдумывай):\n{facts}\n" if facts else "")
+                        + (
+                            f"Часть №{part_index + 1}. {'Это первая часть.' if part_index == 0 else 'Продолжай с того места, где остановилась предыдущая часть.'}\n"
+                        )
                         + (f"Краткое резюме предыдущей части: {prev_summary}\n" if prev_summary else "")
                         + f"Объём текста озвучки: примерно {target_chars} символов (не больше {int(target_chars * 1.15)}).\n"
                         f"Стиль картинок: {plan.get('visual_base', '')}.\n"
@@ -420,7 +500,9 @@ class LLM:
                 return {"summary": summary, "scenes": scenes, "source": f"llm:{self.model}"}
             except Exception as exc:  # noqa: BLE001
                 self.detail = f"ошибка ИИ: {exc}; используется шаблон"
-        if str(plan.get("topic_key") or "").startswith("custom:"):
+        if str(plan.get("topic_key") or "").startswith("steam:"):
+            result = templates.scenes_review(plan, part_index, target_chars, rng, kind)
+        elif str(plan.get("topic_key") or "").startswith("custom:"):
             result = templates.scenes_about(plan, part_index, target_chars, rng, kind)
         else:
             result = templates.scenes_template(plan, part_index, target_chars, rng, kind)
@@ -469,3 +551,37 @@ class LLM:
             if len(trimmed) >= 2:
                 out = trimmed
         return out
+
+    # ------------------------------------------------------------ ответы на комментарии
+    def reply_to_comment(self, comment: str, tone: str = "", video_title: str = "") -> str:
+        """Короткий вежливый ответ на комментарий зрителя (ИИ, а без ИИ — шаблон)."""
+        text = str(comment or "").strip()[:800]
+        if self.backend != "template":
+            messages = [
+                {
+                    "role": "system",
+                    "content": (
+                        "Ты — автор YouTube-канала и вежливый комментатор. Отвечай на комментарии зрителей "
+                        "на русском языке: 1-3 предложения, по-доброму, по делу, без эмодзи, без ссылок, без рекламы. "
+                        'Отвечай СТРОГО JSON: {"reply": "текст ответа"}'
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        f"Видео: {video_title or 'выпуск канала'}\n"
+                        f"Тон ответа: {tone or 'дружелюбно, коротко'}\n"
+                        f"Комментарий зрителя: {text}\n"
+                        "Напиши ответ на этот комментарий."
+                    ),
+                },
+            ]
+            try:
+                data = self.extract_json(self.chat(messages, temperature=0.6, timeout=60, json_mode=True))
+                reply = str((data or {}).get("reply") or "").strip() if isinstance(data, dict) else ""
+                reply = templates.clean_reply(reply)
+                if 5 <= len(reply) <= 400:
+                    return reply
+            except Exception:  # noqa: BLE001 — молча откатываемся на шаблон
+                pass
+        return templates.reply_template(text, tone)

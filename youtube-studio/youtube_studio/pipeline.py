@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import random
 import shutil
 import threading
 import time
@@ -21,11 +22,13 @@ from concurrent.futures import ThreadPoolExecutor, wait as futures_wait, FIRST_C
 from pathlib import Path
 from typing import Any
 
-from . import templates
+from . import categories, templates
+from .comments import CommentWorker
 from .config import Config
 from .llm import LLM, PART_CHARS
 from .logbus import LogBus
 from .render import CaptionCue, Renderer, SceneSpec
+from .sources import SteamClient, SteamUnavailable
 from .state import Runtime
 from .store import Store
 from .tts import TTS
@@ -62,6 +65,8 @@ class Pipeline:
         tts: TTS,
         images: ImageFetcher,
         yt: YouTubeClient,
+        steam: Any = None,
+        comments: Any = None,
     ):
         self.cfg = cfg
         self.store = store
@@ -73,6 +78,8 @@ class Pipeline:
         self.tts = tts
         self.images = images
         self.yt = yt
+        self.steam = steam or SteamClient(cfg.data_dir / "cache")
+        self.comments: CommentWorker | None = comments
 
         self._stop = threading.Event()
         self._wake = threading.Event()
@@ -95,10 +102,14 @@ class Pipeline:
             self._cancel_render.clear()
             self._thread = threading.Thread(target=self._worker, name="pipeline", daemon=True)
             self._thread.start()
+            if self.comments is not None:
+                self.comments.ensure_started()
 
     def request_stop(self) -> None:
         self._stop.set()
         self._cancel_render.set()
+        if self.comments is not None:
+            self.comments.request_stop()
         self._wake.set()
         self.runtime.update_pipeline(status="stopping", detail="останавливаю после текущего шага…")
         self.bus.info("pipeline", "получен сигнал остановки")
@@ -109,10 +120,12 @@ class Pipeline:
         if t and t.is_alive():
             t.join(timeout=20)
 
-    def request_once(self, kind: str | None = None, title: str | None = None) -> None:
+    def request_once(self, kind: str | None = None, title: str | None = None, catalog: str | None = None) -> None:
         """Кнопка «Сделать сейчас» — один ролик вне очереди."""
         with self._lock:
-            self._manual.append({"kind": kind or self._choose_kind(), "title": title or "", "manual": True})
+            self._manual.append(
+                {"kind": kind or self._choose_kind(), "title": title or "", "catalog": catalog or "", "manual": True}
+            )
         self._wake.set()
         if not self._thread or not self._thread.is_alive():
             self.ensure_started()
@@ -232,10 +245,36 @@ class Pipeline:
             return None
         return {"kind": self._choose_kind(), "title": "", "manual": False}
 
+    def _long_seconds_today(self) -> float:
+        """Сколько часов длинных видео уже сделано (или в работе) сегодня."""
+        from datetime import datetime, timezone
+
+        today = datetime.now(timezone.utc).date().isoformat()
+        total = 0.0
+        planned = float(self.cfg.get("long_duration_min") or 60) * 60
+        for v in self.store.list_videos(limit=500):
+            if v.get("kind") != "long":
+                continue
+            if not str(v.get("created") or "").startswith(today):
+                continue
+            status = str(v.get("status") or "")
+            if status == "new":
+                total += planned  # ролик ещё делается
+            elif status in ("rendered", "published", "scheduled", "uploading"):
+                total += float(v.get("duration_s") or 0)
+        return total
+
     def _choose_kind(self) -> str:
         fmt = str(self.cfg.get("format") or "both")
         if fmt in ("shorts", "long"):
             return fmt
+        # Сначала добираем суточную норму длинных видео (по умолчанию 6 часов в день)
+        quota_hours = float(self.cfg.get("daily_long_hours") or 0)
+        if quota_hours > 0:
+            need = quota_hours * 3600.0
+            one_long = float(self.cfg.get("long_duration_min") or 60) * 60
+            if self._long_seconds_today() + one_long <= need + 60:
+                return "long"
         idx = int(self.store.kv_get("kind_cursor", "0") or 0)
         pattern = ["shorts", "shorts", "long"]  # 2 Shorts и 1 длинный в день
         kind = pattern[idx % len(pattern)]
@@ -304,9 +343,9 @@ class Pipeline:
         except OSError:
             pass
 
-    def produce_now(self, kind: str, title: str = "") -> int:
+    def produce_now(self, kind: str, title: str = "", catalog: str = "") -> int:
         """Синхронно делает один ролик (для CLI `make`). Возвращает id ролика."""
-        return self._produce({"kind": kind, "title": title or "", "manual": True})
+        return self._produce({"kind": kind, "title": title or "", "catalog": catalog or "", "manual": True})
 
     def _produce(self, job: dict[str, Any]) -> int:
         kind = job["kind"]
@@ -342,22 +381,125 @@ class Pipeline:
             raise
 
     # ------------------------------------------------------------ тема
+    def _used_steam_apps(self) -> list[str]:
+        raw = self.store.kv_get("used_steam_apps", "[]")
+        try:
+            data = json.loads(raw or "[]")
+            return [str(x) for x in data if str(x)]
+        except (ValueError, TypeError):
+            return []
+
+    def _remember_steam_app(self, app_id: str) -> None:
+        apps = self._used_steam_apps()
+        if app_id not in apps:
+            apps.append(str(app_id))
+        self.store.kv_set("used_steam_apps", json.dumps(apps[-80:]))
+
+    def _steam_plan(self, leaf: dict[str, Any], kind: str, rng: random.Random, work: Path) -> dict[str, Any] | None:
+        """Тема из бесплатного Steam API: свежая игра, её отзывы, новости и скриншоты."""
+        mode = str(leaf.get("steam_mode") or "")
+        used = self._used_steam_apps()
+        try:
+            game = self.steam.pick_game(used)
+            if mode == "news":
+                game["news"] = self.steam.game_news(game["app_id"], count=5)
+        except SteamUnavailable as exc:
+            self.bus.warn("тема", f"Steam недоступен ({exc}) — тема подберётся по каталогу через ИИ/шаблоны")
+            return None
+        except Exception as exc:  # noqa: BLE001 — сеть/формат ответа
+            self.bus.warn("тема", f"ошибка Steam: {exc} — тема подберётся через ИИ/шаблоны")
+            return None
+        shots: list[str] = []
+        if game.get("screenshots"):
+            try:
+                shots = [str(p) for p in self.steam.download_screenshots(game["screenshots"], work / "shots", limit=6)]
+            except Exception:  # noqa: BLE001
+                shots = []
+        title = categories.title_for(leaf, str(game.get("title") or ""), rng)
+        desc = categories.description_for(leaf, game, rng)
+        ctx = categories.context_lines(game, leaf)
+        tags = [
+            str(game.get("title") or "")[:40].lower(),
+            str(leaf.get("label") or "").lower(),
+            "обзор",
+            "steam",
+            "игра",
+        ]
+        plan = {
+            "kind": kind,
+            "topic_key": f"steam:{game['app_id']}",
+            "title": title[:110],
+            "description": desc,
+            "tags": [t for t in tags if t][:10],
+            "visual_base": str(leaf.get("visual_base") or "video game screenshot, neon lighting, cinematic"),
+            "preset": str(leaf.get("preset") or "neon"),
+            "hook": "",
+            "facts": ctx,
+            "topic_name": str(game.get("title") or "")[:60],
+            "source": f"steam ({leaf.get('label')})",
+            "steam": game,
+            "steam_app_id": str(game.get("app_id") or ""),
+            "context": ctx,
+            "shots": shots,
+            "catalog": str(leaf.get("id") or ""),
+            "catalog_label": f"{leaf.get('parent_label')} → {leaf.get('label')}",
+            "niche": str(leaf.get("niche") or ""),
+            "yt_category": int(leaf.get("yt_category") or self.cfg.get("youtube_category") or 20),
+        }
+        self._remember_steam_app(str(game.get("app_id") or ""))
+        self.bus.info("тема", f"Steam: «{game.get('title')}» ({leaf.get('label')}), отзывы {game.get('review_pct')}%")
+        return plan
+
     def _stage_topic(self, video_id: int, kind: str, work: Path, job: dict[str, Any]) -> dict[str, Any]:
         used: list[str] = []
         for v in self.store.list_videos(limit=120):
             if v.get("topic"):
                 used.append(str(v["topic"]))
         rng = templates.rng_for(f"topic|{video_id}|{int(time.time() // 60)}")
-        self._stage("topic", 2.0, "придумываю тему")
+        leaf = categories.leaf_for(str(job.get("catalog") or self.cfg.get("catalog") or categories.DEFAULT_CATALOG))
+        catalog_label = f"{leaf.get('parent_label')} → {leaf.get('label')}"
+        self._stage("topic", 2.0, f"придумываю тему ({catalog_label})")
         title = str(job.get("title") or "").strip()
+        plan: dict[str, Any] | None = None
         if title:
             plan = templates.plan_custom(kind, title, rng)
             plan["source"] = "ручная тема"
-        else:
-            plan = self.llm.make_plan(kind, used, rng)
+        elif categories.is_steam(leaf):
+            plan = self._steam_plan(leaf, kind, rng, work)
+        if plan is None:
+            plan = self.llm.make_plan(kind, used, rng, niche=str(leaf.get("niche") or ""))
+        # каталог применяем ко всем темам: стиль, категория YouTube, подсказка для ИИ
+        plan["catalog"] = str(leaf.get("id") or "")
+        plan["catalog_label"] = catalog_label
+        plan["niche"] = str(leaf.get("niche") or plan.get("niche") or self.cfg.get("niche") or "")
+        plan["yt_category"] = int(plan.get("yt_category") or leaf.get("yt_category") or self.cfg.get("youtube_category") or 20)
+        if not plan.get("preset") and leaf.get("preset"):
+            plan["preset"] = str(leaf["preset"])
+        if not plan.get("visual_base"):
+            plan["visual_base"] = str(leaf.get("visual_base") or "")
         atomic_write_json(work / "plan.json", plan)
-        self.store.update_video(video_id, title=plan["title"], topic=plan["topic_key"], description=plan["description"])
-        self.bus.info("тема", f"«{plan['title']}» (источник: {plan.get('source')})")
+        old_meta = (self.store.get_video(video_id) or {}).get("meta") or {}
+        meta = dict(old_meta)
+        meta.update(
+            {
+                "catalog": plan["catalog"],
+                "catalog_label": plan["catalog_label"],
+                "yt_category": plan["yt_category"],
+                "tags": plan.get("tags") or [],
+            }
+        )
+        if plan.get("steam_app_id"):
+            meta["steam_app_id"] = plan["steam_app_id"]
+        if plan.get("steam"):
+            meta["steam_title"] = str((plan.get("steam") or {}).get("title") or "")
+        self.store.update_video(
+            video_id,
+            title=plan["title"],
+            topic=plan["topic_key"],
+            description=plan["description"],
+            meta=meta,
+        )
+        self.bus.info("тема", f"«{plan['title']}» (источник: {plan.get('source')}; каталог: {catalog_label})")
         return plan
 
     # ------------------------------------------------------------ сценарий
@@ -387,7 +529,7 @@ class Pipeline:
                         f"часть {part_i + 1}: пишу сценарий ({human_duration(acc_chars / CHARS_PER_SECOND)} из {human_duration(target_total / CHARS_PER_SECOND)})")
             remaining = target_total - acc_chars
             target_chars = min(part_char_budget, max(500, remaining))
-            data = self.llm.make_scenes(plan, part_i, prev_summary, target_chars, kind, rng)
+            data = self.llm.make_scenes(plan, part_i, prev_summary, target_chars, kind, rng, context=plan.get("context"))
             scenes = data["scenes"]
             prev_summary = data.get("summary") or ""
             atomic_write_json(part_file, {"part": part_i, "scenes": scenes, "summary": prev_summary, "source": data.get("source")})
@@ -555,15 +697,23 @@ class Pipeline:
         total_audio = max(0.5, t_cursor - gap)
         self._concat_wavs(wavs, sdir / "voice.wav", gap)
 
-        # Картинка (если разрешено)
+        # Картинка: сначала скриншоты Steam (если тема из каталога игр), затем ИИ-иллюстрации
         image_path: Path | None = None
-        use_image = visual_mode in ("images", "auto") and self.images.enabled
-        if use_image:
-            seed = abs(hash(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")) % 100000
+        shots = [str(x) for x in (plan.get("shots") or []) if x]
+        if visual_mode in ("images", "auto") and shots:
             img_path = sdir / "image.jpg"
-            ok = self.images.get(f"{scene.get('visual') or plan.get('visual_base', '')}", img_path, w, h, seed=seed)
-            if ok:
+            src = Path(shots[idx % len(shots)])
+            if src.is_file() and visuals.local_image(src, img_path, w, h):
                 image_path = img_path
+                self.bus.info("картинка", f"сцена {idx + 1}: кадр из Steam «{src.name}»")
+        if image_path is None:
+            use_image = visual_mode in ("images", "auto") and self.images.enabled
+            if use_image:
+                seed = abs(hash(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")) % 100000
+                img_path = sdir / "image.jpg"
+                ok = self.images.get(f"{scene.get('visual') or plan.get('visual_base', '')}", img_path, w, h, seed=seed)
+                if ok:
+                    image_path = img_path
         meta = {
             "idx": idx,
             "heading": scene.get("heading") or "",
@@ -720,7 +870,7 @@ class Pipeline:
             thumb_path=video.get("thumb") or None,
             on_progress=on_progress,
             made_for_kids=bool(self.cfg.get("made_for_kids")),
-            category_id=int(self.cfg.get("youtube_category") or 27),
+            category_id=int((video.get("meta") or {}).get("yt_category") or self.cfg.get("youtube_category") or 20),
         )
         meta = video.get("meta") or {}
         meta.update({"yt_id": result["id"], "upload_attempts": 0})

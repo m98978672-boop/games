@@ -124,6 +124,46 @@ class TestPanel(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertFalse(Path(video["path"]).exists())
 
+    def test_catalogs_endpoints(self):
+        code, body, _ = _req(f"{self.base}/api/catalogs?k={self.token}")
+        self.assertEqual(code, 200)
+        data = json.loads(body)
+        self.assertEqual(len(data["tree"]), 5)
+        self.assertTrue(any(c["id"] == "video_reviews.games" for g in data["tree"] for c in g["children"]))
+        self.assertEqual(data["current"]["id"], "video_reviews.games")
+        # выбор другого каталога
+        code, body, _ = _req(f"{self.base}/api/catalog/select?k={self.token}", "POST", {"id": "top.games"})
+        self.assertEqual(code, 200)
+        self.assertEqual(json.loads(body)["catalog"], "top.games")
+        self.assertEqual(self.ctx.cfg.get("catalog"), "top.games")
+        code, _, _ = _req(f"{self.base}/api/catalog/select?k={self.token}", "POST", {"id": "несуществующий"})
+        self.assertEqual(code, 404)
+        # вернём игровой каталог
+        code, body, _ = _req(f"{self.base}/api/catalog/select?k={self.token}", "POST", {"id": "video_reviews.games"})
+        self.assertEqual(json.loads(body)["catalog"], "video_reviews.games")
+
+    def test_comments_endpoints(self):
+        code, body, _ = _req(f"{self.base}/api/comments?k={self.token}")
+        self.assertEqual(code, 200)
+        data = json.loads(body)
+        self.assertIn("counts", data)
+        self.assertIn("comments", data)
+        self.assertTrue(data["settings"]["reply"])
+        # проверка без подключения YouTube не падает
+        code, body, _ = _req(f"{self.base}/api/comments/check?k={self.token}", "POST", {})
+        self.assertEqual(code, 200)
+        # ручной комментарий в базе + ручной ответ (без YouTube — честный отказ)
+        cid = self.ctx.store.add_comment("test-comment-1", "vid1", "Обзор", "Зритель", "Спасибо за обзор, очень полезно!")
+        self.assertIsNotNone(cid)
+        code, body, _ = _req(f"{self.base}/api/comments/{cid}/skip?k={self.token}", "POST", {})
+        self.assertEqual(code, 200)
+        row = self.ctx.store.get_comment(cid)
+        self.assertEqual(row["status"], "skipped")
+        code, body, _ = _req(f"{self.base}/api/comments/{cid}/reply?k={self.token}", "POST", {"text": "Спасибо!"})
+        self.assertEqual(code, 200)
+        self.assertFalse(json.loads(body)["ok"])  # YouTube не подключен → отказ, но без 500
+        self.assertEqual(self.ctx.store.get_comment(cid)["reply"], "")
+
     def test_qr_endpoint(self):
         code, body, _ = _req(f"{self.base}/api/qr?k={self.token}")
         self.assertEqual(code, 200)

@@ -83,6 +83,20 @@ nav button.active .ic{filter:drop-shadow(0 0 6px var(--acc2))}
 .toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:#1e293b;border:1px solid var(--line);color:var(--txt);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;max-width:88vw;text-align:center}
 .toast.show{opacity:1}
 .hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+.muted{color:var(--muted);font-size:11.5px}
+.pill.ok{background:#052e1a;color:#4ade80;border-color:#14532d}
+.pill.warn{background:#2b2205;color:#fbbf24;border-color:#78350f}
+.catgroup{margin-top:6px}
+.catrow{display:flex;gap:6px;margin-bottom:6px;align-items:stretch}
+.catpick{flex:1;display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;padding:10px 12px}
+.catpick.selected{border-color:#38bdf8}
+.catnow{width:46px;padding:10px 0;justify-content:center}
+.catpick .mini{font-size:10px;background:#0b2a3a;color:#7dd3fc;border-radius:6px;padding:1px 6px;margin-left:auto}
+.comment{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:rgba(255,255,255,.02)}
+.comment.replied{opacity:.85}
+.comment .ctext{margin:4px 0 8px;white-space:pre-wrap;font-size:14px}
+.comment .creply{font-size:13px;color:#7dd3fc;background:rgba(56,189,248,.08);border-radius:8px;padding:6px 8px;margin-bottom:6px}
+.btnrow .pill{margin-left:auto}
 a{color:#7dd3fc}
 .hidden{display:none!important}
 </style>
@@ -98,6 +112,8 @@ a{color:#7dd3fc}
   <button data-tab="overview" class="active"><span class="ic">◉</span>Обзор</button>
   <button data-tab="log"><span class="ic">☰</span>Лог</button>
   <button data-tab="videos"><span class="ic">▦</span>Видео</button>
+  <button data-tab="catalogs"><span class="ic">🗂</span>Каталоги</button>
+  <button data-tab="comments"><span class="ic">💬</span>Комментарии</button>
   <button data-tab="settings"><span class="ic">⚙</span>Настройки</button>
 </nav>
 <div class="toast" id="toast"></div>
@@ -109,6 +125,7 @@ const view = $('#view');
 let state = null, lastEventId = -1, events = [], activeTab = 'overview';
 let configMeta = null, videos = [], openVideoId = null, settingsDirty = false;
 let ytStatus = null, ytRecent = [];
+let catalogData = null, commentsData = null, lastCommentsFetch = 0, lastCatalogFetch = 0, commentsBusy = false;
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDur = s => { s = Math.max(0, Math.round(+s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), sec = s%60;
@@ -137,6 +154,8 @@ async function poll() {
     if (activeTab === 'log') renderLog();
     if (activeTab === 'overview') renderOverviewExtra();
     if (activeTab === 'videos' && !openVideoId && Date.now() - lastVideosFetch > 4000) loadVideos();
+    if (activeTab === 'catalogs' && Date.now() - lastCatalogFetch > 8000) loadCatalogs(true);
+    if (activeTab === 'comments' && !commentsBusy && Date.now() - lastCommentsFetch > 8000) loadComments(true);
   } catch(e) { /* сеть моргнула — попробуем на следующем тике */ }
 }
 
@@ -171,11 +190,48 @@ function renderStatus() {
 }
 
 function renderOverviewExtra() {
+  try { renderCatalogCard(); renderYtQuickCard(); } catch(e) {}
   const eng = state.engines || {};
   const el = $('#enginesCard');
   if (el) el.innerHTML = engineChips(eng);
   const stEl = $('#statsCard');
   if (stEl) stEl.innerHTML = statsHtml(state.stats || {});
+}
+
+function renderCatalogCard() {
+  const el = $('#catalogCard'); if (!el || !state) return;
+  const c = state.catalog || {};
+  const eng = (state.engines || {}).llm || {};
+  el.innerHTML = `<h3>Каталог канала</h3>
+    <div class="row"><b>${esc(c.label || '—')}</b>${c.steam ? '<span class="pill">Steam · бесплатно</span>' : ''}</div>
+    <div class="hint">Длинных видео сегодня: <b>${c.long_hours_today || 0} ч</b> из ${c.daily_long_hours || 0} ч (один ролик до ${c.long_duration_min || 60} мин). Публикация: сразу на YouTube.</div>
+    <div class="hint">ИИ: ${esc(eng.name || 'шаблоны (офлайн)')} — ${esc(eng.detail || '')}</div>
+    <div class="btnrow">
+      <button class="primary" onclick="switchTab('catalogs')">Выбрать каталог</button>
+      <button onclick="switchTab('comments')">Комментарии${state.comments && state.comments.new ? ' (' + state.comments.new + ' новых)' : ''}</button>
+    </div>`;
+}
+function renderYtQuickCard() {
+  const el = $('#ytQuickCard'); if (!el) return;
+  el.innerHTML = `<h3>YouTube</h3><div id="ytQuickBody"><div class="hint">Загрузка…</div></div>`;
+  loadYtQuick();
+}
+let ytQuickLoadedAt = 0;
+async function loadYtQuick() {
+  if (Date.now() - ytQuickLoadedAt < 6000) return;
+  ytQuickLoadedAt = Date.now();
+  try {
+    const d = await api('/api/youtube/status');
+    ytStatus = d.status; ytRecent = d.recent || [];
+    const st = ytStatus;
+    const el = $('#ytQuickBody'); if (!el) return;
+    el.innerHTML = `${st.connected
+        ? `<div class="hint">✅ ${esc(st.detail || 'подключен')}${st.comments_ready ? '' : ' · для ответов на комментарии подключите заново'}</div>
+           <div class="btnrow"><button onclick="switchTab('comments')">Комментарии</button></div>`
+        : `<div class="hint">⚪ ${esc(st.detail || 'не подключен')}</div>
+           <div class="btnrow"><button class="primary" onclick="ytConnect()">🔗 Подключить YouTube</button></div>
+           <div class="hint">Заходишь в Google → жмёшь «Разрешить» — всё. ИИ настраивать не нужно.</div>`}`;
+  } catch(e) { /* пусто */ }
 }
 
 function engineChips(eng) {
@@ -216,11 +272,15 @@ function renderTab() {
         <div class="row"><input type="text" id="customTopic" placeholder="например: почему небо голубое" maxlength="100"><button onclick="produceCustom()">Создать</button></div>
         <div class="hint">ИИ напишет сценарий и сделает ролик по твоей теме (если ИИ недоступен — сработает офлайн-шаблон).</div>
       </div>
+      <div class="card" id="catalogCard"></div>
+      <div class="card" id="ytQuickCard"></div>
       <div class="card"><h3>Движки</h3><div id="enginesCard"></div></div>
       <div class="card"><h3>Статистика</h3><div id="statsCard"></div></div>
       <div class="card"><h3>Как это работает</h3>
-        <div class="hint">Один запуск — дальше студия сама: тема → сценарий → озвучка → рендер → публикация по расписанию.
-        Всё бесплатно: локальный ИИ (Ollama) или офлайн-шаблоны, локальная озвучка Piper, ИИ-иллюстрации Pollinations, ffmpeg.
+        <div class="hint">Один запуск — дальше студия сама: каталог → тема → сценарий → озвучка → рендер → <b>сразу на YouTube</b>.
+        Минимум 6 часов длинных видео в день (и сколько угодно больше), Shorts — между делом. ИИ работает без настройки
+        (бесплатный Pollinations без ключа, затем Ollama, затем офлайн-шаблоны). Голос — Piper/edge, картинки — Pollinations или
+        скриншоты Steam, монтаж — ffmpeg. Комментарии студия читает и отвечает сама.
         Остановить или выключить можно с телефона кнопками выше или командой <code>python -m youtube_studio stop</code>.</div>
       </div>`;
     renderStatus(); renderOverviewExtra();
@@ -230,6 +290,10 @@ function renderTab() {
   } else if (activeTab === 'videos') {
     view.innerHTML = `<div class="card"><h3>Готовые ролики</h3><div id="videoList"><div class="hint">Загрузка…</div></div></div>`;
     loadVideos(true);
+  } else if (activeTab === 'catalogs') {
+    loadCatalogs();
+  } else if (activeTab === 'comments') {
+    loadComments();
   } else if (activeTab === 'settings') {
     loadConfig();
   }
@@ -410,6 +474,140 @@ function produceCustom() {
   if (!title) { toast('Введи тему'); return; }
   control('produce', {title});
   if (el) el.value = '';
+}
+
+// ---------------------------------------------------------------- каталоги
+async function loadCatalogs(quiet=false) {
+  lastCatalogFetch = Date.now();
+  if (!quiet) view.innerHTML = `<div class="card"><h3>Каталоги</h3><div class="hint">Загрузка…</div></div>`;
+  try {
+    const d = await api('/api/catalogs');
+    catalogData = d;
+    renderCatalogs();
+  } catch(e) { if (!quiet) view.innerHTML = `<div class="card">Ошибка: ${esc(e.message)}</div>`; }
+}
+function renderCatalogs() {
+  if (!catalogData) return;
+  const cur = catalogData.current || {};
+  const tree = catalogData.tree || [];
+  const groups = tree.map(g => `
+    <div class="catgroup">
+      <div class="hint" style="font-weight:600;color:#e2e8f0;margin:12px 0 6px">${esc(g.icon)} ${esc(g.label)}</div>
+      ${(g.children || []).map(c => `
+        <div class="catrow ${c.selected ? 'selected' : ''}">
+          <button class="catpick ${c.selected ? 'primary' : ''}" onclick="selectCatalog('${esc(c.id)}')" title="${esc(c.hint || '')}">
+            <span>${esc(c.icon)}</span><span>${esc(c.label)}${c.selected ? ' ✓' : ''}</span>${c.steam ? '<span class="mini">Steam</span>' : ''}
+          </button>
+          <button class="catnow" onclick="makeFromCatalog('${esc(c.id)}')" title="Сделать ролик по этому каталогу сейчас">▶</button>
+        </div>`).join('')}
+    </div>`).join('');
+  view.innerHTML = `
+    <div class="card"><h3>Каталог канала</h3>
+      <div class="row"><b>${esc(cur.label || '—')}</b>${cur.steam ? '<span class="pill">Steam · бесплатно, без ключей</span>' : ''}</div>
+      <div class="hint">${esc(cur.hint || '')}</div>
+      <div class="hint">Длинных видео сегодня: <b>${cur.long_hours_today || 0} ч</b> из ${cur.daily_long_hours || 0} ч · один длинный ролик до ${cur.long_duration_min || 60} мин · публикация сразу на YouTube.</div>
+      <div class="btnrow"><button class="primary" onclick="makeFromCatalog('${esc(cur.id || '')}')">▶ Сделать ролик по каталогу сейчас</button></div>
+    </div>
+    <div class="card"><h3>Выбери, что делает канал</h3>
+      <div class="hint" style="margin-bottom:4px">Нажми на каталог — студия сразу начнёт делать видео в этом направлении. Кнопка ▶ — один ролик прямо сейчас.</div>
+      ${groups}
+    </div>`;
+}
+async function selectCatalog(id) {
+  try {
+    await api('/api/catalog/select', {method:'POST', body: JSON.stringify({id})});
+    toast('Каталог выбран — студия работает в этом направлении');
+    await loadCatalogs(true); poll();
+  } catch(e) { toast('Ошибка: ' + e.message); }
+}
+async function makeFromCatalog(id) {
+  try {
+    const d = await api('/api/catalog/make', {method:'POST', body: JSON.stringify({id})});
+    toast('Запускаю ролик (' + (d.kind || '') + ')…');
+    await loadCatalogs(true); poll();
+  } catch(e) { toast('Ошибка: ' + e.message); }
+}
+
+// ---------------------------------------------------------------- комментарии
+async function loadComments(quiet=false) {
+  lastCommentsFetch = Date.now();
+  if (!quiet) view.innerHTML = `<div class="card"><h3>Комментарии</h3><div class="hint">Загрузка…</div></div>`;
+  try {
+    commentsData = await api('/api/comments');
+    renderComments();
+  } catch(e) { if (!quiet) view.innerHTML = `<div class="card">Ошибка: ${esc(e.message)}</div>`; }
+}
+const CSTATUS = { new:['новый','warn'], replied:['ответили','ok'], skipped:['пропущен','muted'] };
+function renderComments() {
+  if (!commentsData) return;
+  const counts = commentsData.counts || {};
+  const yt = commentsData.yt || {};
+  const list = commentsData.comments || [];
+  const cards = list.map(c => {
+    const st = CSTATUS[c.status] || [c.status || '—', 'muted'];
+    return `<div class="comment ${esc(c.status)}">
+      <div class="row"><b>${esc(c.author || 'зритель')}</b><span class="pill ${st[1]}">${esc(st[0])}</span><span class="muted">${esc(fmtDate(c.published))}</span></div>
+      <div class="hint" style="margin:2px 0 4px">под видео «${esc(c.video_title || '')}»</div>
+      <div class="ctext">${esc(c.text || '')}</div>
+      ${c.reply ? `<div class="creply"><b>Ответ канала:</b> ${esc(c.reply)}</div>` : ''}
+      <div class="btnrow">
+        ${c.status !== 'replied' ? `<button class="primary" onclick="commentReply(${c.id})">Ответить</button>` : ''}
+        ${c.status === 'new' ? `<button onclick="commentSkip(${c.id})">Пропустить</button>` : ''}
+      </div>
+    </div>`;
+  }).join('') || '<div class="hint">Комментариев пока нет</div>';
+  const ytHint = yt.connected
+      ? (yt.comments_ready ? `Подключено: ${esc(yt.channel || 'канал')} · комментарии можно читать и отвечать` : 'YouTube подключен, но без разрешения на комментарии: нажми «Подключить YouTube» и выдай разрешение заново')
+      : 'YouTube не подключен. Открой вкладку «Настройки» → «Подключить YouTube» → войди в Google → «Разрешить» — и комментарии начнут читаться сами.';
+  view.innerHTML = `
+    <div class="card"><h3>Комментарии</h3>
+      <div class="hint" style="margin-bottom:6px">${ytHint}</div>
+      <div class="hint" style="margin-bottom:6px">Новых: <b>${counts.new || 0}</b> · ответили: ${counts.replied || 0} · пропущено: ${counts.skipped || 0} · автоответы: ${commentsData.settings && commentsData.settings.reply ? 'включены' : 'выключены'}</div>
+      <div class="btnrow">
+        <button onclick="commentCheck()">Проверить сейчас</button>
+        <button class="primary" onclick="commentReplyAll()">Ответить на новые</button>
+        <button onclick="ytConnect()">Подключить YouTube</button>
+      </div>
+    </div>
+    <div class="card"><h3>Лента комментариев</h3>${cards}</div>`;
+}
+async function commentReply(id) {
+  const text = (prompt('Текст ответа (оставь пустым — ответ придумает ИИ):') || '').trim();
+  commentsBusy = true;
+  try {
+    const d = await api('/api/comments/' + id + '/reply', {method:'POST', body: JSON.stringify({text})});
+    if (!d.ok) toast('Не удалось ответить: проверь подключение YouTube');
+    else toast('Ответ отправлен');
+    commentsData.comments = d.comments; commentsData.counts = d.counts; renderComments();
+  } catch(e) { toast('Ошибка: ' + e.message); }
+  commentsBusy = false;
+}
+async function commentSkip(id) {
+  try {
+    const d = await api('/api/comments/' + id + '/skip', {method:'POST'});
+    commentsData.comments = d.comments; commentsData.counts = d.counts; renderComments();
+  } catch(e) { toast(e.message); }
+}
+async function commentCheck() {
+  commentsBusy = true;
+  toast('Читаю комментарии…');
+  try {
+    const d = await api('/api/comments/check', {method:'POST'});
+    commentsData.comments = d.comments; commentsData.counts = d.counts; renderComments(); poll();
+    const st = d.stats || {};
+    toast('Прочитано: ' + (st.checked || 0) + ' · новых: ' + (st.new || 0) + ' · ответов: ' + (st.replied || 0));
+  } catch(e) { toast('Ошибка: ' + e.message); }
+  commentsBusy = false;
+}
+async function commentReplyAll() {
+  commentsBusy = true;
+  toast('Отвечаю на новые комментарии…');
+  try {
+    const d = await api('/api/comments/reply_all', {method:'POST'});
+    commentsData.comments = d.comments; commentsData.counts = d.counts; renderComments(); poll();
+    toast('Отправлено ответов: ' + (d.replied || 0));
+  } catch(e) { toast('Ошибка: ' + e.message); }
+  commentsBusy = false;
 }
 
 // ---------------------------------------------------------------- запуск

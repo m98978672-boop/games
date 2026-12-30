@@ -39,6 +39,24 @@ def preset_palette(name: str) -> dict[str, str]:
     return PALETTES.get(name, PALETTES["calm"])
 
 
+# ---------------------------------------------------------------- локальные кадры (скриншоты Steam)
+def local_image(src: str | os.PathLike, out_path: str | os.PathLike, width: int, height: int, quality: int = 88) -> bool:
+    """Готовит кадр из локальной картинки под размер видео: cover-crop + JPEG (Pillow)."""
+    try:
+        from PIL import Image, ImageOps
+
+        out = Path(out_path)
+        ensure_dir(out.parent)
+        with Image.open(src) as im:
+            fitted = ImageOps.fit(im.convert("RGB"), (int(width), int(height)), method=Image.LANCZOS)
+            tmp = out.with_suffix(out.suffix + ".tmp")
+            fitted.save(tmp, "JPEG", quality=int(quality))
+            os.replace(tmp, out)
+        return out.is_file() and out.stat().st_size > 2000
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ---------------------------------------------------------------- картинки
 class ImageFetcher:
     """Бесплатные ИИ-иллюстрации Pollinations (без ключа и регистрации)."""

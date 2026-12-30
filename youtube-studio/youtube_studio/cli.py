@@ -12,13 +12,15 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__
+from . import __version__, categories
+from .comments import CommentWorker
 from .config import Config
 from .llm import LLM
 from .logbus import LogBus
 from .panel import PanelContext, _panel_url, load_or_create_token, qr_ascii, start_server
 from .pipeline import Pipeline
 from .render import Renderer
+from .sources import SteamClient
 from .state import Runtime
 from .store import Store
 from .tts import TTS
@@ -87,6 +89,8 @@ def _llm_name(llm: LLM) -> str:
     if llm.backend == "ollama":
         return f"Ollama · {llm.model}"
     if llm.backend == "openai":
+        if "pollinations" in str(llm.base_url or "").lower():
+            return f"Pollinations (бесплатно, без ключа) · {llm.model}"
         return f"API · {llm.model}"
     return "шаблоны (офлайн)"
 
@@ -114,10 +118,12 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
     font_bold = resolve_font(True, cfg.data_dir)
     font_regular = resolve_font(False, cfg.data_dir)
     renderer = Renderer(ffmpeg, font_bold, font_regular, cfg.data_dir)
-    llm = LLM(cfg, cfg.data_dir)
+    llm = LLM(cfg, cfg.data_dir, offline=demo)
     tts = TTS(cfg, cfg.data_dir, ffmpeg)
     images = ImageFetcher(cfg.image_dir)
     yt = YouTubeClient(cfg, runtime, bus)
+    steam = SteamClient(cfg.data_dir / "cache")
+    comments = CommentWorker(cfg, store, bus, runtime, yt, llm)
 
     if demo:
         # Демо-режим: всё офлайн и быстро, без публикации.
@@ -133,13 +139,21 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
             cfg.set("shorts_duration_s", 30)
         if os.getenv("STUDIO_DEMO_LONG_MIN") is None:
             cfg.set("long_duration_min", 1)
+        if os.getenv("STUDIO_DEMO_DAILY") is None:
+            cfg.set("daily_long_hours", 0)  # демо: без суточной нормы длинных
         runtime.demo = True
 
-    pipeline = Pipeline(cfg, store, bus, runtime, ffmpeg, renderer, llm, tts, images, yt)
+    pipeline = Pipeline(cfg, store, bus, runtime, ffmpeg, renderer, llm, tts, images, yt, steam=steam, comments=comments)
     ctx = PanelContext(
         cfg=cfg, store=store, bus=bus, runtime=runtime, ffmpeg=ffmpeg, renderer=renderer,
-        llm=llm, tts=tts, images=images, yt=yt, pipeline=pipeline, token="", demo=demo,
+        llm=llm, tts=tts, images=images, yt=yt, pipeline=pipeline, steam=steam, comments=comments,
+        token="", demo=demo,
     )
+    if demo:
+        # Демо-панель работает полностью офлайн: без сети и публикации
+        ctx.images._checked = True
+        ctx.images.enabled = False
+        ctx.images.detail = "демо-режим: процедурные фоны (без сети)"
     _engine_names(ctx)
     return ctx
 
@@ -186,6 +200,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     for key, label in (("llm", "ИИ"), ("tts", "Голос"), ("images", "Картинка"), ("youtube", "YouTube")):
         e = ctx.runtime.engines.get(key, {})
         print(f"  {label:9s}: {e.get('name')} — {e.get('detail')}")
+    leaf = categories.leaf_for(str(cfg.get("catalog") or ""))
+    print(
+        f"  Каталог            : {leaf.get('parent_label')} → {leaf.get('label')}"
+        f" ({'бесплатный Steam API' if categories.is_steam(leaf) else 'ИИ / шаблоны'})"
+    )
+    print(
+        f"  Длинные видео      : {cfg.get('daily_long_hours')} ч/день (минимум), один ролик до {cfg.get('long_duration_min')} мин"
+        f" · публикация: {cfg.get('publish_mode')}"
+    )
+    print(
+        f"  Комментарии        : читать={'да' if cfg.get('comments_enabled') else 'нет'}, "
+        f"отвечать={'да' if cfg.get('comments_reply') else 'нет'} (раз в {cfg.get('comments_check_min')} мин)"
+    )
+    print("  ИИ настраивать не нужно: бесплатный ИИ без ключа подхватится сам, иначе офлайн-шаблоны")
     print(f"  Данные: {cfg.data_dir}")
     print(f"  Диск: свободно {disk_free_gb(cfg.data_dir):.1f} ГБ (порог {cfg.get('max_disk_gb')} ГБ)")
     print("  Остановить: Ctrl+C · команда `python -m youtube_studio stop` · кнопка СТОП в панели")
@@ -231,12 +259,52 @@ def cmd_make(args: argparse.Namespace) -> int:
     kind = args.kind or "shorts"
     if args.minutes and kind == "long":
         cfg.set("long_duration_min", int(args.minutes))
+    catalog = str(getattr(args, "catalog", "") or "").strip()
+    if catalog:
+        from . import categories
+
+        leaf = categories.resolve(catalog)
+        if leaf:
+            cfg.set("catalog", leaf["id"])
+            if leaf.get("niche"):
+                cfg.set("niche", str(leaf["niche"]))
+            cfg.save()
+            catalog = leaf["id"]
+            print(f"Каталог: {leaf.get('parent_label')} → {leaf.get('label')}")
     print(f"Делаю ролик ({'Shorts' if kind == 'shorts' else 'длинный'}){': ' + args.title if args.title else ''}…")
     t0 = time.time()
-    video_id = ctx.pipeline.produce_now(kind, args.title or "")
+    video_id = ctx.pipeline.produce_now(kind, args.title or "", catalog=catalog)
     v = ctx.store.get_video(video_id) or {}
     print(f"Готово за {time.time() - t0:.0f} с: {v.get('path')}")
     print(f"Статус: {v.get('status')}")
+    return 0
+
+
+def cmd_connect(args: argparse.Namespace) -> int:
+    """Показывает, как выдать разрешения YouTube (один раз, без настройки ИИ)."""
+    _ensure_dependencies(args.no_install)
+    ctx = build_context(args.data_dir, demo=args.demo)
+    st = ctx.yt.status()
+    port = int(ctx.cfg.get("panel_port") or 8780)
+    print("=" * 62)
+    print("  YouTube Studio — подключение YouTube")
+    print("=" * 62)
+    if st.get("connected"):
+        print(f"  YouTube уже подключен: {st.get('channel') or 'канал'}")
+        print("  Комментарии      : " + ("можно читать и отвечать ✅" if st.get("comments_ready") else "нужно разрешение — подключите YouTube заново в панели"))
+        return 0
+    print(f"  Статус           : {st.get('detail') or 'не подключен'}")
+    print("")
+    print("  Что нужно (один раз, бесплатно):")
+    print("   1) Google Cloud Console → включите YouTube Data API v3")
+    print("   2) Создайте OAuth-клиент (Web application), добавьте redirect URI:")
+    print(f"        http://localhost:{port}/oauth2callback")
+    print("   3) Скачайте JSON и положите в youtube-studio/client_secret.json")
+    print("   4) Откройте панель → «Подключить YouTube» → войдите в Google → «Разрешить»")
+    print("")
+    print("  Если у вас уже есть youtube-bot с токеном — студия подхватит его сама")
+    print("  (кнопка «Подхватить токен youtube-bot» в панели). ИИ при этом настраивать не нужно.")
+    print("=" * 62)
     return 0
 
 
@@ -367,7 +435,11 @@ def main(argv: list[str] | None = None) -> int:
     p_make.add_argument("--kind", choices=["shorts", "long"], default="shorts")
     p_make.add_argument("--title", default="")
     p_make.add_argument("--minutes", type=int, default=0, help="длина длинного ролика в минутах")
-    p_make.set_defaults(func=cmd_make)
+    p_make.add_argument("--catalog", default="", help="каталог, например: video_reviews.games (Видеообзоры → Игры)")
+    p_make.set_defaults(func=cmd_make, catalog="")
+
+    p_conn = sub.add_parser("connect", parents=[common], help="как выдать разрешения YouTube (подключение)")
+    p_conn.set_defaults(func=cmd_connect)
 
     p_doc = sub.add_parser("doctor", parents=[common], help="проверить окружение")
     p_doc.set_defaults(func=cmd_doctor)

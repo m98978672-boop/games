@@ -45,6 +45,22 @@ CREATE TABLE IF NOT EXISTS kv (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    comment_id TEXT UNIQUE NOT NULL,
+    video_id TEXT DEFAULT '',
+    video_title TEXT DEFAULT '',
+    author TEXT DEFAULT '',
+    text TEXT DEFAULT '',
+    published TEXT DEFAULT '',
+    like_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'new',
+    reply TEXT DEFAULT '',
+    replied_at TEXT DEFAULT '',
+    created TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_comments_status ON comments(status);
 """
 
 _COLUMNS = {
@@ -195,6 +211,61 @@ class Store:
                 (key, value),
             )
             conn.commit()
+
+    # ------------------------------------------------------------ комментарии
+    def add_comment(self, comment_id: str, video_id: str = "", video_title: str = "", author: str = "",
+                    text: str = "", published: str = "", like_count: int = 0) -> int | None:
+        """Добавляет новый комментарий (если его ещё нет). Возвращает id или None."""
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT id FROM comments WHERE comment_id=?", (comment_id,)).fetchone()
+            if row:
+                return int(row["id"])
+            cur = conn.execute(
+                "INSERT INTO comments (comment_id, video_id, video_title, author, text, published, like_count, status, created) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (comment_id, video_id, video_title, author, text[:2000], published, int(like_count), "new", now_iso()),
+            )
+            conn.commit()
+            return int(cur.lastrowid)
+
+    def list_comments(self, limit: int = 100, status: str | None = None) -> list[dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            if status:
+                rows = conn.execute(
+                    "SELECT * FROM comments WHERE status=? ORDER BY id DESC LIMIT ?", (status, limit)
+                ).fetchall()
+            else:
+                rows = conn.execute("SELECT * FROM comments ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def get_comment(self, comment_id: int) -> dict[str, Any] | None:
+        with self._lock, self._connect() as conn:
+            row = conn.execute("SELECT * FROM comments WHERE id=?", (int(comment_id),)).fetchone()
+        return dict(row) if row else None
+
+    def update_comment(self, comment_id: int, **fields: Any) -> None:
+        allowed = {"status", "reply", "replied_at"}
+        sets = []
+        values: list[Any] = []
+        for key, value in fields.items():
+            if key in allowed:
+                sets.append(f"{key}=?")
+                values.append(value)
+        if not sets:
+            return
+        values.append(int(comment_id))
+        with self._lock, self._connect() as conn:
+            conn.execute(f"UPDATE comments SET {', '.join(sets)} WHERE id=?", values)
+            conn.commit()
+
+    def comment_counts(self) -> dict[str, int]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute("SELECT status, COUNT(*) AS n FROM comments GROUP BY status").fetchall()
+        counts = {"new": 0, "replied": 0, "skipped": 0, "total": 0}
+        for row in rows:
+            counts[str(row["status"])] = int(row["n"])
+            counts["total"] += int(row["n"])
+        return counts
 
     # ------------------------------------------------------------ уборка
     def prune(self, keep_last_n: int = 12, keep_days_events: int = 14) -> list[int]:

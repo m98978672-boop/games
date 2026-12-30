@@ -408,3 +408,144 @@ def scenes_about(plan: dict[str, Any], part_index: int, target_chars: int, rng: 
         )
         total += len(text)
     return {"summary": "", "scenes": scenes, "source": "templates"}
+
+
+# ---------------------------------------------------------------- обзор игры по данным Steam (без ИИ)
+_STEAM_HOOKS = [
+    "Разбираемся, что представляет собой {title}, без воды и только по фактам.",
+    "{title}: собрали всё важное, что известно об этой игре, в одном выпуске.",
+    "Поговорим о {title} честно: сильные стороны, слабые места и для кого эта игра.",
+    "{title} — один из заметных проектов Steam. Вот что о ней говорят описание и отзывы игроков.",
+]
+
+_STEAM_VERDICTS = [
+    "Вывод простой: {title} стоит внимания, если тебе близок такой жанр, — но решай по своим интересам, а не по чужому хайпу.",
+    "Итог: {title} получилась неоднозначной, и отзывы это подтверждают — попробуй, если готов к эксперименту.",
+    "Подытожим: у {title} есть сильные стороны и спорные места, поэтому лучший способ проверить — посмотреть геймплей самому.",
+]
+
+
+def _steam_sentences(plan: dict[str, Any], rng: random.Random) -> list[str]:
+    steam = plan.get("steam") or {}
+    title = str(steam.get("title") or plan.get("title") or "игра").strip()
+    sentences: list[str] = [rng.choice(_STEAM_HOOKS).format(title=title)]
+    summary = str(steam.get("summary") or "").strip()
+    if summary:
+        sentences.append("Описание из Steam: " + summary[:300].rstrip(". ") + ".")
+    if steam.get("genres"):
+        sentences.append("Жанры: " + ", ".join(steam["genres"][:4]) + ".")
+    if steam.get("developers"):
+        sentences.append("Разработчик: " + ", ".join(steam["developers"][:2]) + ".")
+    if steam.get("release_date"):
+        sentences.append("Дата релиза: " + str(steam["release_date"]) + ".")
+    if steam.get("platforms"):
+        sentences.append("Платформы: " + ", ".join(steam["platforms"]) + ".")
+    if steam.get("price_note"):
+        sentences.append("Цена в Steam: " + str(steam["price_note"]) + ".")
+    pct = steam.get("review_pct")
+    if pct is not None:
+        tail = f" из {steam.get('review_total')}" if steam.get("review_total") else ""
+        sentences.append(f"По данным Steam, {pct}% отзывов игроков положительные{tail}.")
+    for review in (steam.get("reviews_sample") or [])[:3]:
+        mark = "положительный" if review.get("voted_up") else "критический"
+        text = str(review.get("text") or "").strip().rstrip(". ")
+        if len(text) < 25:
+            continue
+        sentences.append(f"{mark.capitalize()} отзыв игрока: «{text[:240]}».")
+    for item in (steam.get("news") or [])[:3]:
+        contents = str(item.get("contents") or "").strip()
+        if contents:
+            sentences.append(f"Новость: {item.get('title', '').strip()} — {contents[:200]}")
+    sentences.append(rng.choice(_STEAM_VERDICTS).format(title=title))
+    return sentences
+
+
+def scenes_review(
+    plan: dict[str, Any],
+    part_index: int,
+    target_chars: int,
+    rng: random.Random,
+    kind: str = "long",
+) -> dict[str, Any]:
+    """Сценарий обзора из фактов Steam (когда ИИ недоступен или не ответил)."""
+    target_chars = max(300, int(target_chars))
+    r = rng_for(f"{plan.get('topic_key')}|steam|{part_index}")
+    sentences = _steam_sentences(plan, r)
+    if not sentences:
+        return scenes_about(plan, part_index, target_chars, r, kind)
+    if part_index > 0:
+        sentences = sentences[1:] or sentences  # следующие части — без повторного крючка
+    presets = [plan.get("preset") or "neon", "calm", "mono"]
+    base_visual = plan.get("visual_base") or "video game screenshot, neon lighting, cinematic"
+    scenes: list[dict[str, Any]] = []
+    buffer: list[str] = []
+    acc = 0
+    for i, sentence in enumerate(sentences):
+        chunk = sentence if len(sentence) < 260 else sentence[:250].rsplit(" ", 1)[0] + "…"
+        buffer.append(chunk)
+        acc += len(chunk) + 1
+        if acc >= 300 or i == len(sentences) - 1:
+            text = (" ".join(buffer)).strip()
+            heading = plan.get("steam_mode") == "news" and "Новости" or f"Часть {len(scenes) + 1}"
+            if kind == "shorts":
+                text = text[:230]
+            scenes.append(
+                {
+                    "heading": heading[:40],
+                    "text": text,
+                    "visual": f"{base_visual}, scene {len(scenes) + 1}",
+                    "preset": presets[len(scenes) % len(presets)],
+                }
+            )
+            buffer, acc = [], 0
+    if not scenes:
+        return scenes_about(plan, part_index, target_chars, r, kind)
+    return {"summary": "", "scenes": scenes, "source": "templates"}
+
+
+# ---------------------------------------------------------------- ответы на комментарии (шаблон, без ИИ)
+def clean_reply(text: str) -> str:
+    import re
+
+    raw = str(text or "").strip()
+    raw = re.sub(r"[*_#`>]+", "", raw)
+    raw = re.sub(r"\s+", " ", raw)
+    raw = raw.strip().strip('*_`«»').strip(chr(34) + chr(39)).strip()
+    return raw[:400].strip()
+
+
+def reply_template(comment: str, tone: str = "") -> str:
+    """Короткий вежливый ответ на комментарий без ИИ: по типу комментария."""
+    text = str(comment or "").lower()
+    r = rng_for(text[:60] or "comment")
+    tone = str(tone or "").lower()
+    is_question = "?" in text or any(w in text for w in ("как ", "что ", "почему", "зачем", "когда", "где ", "сколько", "подскаж", "посовет", "стоит ли"))
+    thanks = any(w in text for w in ("спасиб", "благодар", "отлично", "класс", "круто", "супер", "нрав", "люблю", "огонь", "кайф", "топ"))
+    bad = any(w in text for w in ("скучно", "фигн", "ерунд", "плохо", "не нрав", "лага", "мусор", "отстой", "не зашло", "худш"))
+    if is_question:
+        replies = [
+            "Спасибо за вопрос! Если коротко — смотри сам, попробуй и напиши потом, что получилось: интересно сравнить впечатления.",
+            "Хороший вопрос. Мы постарались собрать в этом выпуске самое важное по теме, но личный опыт всегда точнее.",
+            "Вопрос по делу! В следующих выпусках разберём это подробнее — оставайся на канале.",
+        ]
+    elif thanks:
+        replies = [
+            "Спасибо, приятно читать!",
+            "Спасибо за отзыв! Поддержка зрителей — лучшая мотивация делать новые выпуски.",
+            "Отлично, что зашло! Заглядывай ещё.",
+        ]
+    elif bad:
+        replies = [
+            "Спасибо за честный отзыв. Учтём — будем делать выпуски интереснее.",
+            "Понимаю, тема заходит не всем. Если есть конкретные замечания — напиши, что именно улучшить.",
+        ]
+    else:
+        replies = [
+            "Спасибо за комментарий! Рад, что смотришь.",
+            "Благодарю за внимание к выпуску — заходи ещё.",
+            "Спасибо, что заглянул! Больше комментариев — больше идей для новых тем.",
+        ]
+    reply = r.choice(replies)
+    if tone and "строг" in tone and "спасиб" not in text:
+        reply = reply.rstrip("!") + "."
+    return reply
