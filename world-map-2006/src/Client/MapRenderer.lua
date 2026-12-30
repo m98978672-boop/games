@@ -531,4 +531,12 @@ function MapRenderer:setLOD(height: number, force: boolean?)
 	end
 end
 
+-- Видимость всей 3D-карты: стратегический 2D-оверлей скрывает её,
+-- чтобы на низкой графике не рисовать то, что всё равно отсекается движком.
+function MapRenderer:setVisible(visible: boolean)
+	if self.folder then
+		self.folder.Visible = visible
+	end
+end
+
 return MapRenderer

@@ -184,4 +184,13 @@ function UnitRenderer:setLOD(height: number)
 	end
 end
 
+-- Текущие мировые позиции маркеров (для 2D-оверлея стратегической карты).
+function UnitRenderer:getPositions(): { { x: number, z: number, color: Color3 } }
+	local out: { { x: number, z: number, color: Color3 } } = {}
+	for _, view in pairs(self.views) do
+		table.insert(out, { x = view.curX, z = view.curZ, color = view.color or view.plate.Color })
+	end
+	return out
+end
+
 return UnitRenderer

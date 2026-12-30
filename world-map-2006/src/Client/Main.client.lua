@@ -22,6 +22,7 @@ local MapRenderer = require("./MapRenderer")
 local UnitRenderer = require("./UnitRenderer")
 local BattleFx = require("./BattleFx")
 local SoundFX = require("./SoundFX")
+local StrategicMap = require("./StrategicMap")
 local InputController = require("./InputController")
 local TopBar = require("./UI/TopBar")
 local RegionPanel = require("./UI/RegionPanel")
@@ -88,6 +89,7 @@ local selectedRegionId: number? = nil
 
 local soundFx: any = SoundFX.new()
 local battleFxRef: any = nil
+local strategicMapRef: any = nil
 local lastPhase = ""
 local ownHintShown = false
 
@@ -635,6 +637,10 @@ local function refreshAll()
 		renderer:setRegionColors(colorByRegion, ownerByRegion, if meForColors then meForColors.id else 0)
 		renderer:setCapitals(capitals)
 		renderer:refreshCountryBorders(ownerByRegion, alliedPairs)
+		if strategicMapRef then
+			strategicMapRef:setRegionColors(colorByRegion, ownerByRegion, if meForColors then meForColors.id else 0)
+			strategicMapRef:setCapitals(capitals)
+		end
 		refreshUnitsOnly()
 	end
 
@@ -761,6 +767,9 @@ end)
 battleFxRemote.OnClientEvent:Connect(function(payload: any)
 	if battleFxRef and type(payload) == "table" and type(payload.regionId) == "number" then
 		battleFxRef:show(payload.regionId, payload.captured == true)
+		if strategicMapRef then
+			strategicMapRef:showBattle(payload.regionId, payload.captured == true)
+		end
 		soundFx:play("battle")
 		soundFx:play("sword")
 		if payload.captured == true then
@@ -1001,133 +1010,135 @@ task.spawn(function()
 	print(string.format("[Карта мира 2006] Клиент: карта готова за %.2f с", os.clock() - startedAt))
 	refreshAll()
 
-	local inputController = InputController.new(camera, folder, {
-		onSelect = function(regionId: number)
-			local region = MapData.Regions[regionId]
-			if region then
-				-- Быстрая атака прямым кликом: если своим регионом уже выбраны
-				-- войска, клик по соседнему чужому региону сразу отдаёт приказ.
-				local meDirect = myCountry()
-				if forecastFromRegionId == nil and attackFromRegionId == nil and moveFromRegionId == nil
-					and selectedRegionId ~= nil and selectedRegionId ~= regionId
-					and gameState and gameState.phase == "orders" and meDirect and generatedMap then
-					local sourceDyn = gameState.regions[selectedRegionId]
-					local targetDyn = gameState.regions[regionId]
-					if sourceDyn and targetDyn and sourceDyn.owner == meDirect.id and targetDyn.owner ~= meDirect.id then
-						local rel = if targetDyn.owner > 0
-							then (gameState.relations or {})[edgeKey(meDirect.id, targetDyn.owner)]
-							else nil
-						local blockedByTreaty = rel ~= nil
-							and (rel.alliance or (rel.nonAggressionUntil or 0) >= gameState.turn)
-						local hasArmy = false
-						local hasShipOrPlane = false
-						for _, army in pairs(gameState.armies) do
-							if army.countryId == meDirect.id and army.regionId == selectedRegionId and army.count > 0 then
-								hasArmy = true
-								if army.kind == "ship" or army.kind == "plane" then
-									hasShipOrPlane = true
-								end
+	local function handleRegionPick(regionId: number)
+		local region = MapData.Regions[regionId]
+		if region then
+			-- Быстрая атака прямым кликом: если своим регионом уже выбраны
+			-- войска, клик по соседнему чужому региону сразу отдаёт приказ.
+			local meDirect = myCountry()
+			if forecastFromRegionId == nil and attackFromRegionId == nil and moveFromRegionId == nil
+				and selectedRegionId ~= nil and selectedRegionId ~= regionId
+				and gameState and gameState.phase == "orders" and meDirect and generatedMap then
+				local sourceDyn = gameState.regions[selectedRegionId]
+				local targetDyn = gameState.regions[regionId]
+				if sourceDyn and targetDyn and sourceDyn.owner == meDirect.id and targetDyn.owner ~= meDirect.id then
+					local rel = if targetDyn.owner > 0
+						then (gameState.relations or {})[edgeKey(meDirect.id, targetDyn.owner)]
+						else nil
+					local blockedByTreaty = rel ~= nil
+						and (rel.alliance or (rel.nonAggressionUntil or 0) >= gameState.turn)
+					local hasArmy = false
+					local hasShipOrPlane = false
+					for _, army in pairs(gameState.armies) do
+						if army.countryId == meDirect.id and army.regionId == selectedRegionId and army.count > 0 then
+							hasArmy = true
+							if army.kind == "ship" or army.kind == "plane" then
+								hasShipOrPlane = true
 							end
 						end
-						local adjacent = false
-						for _, neighborId in ipairs(generatedMap.landNeighbors[selectedRegionId] or {}) do
+					end
+					local adjacent = false
+					for _, neighborId in ipairs(generatedMap.landNeighbors[selectedRegionId] or {}) do
+						if neighborId == regionId then
+							adjacent = true
+							break
+						end
+					end
+					if not adjacent then
+						for _, pair in ipairs(generatedMap.manualLinks or {}) do
+							local defA = MapData.RegionByName[pair.a]
+							local defB = MapData.RegionByName[pair.b]
+							if defA and defB
+								and ((defA.id == selectedRegionId and defB.id == regionId)
+									or (defB.id == selectedRegionId and defA.id == regionId)) then
+								adjacent = true
+								break
+							end
+						end
+					end
+					if not adjacent and hasShipOrPlane then
+						for _, neighborId in ipairs(generatedMap.neighbors[selectedRegionId] or {}) do
 							if neighborId == regionId then
 								adjacent = true
 								break
 							end
 						end
-						if not adjacent then
-							for _, pair in ipairs(generatedMap.manualLinks or {}) do
-								local defA = MapData.RegionByName[pair.a]
-								local defB = MapData.RegionByName[pair.b]
-								if defA and defB
-									and ((defA.id == selectedRegionId and defB.id == regionId)
-										or (defB.id == selectedRegionId and defA.id == regionId)) then
-									adjacent = true
-									break
-								end
-							end
-						end
-						if not adjacent and hasShipOrPlane then
-							for _, neighborId in ipairs(generatedMap.neighbors[selectedRegionId] or {}) do
-								if neighborId == regionId then
-									adjacent = true
-									break
-								end
-							end
-						end
-						if adjacent and hasArmy and not blockedByTreaty then
-							sendAction({
-								type = "attack",
-								fromRegionId = selectedRegionId,
-								targetRegionId = regionId,
-							})
-							showHint("Быстрая атака «" .. region.name .. "» приказана.")
-							refreshSelectedPanel()
-							return
-						end
 					end
-				end
-				-- Режим прогноза: клик по цели спрашивает сервер расчёт боя.
-				if forecastFromRegionId ~= nil and forecastFromRegionId ~= regionId
-					and gameState and gameState.phase == "orders" then
-					sendAction({
-						type = "forecast",
-						fromRegionId = forecastFromRegionId,
-						targetRegionId = regionId,
-					})
-					showHint("Прогноз боя за «" .. region.name .. "» — в подсказке сверху.")
-					forecastFromRegionId = nil
-				-- Режим атаки: клик по чужому региону — приказ атаки,
-				-- по своему — обычный поход (удобно не выходить из режима).
-				elseif attackFromRegionId ~= nil and attackFromRegionId ~= regionId
-					and gameState and gameState.phase == "orders" then
-					local targetDyn = gameState.regions[regionId]
-					local me = myCountry()
-					if targetDyn and me and targetDyn.owner == me.id then
-						sendAction({
-							type = "move",
-							fromRegionId = attackFromRegionId,
-							targetRegionId = regionId,
-						})
-						showHint("Свой регион: обычный поход в «" .. region.name .. "».")
-					else
+					if adjacent and hasArmy and not blockedByTreaty then
 						sendAction({
 							type = "attack",
-							fromRegionId = attackFromRegionId,
+							fromRegionId = selectedRegionId,
 							targetRegionId = regionId,
 						})
-						showHint("Атака «" .. region.name .. "» приказана (приказ ушёл серверу).")
+						showHint("Быстрая атака «" .. region.name .. "» приказана.")
+						refreshSelectedPanel()
+						return
 					end
-					attackFromRegionId = nil
-				-- Режим похода: только свои регионы (этап 3).
-				elseif moveFromRegionId ~= nil and moveFromRegionId ~= regionId
-					and gameState and gameState.phase == "orders" then
-					sendAction({
-						type = "move",
-						fromRegionId = moveFromRegionId,
-						targetRegionId = regionId,
-					})
-					showHint("Войска идут в «" .. region.name .. "» (приказ ушёл серверу).")
-					moveFromRegionId = nil
-				end
-				selectedRegionId = regionId
-				renderer:setSelected(regionId)
-				panelRef:show(regionId, region.name, buildRegionInfo(regionId))
-				if gameState and gameState.phase == "lobby" then
-					sendAction({ type = "lobbySetRegion", regionId = regionId })
-					showHint("Стартовый регион: " .. region.name)
-				elseif forecastFromRegionId ~= nil then
-					showHint("Кликните регион, по которому нужен прогноз боя.")
-				elseif attackFromRegionId ~= nil then
-					showHint("Кликните регион атаки (чужой — атака, свой — поход).")
-				elseif moveFromRegionId ~= nil then
-					showHint("Кликните регион назначения (свои земли).")
-				else
-					showHint("Выбран регион: " .. region.name)
 				end
 			end
-		end,
+			-- Режим прогноза: клик по цели спрашивает сервер расчёт боя.
+			if forecastFromRegionId ~= nil and forecastFromRegionId ~= regionId
+				and gameState and gameState.phase == "orders" then
+				sendAction({
+					type = "forecast",
+					fromRegionId = forecastFromRegionId,
+					targetRegionId = regionId,
+				})
+				showHint("Прогноз боя за «" .. region.name .. "» — в подсказке сверху.")
+				forecastFromRegionId = nil
+			-- Режим атаки: клик по чужому региону — приказ атаки,
+			-- по своему — обычный поход (удобно не выходить из режима).
+			elseif attackFromRegionId ~= nil and attackFromRegionId ~= regionId
+				and gameState and gameState.phase == "orders" then
+				local targetDyn = gameState.regions[regionId]
+				local me = myCountry()
+				if targetDyn and me and targetDyn.owner == me.id then
+					sendAction({
+						type = "move",
+						fromRegionId = attackFromRegionId,
+						targetRegionId = regionId,
+					})
+					showHint("Свой регион: обычный поход в «" .. region.name .. "».")
+				else
+					sendAction({
+						type = "attack",
+						fromRegionId = attackFromRegionId,
+						targetRegionId = regionId,
+					})
+					showHint("Атака «" .. region.name .. "» приказана (приказ ушёл серверу).")
+				end
+				attackFromRegionId = nil
+			-- Режим похода: только свои регионы (этап 3).
+			elseif moveFromRegionId ~= nil and moveFromRegionId ~= regionId
+				and gameState and gameState.phase == "orders" then
+				sendAction({
+					type = "move",
+					fromRegionId = moveFromRegionId,
+					targetRegionId = regionId,
+				})
+				showHint("Войска идут в «" .. region.name .. "» (приказ ушёл серверу).")
+				moveFromRegionId = nil
+			end
+			selectedRegionId = regionId
+			renderer:setSelected(regionId)
+			panelRef:show(regionId, region.name, buildRegionInfo(regionId))
+			if gameState and gameState.phase == "lobby" then
+				sendAction({ type = "lobbySetRegion", regionId = regionId })
+				showHint("Стартовый регион: " .. region.name)
+			elseif forecastFromRegionId ~= nil then
+				showHint("Кликните регион, по которому нужен прогноз боя.")
+			elseif attackFromRegionId ~= nil then
+				showHint("Кликните регион атаки (чужой — атака, свой — поход).")
+			elseif moveFromRegionId ~= nil then
+				showHint("Кликните регион назначения (свои земли).")
+			else
+				showHint("Выбран регион: " .. region.name)
+			end
+		end
+	end
+
+	local inputController = InputController.new(camera, folder, {
+		onSelect = handleRegionPick,
 		onReady = pressReady,
 		onCancel = function()
 			moveFromRegionId = nil
@@ -1139,8 +1150,10 @@ task.spawn(function()
 		end,
 	})
 	local _ = inputController
+	strategicMapRef = StrategicMap.new(generatedMap, handleRegionPick)
 
 	showHint("Лобби: кликните стартовый регион и нажмите «Я готов».")
+	local lastOverlayVisible = false
 	RunService.RenderStepped:Connect(function(dt)
 		cameraController:update(dt)
 		renderer:setLOD(cameraController:getHeight())
@@ -1150,6 +1163,16 @@ task.spawn(function()
 		end
 		if battleFxRef then
 			battleFxRef:update()
+		end
+		if strategicMapRef then
+			local positions = if unitRenderer then unitRenderer:getPositions() else {}
+			local autoAllowed = gameState ~= nil and gameState.phase ~= "lobby"
+			strategicMapRef:update(dt, cameraController:getHeight(), positions, autoAllowed)
+			local overlayVisible = strategicMapRef:isVisible()
+			if overlayVisible ~= lastOverlayVisible then
+				lastOverlayVisible = overlayVisible
+				renderer:setVisible(not overlayVisible)
+			end
 		end
 		if topBar then
 			if not gameState or gameState.phase == "lobby" then
