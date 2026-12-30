@@ -62,7 +62,7 @@ Config.Countries = {
 		{ brick = "White", name = "Белый" },
 	},
 	MaxHumans = 4, -- до 4 людей (раздел 19)
-	MaxBots = 8, -- ботов от 0 до 8 (раздел 19)
+	MaxBots = 11, -- ботов от 0 до 11; при нескольких людях старт ограничивается свободными цветами
 	StartingHappiness = 50, -- в ТЗ не задано: середина шкалы
 	StartingResources = { money = 500, food = 200, metal = 120, oil = 60 }, -- 8.6
 	CapitalTemplate = {
@@ -86,7 +86,7 @@ Config.Lobby = {
 	Difficulties = { "Лёгкий", "Средний", "Сильный" },
 	DefaultSettings = {
 		mode = "versus",
-		botCount = 2,
+		botCount = 11,
 		difficulty = 2,
 		turnSeconds = 45,
 		fogOfWar = true,

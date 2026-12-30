@@ -467,7 +467,13 @@ function GameStateModule.startMatch(state: GameState, neighbors: { { number } })
 		local country = newCountry(state, entry.name, entry.colorIndex, team, entry.userId, false, 0)
 		applyCapital(state, country, entry.regionId)
 	end
-	for botIndex = 1, state.settings.botCount do
+	-- Ботов не может быть больше, чем осталось свободных цветов стран:
+	-- в соло входит 11 ботов, при двух людях — 10, при четырёх — 8.
+	local botTotal = math.max(
+		0,
+		math.min(state.settings.botCount, Config.Countries.MaxBots, #Config.Countries.Colors - #humans)
+	)
+	for botIndex = 1, botTotal do
 		local colorIndex = freeColorIndex(state)
 		local colorName = Config.Countries.Colors[colorIndex].name
 		-- Личность ИИ выдаётся по кругу без жребия (раздел 17): игра

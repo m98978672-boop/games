@@ -93,7 +93,7 @@ function LobbyWindow.new(playerGui: PlayerGui, callbacks: Callbacks)
 	self.modeValue = settingRow(1, "Режим:", function()
 		callbacks.onSetting("mode", self.nextMode)
 	end)
-	self.botsValue = settingRow(2, "Ботов (0-8):", function()
+	self.botsValue = settingRow(2, "Ботов (0-" .. tostring(Config.Countries.MaxBots) .. "):", function()
 		callbacks.onSetting("botCount", self.nextBotCount)
 	end)
 	self.difficultyValue = settingRow(3, "Сложность:", function()
@@ -163,8 +163,20 @@ function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 		end
 	end
 	self.nextMode = Config.Lobby.Modes[modeIndex % #Config.Lobby.Modes + 1].key
-	self.nextBotCount = math.min(settings.botCount + 1, Config.Countries.MaxBots)
-	if settings.botCount >= Config.Countries.MaxBots then
+	local presentCount = 0
+	for _, entry in ipairs(entries) do
+		if entry.present then
+			presentCount += 1
+		end
+	end
+	-- В мультиплеере ботов ограничат свободные цвета; кнопка не должна
+	-- предлагать значение, которое сервер при старте всё равно обрежет.
+	local effectiveMaxBots = math.max(
+		0,
+		math.min(Config.Countries.MaxBots, #Config.Countries.Colors - presentCount)
+	)
+	self.nextBotCount = math.min(settings.botCount + 1, effectiveMaxBots)
+	if settings.botCount >= effectiveMaxBots then
 		self.nextBotCount = 0
 	end
 	self.nextDifficulty = settings.difficulty % #Config.Lobby.Difficulties + 1
@@ -178,7 +190,7 @@ function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 	self.currentFog = settings.fogOfWar
 
 	self.modeValue.Text = modeLabel(settings.mode)
-	self.botsValue.Text = tostring(settings.botCount)
+	self.botsValue.Text = string.format("%d (макс. %d)", settings.botCount, effectiveMaxBots)
 	self.difficultyValue.Text = Config.Lobby.Difficulties[settings.difficulty] or "?"
 	self.durationValue.Text = tostring(settings.turnSeconds) .. " с"
 	self.fogValue.Text = if settings.fogOfWar then "Вкл" else "Выкл"

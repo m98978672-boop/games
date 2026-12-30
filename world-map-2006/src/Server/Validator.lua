@@ -163,7 +163,7 @@ function Validator.validate(
 			end
 		elseif key == "botCount" then
 			if not isInteger(value) or value < 0 or value > Config.Countries.MaxBots then
-				return false, "Число ботов должно быть от 0 до 8.", nil
+				return false, string.format("Число ботов должно быть от 0 до %d.", Config.Countries.MaxBots), nil
 			end
 		elseif key == "difficulty" then
 			if not isInteger(value) or value < 1 or value > #Config.Lobby.Difficulties then

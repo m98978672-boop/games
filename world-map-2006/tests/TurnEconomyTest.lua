@@ -86,6 +86,45 @@ local function run(): ({ string }, { string })
 	end
 	stat(string.format("стран: %d (людей 2, ботов 2), столицы на дистанции >= 3", countryCount))
 
+	-- Увеличенный набор ботов: по умолчанию создаётся максимум ботов,
+	-- а в мультиплеере их число ограничивается свободными цветами стран.
+	local defaultBotState = GameStateModule.create(nil)
+	check(defaultBotState.settings.botCount == Config.Countries.MaxBots,
+		"по умолчанию должно создаваться максимальное число ботов")
+	local soloHost = GameStateModule.registerLobbyPlayer(defaultBotState, 301, "Соло")
+	soloHost.regionId = regionIdByName("Калифорния")
+	soloHost.ready = true
+	check(GameStateModule.startMatch(defaultBotState, neighbors), "startMatch с максимальным числом ботов не удался")
+	local soloBotCount = 0
+	local usedBotColors: { [number]: boolean } = {}
+	for _, country in pairs(defaultBotState.countries) do
+		if country.botControlled then
+			soloBotCount += 1
+			check(not usedBotColors[country.colorIndex], "у ботов не должен повторяться цвет страны")
+			usedBotColors[country.colorIndex] = true
+		end
+	end
+	check(soloBotCount == Config.Countries.MaxBots,
+		"в соло ожидалось " .. tostring(Config.Countries.MaxBots) .. " ботов, получено " .. tostring(soloBotCount))
+	local duoBotState = GameStateModule.create(nil)
+	local duoHost = GameStateModule.registerLobbyPlayer(duoBotState, 401, "Хост")
+	duoHost.regionId = regionIdByName("Калифорния")
+	duoHost.ready = true
+	local duoGuest = GameStateModule.registerLobbyPlayer(duoBotState, 402, "Гость")
+	duoGuest.regionId = regionIdByName("Центральная Россия")
+	duoGuest.ready = true
+	duoBotState.settings.botCount = Config.Countries.MaxBots
+	check(GameStateModule.startMatch(duoBotState, neighbors), "startMatch при двух людях не удался")
+	local duoBotCount = 0
+	for _, country in pairs(duoBotState.countries) do
+		if country.botControlled then
+			duoBotCount += 1
+		end
+	end
+	check(duoBotCount == #Config.Countries.Colors - 2,
+		"при двух людях ожидалось " .. tostring(#Config.Countries.Colors - 2) .. " ботов, получено " .. tostring(duoBotCount))
+	stat(string.format("боты по умолчанию: соло %d, при двух людях %d", soloBotCount, duoBotCount))
+
 	-- Сериализация: копия равна оригиналу по ключевым полям, внутри только данные.
 	local copy = GameStateModule.deepCopy(state) :: GameState
 	check(copy.countries[hostCountry.id].resources.money == hostCountry.resources.money,
