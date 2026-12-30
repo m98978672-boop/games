@@ -13,6 +13,10 @@
 #include "sampc/devices/rom.hpp"
 #include "sampc/devices/rtc_cmos.hpp"
 #include "sampc/devices/vga.hpp"
+#include "sampc/devices/acpi_pm.hpp"
+#include "sampc/devices/hpet.hpp"
+#include "sampc/devices/io_apic.hpp"
+#include "sampc/devices/local_apic.hpp"
 #include "sampc/engine/config.hpp"
 #include "sampc/machine/bus.hpp"
 
@@ -60,6 +64,12 @@ public:
     const DebugConsoleDevice& debugConsole() const { return *debugConsole_; }
     IdeController& ide() { return ide_; }
     const IdeController& ide() const { return ide_; }
+    LocalApic& lapic() { return lapic_; }
+    const LocalApic& lapic() const { return lapic_; }
+    IoApic& ioapic() { return ioapic_; }
+    const IoApic& ioapic() const { return ioapic_; }
+    Hpet& hpet() { return hpet_; }
+    const Hpet& hpet() const { return hpet_; }
     PciBus& pciBus() { return pciBus_; }
     const PciBus& pciBus() const { return pciBus_; }
 
@@ -90,6 +100,13 @@ private:
     PciBus pciBus_;
     PciHostBridge hostBridge_{pciBus_};
     IdeController ide_;
+    // Этап 5: APIC-стек и ACPI PM. Порядок важен: IOAPIC ссылается
+    // на LAPIC, HPET — на IOAPIC.
+    LocalApic lapic_;
+    IoApic ioapic_{&lapic_};
+    Hpet hpet_{&ioapic_};
+    AcpiPmDevice acpiPm_;
+    bool resetRequested_ = false;
     std::unique_ptr<Cpu> cpu_;
     std::vector<IDevice*> tickDevices_;
 };

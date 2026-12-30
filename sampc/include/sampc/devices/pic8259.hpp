@@ -4,6 +4,7 @@
 #include "sampc/machine/interrupt_controller.hpp"
 
 #include <array>
+#include <functional>
 #include <memory>
 
 namespace sampc {
@@ -27,6 +28,14 @@ public:
     // Если есть готовое к доставке прерывание: переносит его IRR->ISR
     // и возвращает вектор (база из ICW2 + номер линии), иначе -1.
     int pollInterrupt();
+
+    // Тот же выбор, но без побочных эффектов: нужен машине, чтобы
+    // сравнить приоритет PIC с LAPIC перед доставкой.
+    int peekInterrupt() const;
+
+    // Наблюдатель линий IRQ (для IOAPIC): зовётся на каждый raise/lower.
+    using IrqObserver = std::function<void(int line, bool raised)>;
+    void setIrqObserver(IrqObserver observer) { observer_ = std::move(observer); }
 
     bool pending(int line) const;
     u8 masterMask() const { return master_.mask; }
@@ -79,6 +88,8 @@ private:
     };
 
     static u8 packBits(const std::array<bool, 8>& bits);
+    int selectLine() const;  // линия 0..15 или -1, логика как в pollInterrupt
+    IrqObserver observer_;
     static int highestSetBit(u8 value);  // младший номер установленного бита или -1
     void syncCascade();
     bool slaveHasPendingUnmasked() const;

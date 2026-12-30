@@ -53,6 +53,9 @@ void Pic8259::raiseIrq(int line) {
         slave_.irr.raise(line - 8);
     }
     syncCascade();
+    if (observer_) {
+        observer_(line, true);
+    }
 }
 
 void Pic8259::lowerIrq(int line) {
@@ -62,6 +65,9 @@ void Pic8259::lowerIrq(int line) {
     inputs_[static_cast<std::size_t>(line)] = false;
     // Edge-triggered вход: опускание линии не сбрасывает уже захваченное IRR.
     syncCascade();
+    if (observer_) {
+        observer_(line, false);
+    }
 }
 
 bool Pic8259::pending(int line) const {
@@ -92,10 +98,12 @@ void Pic8259::syncCascade() {
     }
 }
 
-int Pic8259::pollInterrupt() {
-    syncCascade();
+int Pic8259::selectLine() const {
+    const bool cascadePending = slaveHasPendingUnmasked();
     for (int line = 0; line < 8; ++line) {
-        if (!master_.irr.isPending(line) || bitSet(master_.mask, line)) {
+        const bool linePending = (line == 2) ? cascadePending
+                                             : master_.irr.isPending(line);
+        if (!linePending || bitSet(master_.mask, line)) {
             continue;
         }
         // Полностью вложенный режим: IRQ не прерывает обработчик с меньшим
@@ -117,20 +125,41 @@ int Pic8259::pollInterrupt() {
                         return -1;
                     }
                 }
-                slave_.irr.lower(slaveLine);
-                slave_.isr[static_cast<std::size_t>(slaveLine)] = true;
-                master_.irr.lower(2);
-                master_.isr[2] = true;
-                syncCascade();
-                return slave_.vectorBase + slaveLine;
+                return 8 + slaveLine;
             }
             return -1;
         }
+        return line;
+    }
+    return -1;
+}
+
+int Pic8259::peekInterrupt() const {
+    const int line = selectLine();
+    if (line < 0) {
+        return -1;
+    }
+    return line < 8 ? master_.vectorBase + line : slave_.vectorBase + (line - 8);
+}
+
+int Pic8259::pollInterrupt() {
+    syncCascade();
+    const int line = selectLine();
+    if (line < 0) {
+        return -1;
+    }
+    if (line < 8) {
         master_.irr.lower(line);
         master_.isr[static_cast<std::size_t>(line)] = true;
         return master_.vectorBase + line;
     }
-    return -1;
+    const int slaveLine = line - 8;
+    slave_.irr.lower(slaveLine);
+    slave_.isr[static_cast<std::size_t>(slaveLine)] = true;
+    master_.irr.lower(2);
+    master_.isr[2] = true;
+    syncCascade();
+    return slave_.vectorBase + slaveLine;
 }
 
 void Pic8259::sendEoi(Chip& chip, u8 value) {

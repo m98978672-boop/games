@@ -31,6 +31,11 @@ add_library(sampc_core STATIC
     src/devices/disk_image.cpp
     src/devices/pci_bus.cpp
     src/devices/ide_controller.cpp
+    src/devices/local_apic.cpp
+    src/devices/io_apic.cpp
+    src/devices/hpet.cpp
+    src/devices/acpi_pm.cpp
+    src/devices/acpi_tables.cpp
     src/devices/rom.cpp
     src/frontend/console_frontend.cpp
 )

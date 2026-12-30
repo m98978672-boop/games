@@ -5,6 +5,7 @@
 
 #include <array>
 #include <functional>
+#include <unordered_map>
 
 namespace sampc {
 
@@ -31,7 +32,7 @@ struct CpuRegisters {
     u64 segment(SegReg s) const { return seg[static_cast<std::size_t>(s)]; }
 };
 
-// Флаги EFLAGS, которыми пользуется Этап 2.
+// Флаги EFLAGS, которыми пользуется интерпретатор.
 namespace flags {
 inline constexpr u32 CF = 1u << 0;
 inline constexpr u32 PF = 1u << 2;
@@ -42,11 +43,15 @@ inline constexpr u32 TF = 1u << 8;
 inline constexpr u32 IF = 1u << 9;
 inline constexpr u32 DF = 1u << 10;
 inline constexpr u32 OF = 1u << 11;
+inline constexpr u32 NT = 1u << 14;
+inline constexpr u32 IOPL = 3u << 12;
 }  // namespace flags
 
-// Интерпретатор x86. Этап 2: real mode, размер операнда 16/32 бит
-// (префикс 66h), адресация 16/32 бит (префикс 67h), базовый набор
-// инструкций для загрузчиков и тестов. Пейджинг/защищённый режим — Этап 5.
+// Интерпретатор x86. Этап 2 дал real mode (16/32-битные операнды и
+// адресацию), Этап 5 добавляет защищённый режим: дескрипторы GDT/LDT
+// с кэшем баз и лимитов, IDT-гейты с доставкой исключений (#PF/#GP/
+// #NP/#UD/#DE), CR0/CR3/CR4, пейджинг (32-бит и PAE), CPUID, MSR,
+// SYSENTER/SYSEXIT. В real mode поведение прежнее, включая IVT.
 class Cpu {
 public:
     enum class State { Running, Halted, Faulted };
@@ -71,7 +76,6 @@ public:
     u8 faultOpcode() const { return faultOpcode_; }
     u64 faultAddress() const { return faultRip_; }
     // Номер последнего INT, который выполнила программа (-1 = не было).
-    // Исполнение векторов прерываний — Этап 3 (BIOS), пока только фиксируем.
     int lastInterrupt() const { return lastInterrupt_; }
     void clearLastInterrupt() { lastInterrupt_ = -1; }
 
@@ -85,18 +89,54 @@ public:
     MemoryBus& bus() { return bus_; }
     PortBus& portBus() { return portBus_; }
 
+    // --- Этап 5: состояние защищённого режима (для тестов/отладки) ---
+    bool protectedMode() const { return (cr_[0] & 1u) != 0; }
+    bool pagingActive() const { return (cr_[0] & 0x80000001u) == 0x80000001u; }
+    u32 controlRegister(int index) const { return (index >= 0 && index <= 4) ? cr_[index] : 0; }
+    u32 currentPrivilege() const { return cpl_; }
+
 private:
     struct Operand {
         bool isRegister = false;
         int regIndex = 0;          // если isRegister
         u64 eaOffset = 0;          // смещение в сегменте, если память
-        PhysAddr physical = 0;     // полный физический адрес
+        u64 linear = 0;            // линейный адрес (сегментная база + смещение)
+        PhysAddr physical = 0;     // то же, что linear (совместимость); трансляция в paging при доступе
+    };
+
+    // Кэш дескриптора сегмента: в protected mode линейный адрес -
+    // это base + offset, а не selector<<4 + offset.
+    struct SegmentCache {
+        u64 base = 0;
+        u32 limit = 0xFFFF;   // эффективный байтовый лимит (после G)
+        u8 access = 0x93;     // P|DPL|S|type упакованы как в байте 5 дескриптора
+        bool db = false;      // бит D/B: размер операнда/адреса по умолчанию
+        bool valid = true;    // false после загрузки null-селектора в DS/ES/FS/GS
+    };
+
+    struct Descriptor {
+        u32 base = 0;
+        u32 limit = 0;        // эффективный (с учётом G)
+        u8 type = 0;
+        bool system = false;  // S=0
+        u8 dpl = 0;
+        bool present = false;
+        bool db = false;
+        bool granularity = false;
+    };
+
+    struct PendingException {
+        bool active = false;
+        int vector = 0;
+        u32 errorCode = 0;
+        bool hasErrorCode = false;
     };
 
     // --- декодер ---
     u64 maskOffset(u64 offset) const;
     u32 maskForSize(int sizeBytes) const;
-    PhysAddr linearAddress(int segmentIndex, u64 offset) const;
+    u64 segmentBase(int segmentIndex) const;
+    u64 linearAddress(int segmentIndex, u64 offset) const;
     u8 fetch8();
     u16 fetch16();
     u32 fetch32();
@@ -124,8 +164,50 @@ private:
     void setSZP(u32 result, int sizeBytes);
     bool conditionMet(u8 condition) const;
 
-    void deliverInterrupt(int vector);
+    void deliverInterrupt(int vector, bool isSoftwareInt);
+    void deliverInterruptRealMode(int vector);
     void fault(u8 opcode, u64 atRip);
+
+    // --- Этап 5: protected mode / paging ---
+    bool pagingEnabled() const { return pagingActive(); }
+    bool paeEnabled() const { return (cr_[4] & (1u << 5)) != 0; }
+    // Трансляция линейного адреса в физический. При ошибке ставит
+    // pendingException_ (#PF) и возвращает 0; больной доступ после
+    // этого — no-op, а исключение доставляется после инструкции.
+    PhysAddr translateLinear(u64 linear, bool isWrite, bool isFetch);
+    u8 memRead8(u64 linear);
+    u16 memRead16(u64 linear);
+    u32 memRead32(u64 linear);
+    void memWrite8(u64 linear, u8 value);
+    void memWrite16(u64 linear, u16 value);
+    void memWrite32(u64 linear, u32 value);
+
+    // Чтение дескриптора по селектору из GDT/LDT (без пейджинга -
+    // таблица дескрипторов гостем мэпится тождественно).
+    // Возвращает false, если селектор за пределами таблицы.
+    bool fetchDescriptor(u16 selector, Descriptor& out);
+    // Загрузка сегментного регистра данных (MOV Sreg / POP Sreg).
+    // В PM может поставить pendingException_ (#GP/#NP).
+    void loadDataSegment(int segmentIndex, u16 selector);
+    // Загрузка CS для far JMP/CALL/RETF/IRET. В PM ставит pendingException_.
+    void loadCodeSegment(u16 selector);
+    static u32 selectorErrorCode(u16 selector, bool fromIdt);
+
+    void setPendingException(int vector, u32 errorCode, bool hasErrorCode);
+    // Доставка исключения через IDT. false = доставить не удалось
+    // (нет годного гейта) — вызывающий переводит CPU в Faulted.
+    bool raiseException(int vector, u32 errorCode, bool hasErrorCode);
+    // Общая доставка через IDT-гейт (исключения и IRQ).
+    bool deliverThroughGate(int vector, u32 errorCode, bool hasErrorCode);
+    // Неизвестный/неподдерживаемый опкод: в PM это #UD, в RM — Faulted.
+    void illegalOpcode(u8 opcode, u64 atRip);
+
+    void writeControlRegister(int index, u32 value, u64 instrRip);
+    void syncSegmentCachesFromSelectors();  // переход RM -> PM
+    u64 readMsr(u32 index);
+    void writeMsr(u32 index, u64 value);
+    void doSysenter(u64 instrRip);
+    void doSysexit(u64 instrRip);
 
     MemoryBus& bus_;
     PortBus& portBus_;
@@ -146,6 +228,24 @@ private:
     int segOverride_ = -1;
     int modRmReg_ = 0;
     int repPrefix_ = 0;  // 0 нет, 0xF2 или 0xF3
+
+    // --- Этап 5: регистры управления и дескрипторных таблиц ---
+    std::array<SegmentCache, 6> segCache_{};
+    std::array<u32, 8> dr_{};        // debug-регистры (хранилище)
+    u32 cr_[5] = {0, 0, 0, 0, 0};    // CR0..CR4 (CR1 не существует)
+    u32 gdtrBase_ = 0;
+    u16 gdtrLimit_ = 0;
+    u32 idtrBase_ = 0;
+    u16 idtrLimit_ = 0;
+    u16 ldtr_ = 0;
+    struct TableCache { u32 base = 0; u32 limit = 0; bool valid = false; };
+    TableCache ldtCache_{};          // кэш дескриптора LDT из LDTR
+    TableCache trCache_{};           // кэш дескриптора TSS из TR
+    u16 tr_ = 0;
+    u32 cpl_ = 0;
+    u64 currentInstrRip_ = 0;        // RIP текущей инструкции (для исключений)
+    PendingException pendingException_{};
+    std::unordered_map<u32, u64> msrs_;
 };
 
 }  // namespace sampc

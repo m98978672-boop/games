@@ -155,7 +155,14 @@ u8 RtcCmos::portRead8(u16 offset) {
     if (offset == 0) {
         return index_;
     }
-    return regs_[index_];
+    u8 value = regs_[index_];
+    if (index_ == 0x0C) {
+        // Чтение RegC гасит флаги прерываний и опускает линию IRQ8,
+        // как на настоящем железе (важно для уровневого IOAPIC).
+        regs_[0x0C] = static_cast<u8>(regs_[0x0C] & 0x0Fu);
+        pic_.lowerIrq(8);
+    }
+    return value;
 }
 
 void RtcCmos::portWrite8(u16 offset, u8 value) {

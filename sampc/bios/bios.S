@@ -33,6 +33,8 @@ reset_entry:
     mov word ptr [0x11*4+2], 0xF000
     mov word ptr [0x12*4],   offset memory_handler
     mov word ptr [0x12*4+2], 0xF000
+    mov word ptr [0x15*4],   offset int15_handler
+    mov word ptr [0x15*4+2], 0xF000
     mov word ptr [0x13*4],   offset disk_int13
     mov word ptr [0x13*4+2], 0xF000
     mov word ptr [0x16*4],   offset keyboard_int16
@@ -45,6 +47,13 @@ reset_entry:
     mov word ptr [0x76*4+2], 0xF000
     mov word ptr [0x77*4],   offset ide_irq15
     mov word ptr [0x77*4+2], 0xF000
+
+    # --- BDA: размер обычной памяти 40:13 = 640 КБ ---
+    mov ax, 0x0040
+    mov ds, ax
+    mov word ptr [0x13], 640
+    xor ax, ax
+    mov ds, ax
 
     # --- PIC master: ICW1, векторы 08h-0Fh, каскад на линию 2, ICW4, маска ---
     mov al, 0x11
@@ -368,7 +377,67 @@ equipment_handler:
     iret
 
 memory_handler:
-    mov ax, 640
+    mov al, 0x30
+    out 0x70, al
+    in al, 0x71
+    mov ah, al
+    mov al, 0x31
+    out 0x70, al
+    in al, 0x71
+    xchg ah, al
+    iret
+
+# ---------------------------------------------------------------------------
+# INT 15h: AH=88h - объём памяти свыше 1 МБ (КБ, из CMOS 0x34/0x35);
+# AH=E8h/AL=01h - та же величина; AH=C1h - указатель SMBIOS-таблиц
+# (0xF000:0xE000 + сдвиг 0x20 к сигнатуре $SMB$).
+# ---------------------------------------------------------------------------
+int15_handler:
+    cmp ah, 0x88
+    je i15_mem88
+    cmp ah, 0xE8
+    je i15_memE8
+    cmp ah, 0xC1
+    je i15_c1
+    mov ah, 0x86
+    push bp
+    mov bp, sp
+    or word ptr [bp+6], 1
+    pop bp
+    iret
+i15_mem88:
+    clc
+    mov al, 0x34
+    out 0x70, al
+    in al, 0x71
+    mov ah, al
+    mov al, 0x35
+    out 0x70, al
+    in al, 0x71
+    xchg ah, al
+    iret
+i15_memE8:
+    cmp al, 1
+    jne i15_mem88
+    mov al, 0x34
+    out 0x70, al
+    in al, 0x71
+    mov cl, al
+    mov al, 0x35
+    out 0x70, al
+    in al, 0x71
+    mov ch, al
+    mov dx, cx
+    xor ax, ax
+    mov bx, ax
+    clc
+    iret
+i15_c1:
+    mov bx, 0xF000
+    mov es, bx
+    mov di, 0xE000
+    mov ax, 0x0000
+    clc
     iret
 
 # ---------------------------------------------------------------------------
@@ -2011,7 +2080,7 @@ k_out:
 
 # ---------------------------------------------------------------------------
 msg_post1:
-    .ascii "SamPC BIOS stage4\r\n"
+    .ascii "SamPC BIOS stage5\r\n"
     .byte 0
 msg_post2:
     .ascii "POST OK: PIT+PIC+PS2+VGA+PCI+IDE INIT\r\n"

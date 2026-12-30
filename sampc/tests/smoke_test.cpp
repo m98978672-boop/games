@@ -448,7 +448,7 @@ void testBiosBootAndKeyboard() {
         machine.tick(100000);
     }
     std::string text = machineText(machine);
-    CHECK(text.find("SamPC BIOS stage4") != std::string::npos);
+    CHECK(text.find("SamPC BIOS stage5") != std::string::npos);
     CHECK(text.find("POST OK") != std::string::npos);
     CHECK(machine.memoryBus().read32(0x46C) > 0);  // тики BIOS от IRQ0 растут
 
@@ -775,6 +775,220 @@ void testLoggerFile() {
 
 }  // namespace
 
+// Этап 5: защищённый режим, пейджинг, #PF, CPUID и SYSENTER/SYSEXIT.
+// Гость на 0x1000: real-mode старт -> GDT -> PM32 -> 'A'; CPUID leaf1
+// (PAE|APIC в EDX) -> 'C'; SYSENTER в обработчик -> 'S', SYSEXIT -> 'Y';
+// пейджинг (тождественная проекция 0..4 МиБ) -> 'F'; обращение на
+// 0x800000 -> #PF, обработчик печатает 'H' и пропускает инструкцию;
+// финал 'P' + HLT. Итоговая строка вывода: "ACSYFHP".
+void testProtectedModePagingSysenter() {
+    sampc::Config config;
+    config.ramSizeMb = 16;
+    sampc::Machine machine(config);
+    machine.reset();
+    auto& regs = machine.cpu().registers();
+    regs.segment(sampc::SegReg::CS) = 0;
+    regs.segment(sampc::SegReg::DS) = 0;
+    regs.segment(sampc::SegReg::SS) = 0;
+    regs.reg(sampc::GpReg::RSP) = 0x8000;
+    regs.rip = 0x1000;
+
+    std::vector<sampc::u8> prog;
+    const auto emit = [&prog](std::initializer_list<int> bytes) {
+        for (int b : bytes) prog.push_back(static_cast<sampc::u8>(b));
+    };
+    // real mode
+    emit({0xFA});                         // cli
+    emit({0x31, 0xC0});                   // xor ax,ax
+    emit({0x8E, 0xD8});                   // mov ds,ax
+    emit({0x8E, 0xC0});                   // mov es,ax
+    emit({0x0F, 0x01, 0x16, 0x00, 0x20}); // lgdt [0x2000]
+    emit({0x0F, 0x20, 0xC0});             // mov eax,cr0
+    emit({0x83, 0xC8, 0x01});             // or eax,1
+    emit({0x0F, 0x22, 0xC0});             // mov cr0,eax
+    emit({0x66, 0xEA, 0x1D, 0x10, 0x00, 0x00, 0x08, 0x00});  // ljmp 0x08:0x101D
+    // PM32 @0x101C
+    emit({0x66, 0xB8, 0x10, 0x00});       // mov ax,0x10
+    emit({0x8E, 0xD8});                   // mov ds,ax
+    emit({0x8E, 0xC0});                   // mov es,ax
+    emit({0x8E, 0xD0});                   // mov ss,ax
+    emit({0xBC, 0x00, 0x00, 0x09, 0x00}); // mov esp,0x90000
+    emit({0xB0, 0x41, 0xE6, 0xE9});       // 'A'
+    emit({0xB8, 0x01, 0x00, 0x00, 0x00}); // mov eax,1
+    emit({0x0F, 0xA2});                   // cpuid
+    emit({0xF7, 0xC2, 0x40, 0x02, 0x00, 0x00});  // test edx,0x240 (PAE|APIC)
+    emit({0x74, 0x91});                   // jz fail (0x10D0)
+    emit({0xB0, 0x43, 0xE6, 0xE9});       // 'C'
+    // SYSENTER_MSRS: CS=0x08, ESP=0x98000, EIP=0x10A0
+    emit({0xB9, 0x74, 0x01, 0x00, 0x00, 0xB8, 0x08, 0x00, 0x00, 0x00, 0x31, 0xD2, 0x0F, 0x30});
+    emit({0xB9, 0x75, 0x01, 0x00, 0x00, 0xB8, 0x00, 0x80, 0x09, 0x00, 0x31, 0xD2, 0x0F, 0x30});
+    emit({0xB9, 0x76, 0x01, 0x00, 0x00, 0xB8, 0xA0, 0x10, 0x00, 0x00, 0x31, 0xD2, 0x0F, 0x30});
+    emit({0x0F, 0x34});                   // sysenter
+    emit({0xB0, 0x59, 0xE6, 0xE9});       // 'Y' @0x106F
+    emit({0x0F, 0x01, 0x1D, 0x06, 0x20, 0x00, 0x00});  // lidt [0x2006] (32-бит: rm=101, disp32)
+    emit({0xB8, 0x00, 0x10, 0x02, 0x00}); // mov eax,0x21000
+    emit({0x0F, 0x22, 0xD8});             // mov cr3,eax
+    emit({0x0F, 0x20, 0xC0});             // mov eax,cr0
+    emit({0x0D, 0x00, 0x00, 0x00, 0x80}); // or eax,0x80000000
+    emit({0x0F, 0x22, 0xC0});             // mov cr0,eax
+    emit({0xB0, 0x46, 0xE6, 0xE9});       // 'F'
+    emit({0xA1, 0x00, 0x00, 0x80, 0x00}); // mov eax,[0x800000] -> #PF
+    emit({0xB0, 0x50, 0xE6, 0xE9});       // 'P'
+    emit({0xF4});                         // hlt
+    prog.resize(0xA0, 0);
+    // обработчик SYSENTER @0x10A0
+    emit({0xB0, 0x53, 0xE6, 0xE9});       // 'S'
+    emit({0xB9, 0x6F, 0x10, 0x00, 0x00}); // mov ecx,0x106F (возврат)
+    emit({0xBA, 0x00, 0x00, 0x09, 0x00}); // mov edx,0x90000 (новый ESP)
+    emit({0x0F, 0x35});                   // sysexit
+    prog.resize(0xC0, 0);
+    // обработчик #PF @0x10C0
+    emit({0xB0, 0x48, 0xE6, 0xE9});       // 'H'
+    emit({0x58});                         // pop eax (error code #PF)
+    emit({0x83, 0x04, 0x24, 0x05});       // add dword [esp],5 (пропуск mov eax,[...])
+    emit({0xCF});                         // iret
+    prog.resize(0xD0, 0);
+    emit({0xB0, 0x21, 0xE6, 0xE9, 0xF4}); // fail: '!' + hlt
+    loadBytes(machine, 0x1000, prog);
+
+    auto& bus = machine.memoryBus();
+    // GDTR/IDTR и GDT (база 0x2010, 5 записей)
+    bus.write16(0x2000, 0x27);
+    bus.write32(0x2002, 0x2010);
+    bus.write16(0x2006, 0x07FF);
+    bus.write32(0x2008, 0x3000);
+    const auto desc = [&bus](sampc::PhysAddr at, sampc::u8 access) {
+        bus.write16(at, 0xFFFF);
+        bus.write32(at + 2, 0);
+        bus.write8(at + 5, access);
+        bus.write8(at + 6, 0xCF);
+        bus.write8(at + 7, 0);
+    };
+    desc(0x2018, 0x9B);   // entry1: код32 DPL0 (0x08)
+    desc(0x2020, 0x93);   // entry2: данные32 DPL0 (0x10)
+    desc(0x2028, 0x9B);   // entry3: код32 DPL0 (0x18, цель SYSEXIT CS)   // entry3: код32 DPL3 (0x18, SYSEXIT CS)
+    desc(0x2030, 0x93);   // entry4: данные32 DPL0 (0x20, цель SYSEXIT SS)   // entry4: данные32 DPL3 (0x20, SYSEXIT SS)
+    // IDT: только гейт 14 (база IDT 0x3000)
+    bus.write16(0x3070, 0x10C0);
+    bus.write16(0x3072, 0x0008);
+    bus.write8(0x3074, 0);
+    bus.write8(0x3075, 0x8E);
+    bus.write16(0x3076, 0);
+    // Страницы: PD@0x21000 -> PT@0x22000, тождественно 0..4 МиБ
+    bus.write32(0x21000, 0x22003);
+    for (sampc::u32 i = 0; i < 1024; ++i) {
+        bus.write32(0x22000 + i * 4, (i << 12) | 7u);
+    }
+
+    {
+        std::vector<sampc::u64> trace;
+        machine.cpu().setTraceHook([&trace](const sampc::Cpu& c) {
+            trace.push_back(c.registers().rip);
+            if (trace.size() > 60) trace.erase(trace.begin());
+        });
+        runUntilStop(machine.cpu());
+        machine.cpu().setTraceHook(nullptr);
+        std::cerr << "trace tail:";
+        for (sampc::u64 r : trace) std::cerr << ' ' << std::hex << r << std::dec;
+        std::cerr << "\n";
+    }
+    if (machine.debugConsole().output() != "ACSYFHP") {
+        std::cerr << "PM guest out=[" << machine.debugConsole().output()
+                  << "] state=" << static_cast<int>(machine.cpu().state())
+                  << " faultRip=0x" << std::hex << machine.cpu().faultAddress()
+                  << " rip=0x" << machine.cpu().registers().rip << std::dec << "\n";
+    }
+    CHECK(machine.debugConsole().output() == "ACSYFHP");
+    CHECK(machine.cpu().protectedMode());
+    CHECK(machine.cpu().pagingActive());
+    CHECK(!machine.cpu().faulted());
+    CHECK(machine.cpu().instructionsExecuted() > 0);
+}
+
+// Этап 5: APIC-стек, HPET и ACPI-таблицы/PM-порты на уровне устройств.
+void testApicHpetAcpi() {
+    sampc::Config config;
+    config.ramSizeMb = 16;
+    sampc::Machine machine(config);
+    machine.reset();
+    auto& bus = machine.memoryBus();
+
+    // --- RSDP в EBDA ---
+    const char rsdpSig[] = "RSD PTR ";
+    for (int i = 0; i < 8; ++i) {
+        CHECK(bus.read8(0x9FC00 + i) == static_cast<sampc::u8>(rsdpSig[i]));
+    }
+    const sampc::u32 rsdtAddr = bus.read32(0x9FC00 + 16);
+    CHECK(rsdtAddr != 0);
+    CHECK(bus.read8(rsdtAddr) == 'R' && bus.read8(rsdtAddr + 1) == 'S' &&
+          bus.read8(rsdtAddr + 2) == 'D' && bus.read8(rsdtAddr + 3) == 'T');
+    const sampc::u32 rsdtLen = bus.read32(rsdtAddr + 4);
+    bool sawMadt = false;
+    for (sampc::u32 off = 36; off + 4 <= rsdtLen; off += 4) {
+        const sampc::u32 table = bus.read32(rsdtAddr + off);
+        if (bus.read8(table) == 'A' && bus.read8(table + 1) == 'P' &&
+            bus.read8(table + 2) == 'I' && bus.read8(table + 3) == 'C') {
+            sawMadt = true;
+            CHECK(bus.read32(table + 36) == 0xFEE00000u);  // адрес LAPIC
+            CHECK(bus.read32(table + 40) == 1u);           // PCAT_COMPAT
+        }
+    }
+    CHECK(sawMadt);
+
+    // --- SMBIOS EP в ROM ---
+    CHECK(bus.read8(0xFE000) == '_' && bus.read8(0xFE001) == 'S' &&
+          bus.read8(0xFE002) == 'M' && bus.read8(0xFE003) == '_');
+    CHECK(bus.read8(0xFE010) == '_' && bus.read8(0xFE011) == 'D' &&
+          bus.read8(0xFE012) == 'M' && bus.read8(0xFE013) == 'I');
+
+    // --- LAPIC: ID, SIV enable, ICR self-delivery ---
+    CHECK(bus.read32(0xFEE00020) == 0x100u);        // ID=0, версия 1<<8
+    bus.write32(0xFEE000F0, 0x1FF);                 // SIV: enable | вектор 0xFF
+    bus.write32(0xFEE00080, 0);                     // TPR=0
+    bus.write32(0xFEE00350, 0x40);                  // LVT0: вектор 0x40, без маски
+    bus.write32(0xFEE00310, 0);                     // ICR high: адресат 0
+    bus.write32(0xFEE00300, 0x40040);               // ICR low: fixed, shorthand=self
+    CHECK(machine.lapic().peekInterrupt() == 0x40);
+    CHECK(machine.lapic().pollInterrupt() == 0x40);
+    bus.write32(0xFEE000B0, 0);                     // EOI
+    CHECK(machine.lapic().peekInterrupt() == -1);
+
+    // --- IOAPIC: RTE0 (пин 0 -> вектор 0x41) ---
+    bus.write32(0xFEC00000, 0x10);                  // IOREGSEL = RTE0 low
+    CHECK((bus.read32(0xFEC00010) & 0x10000u) != 0);  // замаскирована по умолчанию
+    bus.write32(0xFEC00010, 0x41);
+    bus.write32(0xFEC00000, 0x11);
+    bus.write32(0xFEC00010, 0);
+    machine.ioapic().pinRising(0);
+    CHECK(machine.lapic().peekInterrupt() == 0x41);
+    CHECK(machine.lapic().pollInterrupt() == 0x41);
+    bus.write32(0xFEE000B0, 0);
+    CHECK(machine.lapic().peekInterrupt() == -1);
+
+    // --- HPET: таймер 0 периодически бьёт в пин 2 -> вектор 0x42 ---
+    bus.write32(0xFEC00000, 0x14);                  // RTE2 low
+    bus.write32(0xFEC00010, 0x42);
+    bus.write32(0xFEC00000, 0x15);
+    bus.write32(0xFEC00010, 0);
+    bus.write32(0xFED00108, 1000);                  // компаратор таймера 0
+    bus.write32(0xFED00100, 0x0C);                  // enable | periodic
+    bus.write32(0xFED00010, 1);                     // GEN_CONF: счётчик включён
+    machine.hpet().tick(100000);
+    CHECK(machine.lapic().peekInterrupt() == 0x42);
+    CHECK(machine.lapic().pollInterrupt() == 0x42);
+    bus.write32(0xFEE000B0, 0);
+    CHECK(machine.lapic().peekInterrupt() == -1);
+
+    // --- ACPI PM: SCI_EN и SMI_CMD ---
+    auto& ports = machine.portBus();
+    CHECK((ports.read8(0x404) & 1) == 1);           // SCI_EN поднят по умолчанию
+    ports.write8(0xB2, 0xF1);  // ACPI_DISABLE
+    CHECK((ports.read8(0x404) & 1) == 0);
+    ports.write8(0xB2, 0xF0);  // ACPI_ENABLE
+    CHECK((ports.read8(0x404) & 1) == 1);
+}
+
+
 int main() {
     testMemoryBus();
     testPortBus();
@@ -799,6 +1013,8 @@ int main() {
     testNearJumpBackward();
     testConfigFile();
     testLoggerFile();
+    testProtectedModePagingSysenter();
+    testApicHpetAcpi();
 
     if (g_failures == 0) {
         std::cout << "sampc smoke tests: all passed\n";

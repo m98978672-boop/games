@@ -1,5 +1,6 @@
 #include "sampc/machine/machine.hpp"
 
+#include "sampc/devices/acpi_tables.hpp"
 #include "sampc/devices/bios_image.hpp"
 #include "sampc/engine/logger.hpp"
 
@@ -42,10 +43,17 @@ Machine::Machine(const Config& config)
     if (ramHigh_) {
         memoryBus_.addRegion(ramHigh_.get());
     }
+    // APIC/HPET живут в старшем MMIO-пространстве 0xFEC00000+.
+    memoryBus_.addRegion(&lapic_);
+    memoryBus_.addRegion(&ioapic_);
+    memoryBus_.addRegion(&hpet_);
 
     // Наш BIOS в ROM: код с нуля сегмента, reset-джамп на FFF0h.
     rom_->loadImage(kBiosCode, sizeof(kBiosCode), 0);
     rom_->loadImage(kBiosReset, sizeof(kBiosReset), kBiosResetOffset);
+    // SMBIOS-структуры - на свободном месте ROM (адрес не обязан
+    // совпадать с кодом BIOS: загрузчики ищут сигнатуру $SMB$).
+    buildSmbiosTables(*rom_, config_.ramSizeMb);
 
     // Плата: 440FX + PIIX3. Конфигурационное пространство PCI
     // регистрируют сами устройства; host bridge отвечает за CF8/CFC.
@@ -84,6 +92,21 @@ Machine::Machine(const Config& config)
     portBus_.addDevice(vga_.get());
     portBus_.addDevice(dma_->mainPortDevice());
     portBus_.addDevice(dma_->pagePortDevice());
+    portBus_.addDevice(acpiPm_.pmPortDevice());
+    portBus_.addDevice(acpiPm_.smiPortDevice());
+    portBus_.addDevice(acpiPm_.resetPortDevice());
+    acpiPm_.setResetCallback([this] { resetRequested_ = true; });
+
+    // Линии PIC параллельно уходят в IOAPIC: legacy-устройства при
+    // этом не меняются, а гость в APIC-режиме получит прерывания
+    // через маршрутизацию RTE.
+    pic_->setIrqObserver([this](int line, bool raised) {
+        if (raised) {
+            ioapic_.pinRising(line);
+        } else {
+            ioapic_.pinFalling(line);
+        }
+    });
 
     // Тики и сброса устройств — в детерминированном порядке.
     addDevice(pic_.get());
@@ -99,9 +122,26 @@ Machine::Machine(const Config& config)
     addDevice(debugConsole_.get());
     addDevice(&hostBridge_);
     addDevice(&ide_);
+    addDevice(&lapic_);
+    addDevice(&ioapic_);
+    addDevice(&hpet_);
+    addDevice(&acpiPm_);
 
-    // Прерывания PIC доставляются CPU между инструкциями.
-    cpu_->setInterruptHook([this] { return pic_->pollInterrupt(); });
+    // Прерывания доставляются CPU между инструкциями. В APIC-режиме
+    // побеждает больший класс вектора (старший ниббл); в legacy
+    // LAPIC молчит (все LVT замаскированы), и работает PIC как раньше.
+    cpu_->setInterruptHook([this] {
+        const int lapicVector = lapic_.peekInterrupt();
+        const int picVector = pic_->peekInterrupt();
+        if (lapicVector >= 0 && picVector >= 0) {
+            return (lapicVector >> 4) >= (picVector >> 4) ? lapic_.pollInterrupt()
+                                                          : pic_->pollInterrupt();
+        }
+        if (lapicVector >= 0) {
+            return lapic_.pollInterrupt();
+        }
+        return picVector >= 0 ? pic_->pollInterrupt() : -1;
+    });
 }
 
 bool Machine::attachHardDiskFile(const std::string& path, bool writable, std::string& error) {
@@ -125,6 +165,18 @@ void Machine::reset() {
         device->reset();
     }
     cpu_->reset();
+    // ACPI-таблицы и BDA пишутся поверх уже сброшенной RAM.
+    buildAcpiTables(memoryBus_);
+    // CMOS-регистры размера памяти: BIOS INT 15h AH=88h/E801h их читает.
+    const u32 extKb = config_.ramSizeMb > 1 ? (config_.ramSizeMb - 1) * 1024 : 0;
+    const auto cmosWrite = [this](u8 reg, u8 value) {
+        portBus_.write8(0x70, reg);
+        portBus_.write8(0x71, value);
+    };
+    cmosWrite(0x30, static_cast<u8>(640));
+    cmosWrite(0x31, static_cast<u8>(640 >> 8));
+    cmosWrite(0x34, static_cast<u8>(extKb));
+    cmosWrite(0x35, static_cast<u8>(extKb >> 8));
     Logger::debug("machine reset (ram_mb=" + std::to_string(config_.ramSizeMb) + ")");
 }
 
@@ -135,6 +187,10 @@ void Machine::tick(u32 cycles) {
     // не поднимет IRQ, который должен разбудить CPU).
     for (IDevice* device : tickDevices_) {
         device->tick(cycles);
+    }
+    if (resetRequested_) {  // запись в порт 0xCF9
+        resetRequested_ = false;
+        reset();
     }
 }
 

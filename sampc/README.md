@@ -8,7 +8,7 @@
 Frontend (окно) отделён от машины: та же машина работает
 в SDL-окне, в консоли и в тестах без изменений.
 
-## Статус: Этап 4 ГОТОВ (PCI/IDE-диски + загрузка с HDD и CD)
+## Статус: Этап 5 ГОТОВ (Protected Mode, пейджинг, APIC/HPET/ACPI — каркас под загрузчик Windows 7)
 
 Этап 1 — хост-движок (без заглушек): главный цикл с пейсингом ~60 FPS,
 SDL3/SDL2 окно и консоль, лог в консоль и файл, TOML-конфиг с валидацией.
@@ -65,6 +65,29 @@ SDL3/SDL2 окно и консоль, лог в консоль и файл, TOML
   через bounce-буфер).
 - **CPU доработки**: MUL/IMUL/DIV/IDIV, INS/OUTS, POP [mem] (8Fh),
   группа FE (INC/DEC байт), исправлен ближний прыжок E9 rel16.
+
+Этап 5 — режим загрузчика Windows 7 (BIOS-путь, 32 бита):
+
+- **CPU Protected Mode**: сегментные кэши (база/лимит/D-B), GDT/LDT/TR,
+  CPL и проверка привилегий, far JMP/CALL, гейты IDT с доставкой
+  исключений (#GP/#NP/#PF/#UD/#DE), переключение стека по TSS ESP0,
+  SYSENTER/SYSEXIT, MSR, полная группа 0F (включая CPUID: PAE+APIC,
+  SSE честно не рекламируется).
+- **Пейджинг**: 32-битный и PAE (2 MiB-страницы, A/D-биты, CR2, коды
+  ошибок #PF, CR0.WP).
+- **APIC-стек**: Local APIC (LVT, ICR shorthand self, таймер, EOI,
+  ISR/IRR/APR/PPR, приоритет по классам и TPR), IOAPIC на 24 пина
+  (RTE, edge/level, полярность), линии PIC параллельно маршрутизируются
+  в IOAPIC; арбитраж PIC/LAPIC в хуке прерываний машины.
+- **HPET** (3 таймера, периодика, импульсы в IOAPIC-пины 2/3/4 при
+  пересечении компаратора).
+- **ACPI**: таблицы в EBDA (RSDP rev2, RSDT/XSDT, FADT с PM-блоками
+  400h/404h/408h/420h и сбросом через CF9, MADT с LAPIC/IOAPIC и
+  ISO IRQ0/IRQ9, HPET-таблица, минимальный DSDT), PM-порты PIIX3
+  (SCI_EN включён, SMI_CMD), порт сброса 0xCF9. SMBIOS 2.x в ROM
+  + INT 15h (размер памяти по CMOS, указатель SMBIOS).
+- **BIOS**: INT 15h AH=88h/E8h/C1h, BDA 40:13 (640K), размер памяти
+  >1MiB в CMOS (INT 15h AH=88h/E801h их читает).
 
 Проверено: `make test` — юнит-тесты PIT/PIC/RTC/PS2/VGA/DMA, стенд
 PCI+IDE по портам (BAR4, IDENTIFY, PIO LBA28, WRITE, LBA48, ATAPI,
