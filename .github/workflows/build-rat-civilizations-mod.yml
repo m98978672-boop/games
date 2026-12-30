@@ -13,6 +13,8 @@ permissions:
 
 jobs:
   build:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -71,3 +73,19 @@ jobs:
             rat-civilizations-mod/build/libs/*.jar
             !rat-civilizations-mod/build/libs/*-sources.jar
           if-no-files-found: error
+
+      - name: Commit built jar back to repo
+        run: |
+          JAR=$(ls rat-civilizations-mod/build/libs/rat-civilizations-mod-*.jar | grep -v -- '-sources' | head -n 1)
+          echo "Built jar: $JAR"
+          mkdir -p rat-civilizations-mod/releases
+          cp "$JAR" rat-civilizations-mod/releases/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rat-civilizations-mod/releases/
+          if git diff --cached --quiet; then
+            echo "Jar unchanged, nothing to commit"
+          else
+            git commit -m "rat-civilizations-mod: собранный jar (CI)"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
