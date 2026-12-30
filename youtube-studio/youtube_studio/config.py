@@ -120,6 +120,7 @@ CONFIG_SPEC: dict[str, dict[str, Any]] = {
             ("auto", "Авто (лучший доступный)"),
             ("piper", "Piper — локально, без лимитов"),
             ("edge", "edge-tts — бесплатно онлайн, живые голоса"),
+            ("espeak", "espeak-ng — офлайн, робот-голос, без сети"),
             ("none", "Без голоса (немое видео + субтитры)"),
         ],
         "default": "auto",
@@ -128,7 +129,7 @@ CONFIG_SPEC: dict[str, dict[str, Any]] = {
         "label": "Голос",
         "type": "str",
         "default": "",
-        "help": "Пусто = авто, русский голос. Piper: irina, denis, dmitri, ruslan. edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural.",
+        "help": "Пусто = авто, русский голос. Piper: irina, denis, dmitri, ruslan. edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural. espeak-ng: ru.",
     },
     "tts_russian_only": {
         "label": "Озвучка только на русском",

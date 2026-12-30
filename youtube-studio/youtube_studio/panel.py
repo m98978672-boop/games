@@ -499,12 +499,14 @@ def _tts_name(tts: Any) -> str:
         return f"Piper · {tts.voice}"
     if tts.engine == "edge":
         return f"edge-tts · {tts.voice}"
+    if tts.engine == "espeak":
+        return f"espeak-ng · {tts.voice}"
     return "немой + субтитры"
 
 
 def _refresh_images(ctx: PanelContext) -> None:
     info = ctx.images.detect()
-    ctx.runtime.set_engine("images", "ИИ-иллюстрации" if info["ready"] else "процедурные фоны", info["ready"], info["detail"])
+    ctx.runtime.set_engine("images", "ИИ-иллюстрации" if info["ready"] else "факт-карточки (локально)", info["ready"], info["detail"])
 
 
 def _refresh_youtube(ctx: PanelContext) -> None:

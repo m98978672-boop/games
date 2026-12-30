@@ -40,7 +40,10 @@ class TestRussianVoice(unittest.TestCase):
     def test_foreign_voice_replaced_by_russian(self):
         self.cfg.set("tts_engine", "edge")
         self.cfg.set("tts_voice", "en-US-GuyNeural")
-        tts = self._tts()
+        # сеть в песочнице недоступна — имитируем, что edge-tts отвечает (проверяется сама подмена голоса)
+        with mock.patch.object(TTS, "_edge_reachable", return_value=True):
+            tts = self._tts()
+        self.assertEqual(tts.engine, "edge")
         self.assertEqual(tts.voice, "ru-RU-SvetlanaNeural")
         self.assertIn("не русский", tts.detail)
 
@@ -48,7 +51,9 @@ class TestRussianVoice(unittest.TestCase):
         self.cfg.set("tts_engine", "edge")
         self.cfg.set("tts_voice", "en-US-GuyNeural")
         self.cfg.set("tts_russian_only", False)
-        tts = self._tts()
+        with mock.patch.object(TTS, "_edge_reachable", return_value=True):
+            tts = self._tts()
+        self.assertEqual(tts.engine, "edge")
         self.assertEqual(tts.voice, "en-US-GuyNeural")
 
     def test_piper_russian_aliases(self):
@@ -56,8 +61,8 @@ class TestRussianVoice(unittest.TestCase):
         for alias, expected in (("irina", "ru_RU-irina-medium"), ("denis", "ru_RU-denis-medium"), ("ruslan", "ru_RU-ruslan-medium")):
             self.cfg.set("tts_voice", alias)
             tts = self._tts()
-            if tts.engine == "none":
-                continue
+            if tts.engine != "piper":
+                continue  # модель Piper не установлена — псевдонимы проверяются только на Piper
             self.assertEqual(tts.voice, expected)
 
 

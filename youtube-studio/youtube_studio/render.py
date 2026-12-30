@@ -18,7 +18,7 @@ KIND_SIZE = {"shorts": (1080, 1920), "long": (1920, 1080)}
 KIND_FPS = {"shorts": 30, "long": 24}
 
 # Смещения текста (доля от высоты кадра)
-_HEADING_Y = {"shorts": 0.085, "long": 0.065}
+_HEADING_Y = {"shorts": 0.135, "long": 0.125}
 _CAPTION_Y = {"shorts": 0.66, "long": 0.70}
 _HEADING_SIZE = {"shorts": 66, "long": 54}
 _CAPTION_SIZE = {"shorts": 54, "long": 44}
@@ -54,6 +54,9 @@ class SceneSpec:
     tail: float = 0.9
     seed: int = 0
     preset_speed: str = "veryfast"
+    fact_no: int = 0            # номер факта для плашки на скриншоте (0 = не показывать)
+    source_label: str = ""      # источник факта: подпись «Источник: …» в кадре
+    badge: bool = False         # рисовать плашки drawtext (для локальных карточек они уже вшиты в картинку)
 
 
 def ambient_expr(seed: int = 0) -> str:
@@ -182,7 +185,7 @@ class Renderer:
         def add_drawtext(textfile: str, fontsize: int, color: str, y_expr: str, *, bold: bool = True,
                          border: int = 4, border_color: str = "black@0.55", box: bool = False,
                          enable: str | None = None, alpha: str | None = None, line_spacing: int = 8,
-                         max_width: int | None = None) -> str:
+                         max_width: int | None = None, x_expr: str | None = None) -> str:
             nonlocal chain_idx, chain_in
             chain_idx += 1
             out_label = f"t{chain_idx}"
@@ -193,7 +196,7 @@ class Renderer:
                 f"fontcolor={color}",
                 f"line_spacing={line_spacing}",
                 f"borderw={border}:bordercolor={border_color}",
-                f"x=(w-text_w)/2",
+                f"x={x_expr or '(w-text_w)/2'}",
                 f"y={y_expr}",
             ]
             if box:
@@ -234,6 +237,28 @@ class Renderer:
                 enable=f"between(t,{a:.2f},{b:.2f})",
                 alpha=f"if(lt(t,{a:.2f}),0,if(lt(t,{a + 0.12:.2f}),(t-{a:.2f})/0.12,if(gt(t,{b - 0.12:.2f}),max(0,({b:.2f}-t)/0.12),1)))",
             )
+
+        # Плашки «ФАКТ N» и «Источник: …» — для кадров-доказательств (Steam-скриншоты)
+        if spec.badge:
+            m = min(w, h)
+            left = str(int(m * 0.022))
+            if int(spec.fact_no or 0) > 0:
+                ff = wd / "fact.txt"
+                ff.write_text(f"ФАКТ {int(spec.fact_no)}", encoding="utf-8")
+                add_drawtext(
+                    "fact.txt", int(m * 0.046), "white", str(int(h * 0.032)),
+                    border=4, border_color="black@0.6", box=True, x_expr=left,
+                    enable="gte(t,0.25)",
+                )
+            src_txt = (spec.source_label or "").strip()[:64]
+            if src_txt:
+                sf = wd / "source.txt"
+                sf.write_text(f"Источник: {src_txt}", encoding="utf-8")
+                add_drawtext(
+                    "source.txt", int(m * 0.026), "white@0.92", f"h-{int(m * 0.026) + int(m * 0.05)}",
+                    bold=False, border=3, border_color="black@0.5", box=True, x_expr=left,
+                    enable="gte(t,0.25)",
+                )
 
         # Водяной знак канала
         if spec.watermark.strip():

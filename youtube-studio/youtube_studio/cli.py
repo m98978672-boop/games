@@ -80,7 +80,7 @@ def _engine_names(ctx: PanelContext) -> None:
     info = ctx.images.info()
     if not ctx.images._checked:
         info = ctx.images.detect()
-    rt.set_engine("images", "ИИ-иллюстрации" if info.get("ready") else "процедурные фоны", bool(info.get("ready")), info.get("detail", ""))
+    rt.set_engine("images", "ИИ-иллюстрации" if info.get("ready") else "факт-карточки (локально)", bool(info.get("ready")), info.get("detail", ""))
     st = ctx.yt.status()
     rt.set_engine("youtube", "YouTube подключен" if st.get("connected") else "YouTube не подключен", bool(st.get("connected")), st.get("detail") or "")
 
@@ -100,6 +100,8 @@ def _tts_name(tts: TTS) -> str:
         return f"Piper · {tts.voice}"
     if tts.engine == "edge":
         return f"edge-tts · {tts.voice}"
+    if tts.engine == "espeak":
+        return f"espeak-ng · {tts.voice}"
     return "немой + субтитры"
 
 
@@ -128,10 +130,12 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
     if demo:
         # Демо-режим: всё офлайн и быстро, без публикации.
         if os.getenv("STUDIO_DEMO_TTS") is None:
-            cfg.set("tts_engine", "none")
+            # Голос в демо тоже есть: локальный espeak-ng (русский, без сети), а не тишина.
+            cfg.set("tts_engine", "espeak")
             tts.detect()
         if os.getenv("STUDIO_DEMO_VISUALS") is None:
-            cfg.set("visual_mode", "procedural")
+            # Картинки в демо тоже есть: локальные «факт-карточки» без сети.
+            cfg.set("visual_mode", "auto")
         cfg.set("publish_mode", "off")
         if os.getenv("STUDIO_DEMO_AUTONOMY") is None:
             cfg.set("autonomy", False)
@@ -153,7 +157,7 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
         # Демо-панель работает полностью офлайн: без сети и публикации
         ctx.images._checked = True
         ctx.images.enabled = False
-        ctx.images.detail = "демо-режим: процедурные фоны (без сети)"
+        ctx.images.detail = "демо-режим: локальные факт-карточки (без сети)"
     _engine_names(ctx)
     return ctx
 
@@ -191,7 +195,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     print("=" * 62)
     print(f"  YouTube Studio {__version__} — автономная генерация видео для YouTube")
     if ctx.runtime.demo:
-        print("  РЕЖИМ: ДЕМО (шаблоны, без голоса, процедурные фоны, без публикации)")
+        print("  РЕЖИМ: ДЕМО (шаблоны, голос espeak-ng, факт-карточки, без публикации)")
     print("=" * 62)
     print(f"  Панель на компьютере : {local_url}")
     print(f"  Панель с телефона    : {lan_url}")
@@ -414,7 +418,7 @@ def cmd_token(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="папка данных (по умолчанию youtube-studio/data)")
-    common.add_argument("--demo", action="store_true", help="демо-режим: офлайн, без голоса и публикации")
+    common.add_argument("--demo", action="store_true", help="демо-режим: офлайн, голос espeak-ng и факт-карточки, без публикации")
     common.add_argument("--no-install", action="store_true", help="не ставить зависимости автоматически")
 
     parser = argparse.ArgumentParser(

@@ -1,10 +1,13 @@
-"""Озвучка: Piper (локально, без лимитов) → edge-tts (бесплатно онлайн) → немой режим.
+"""Озвучка: Piper (локально, без лимитов) → edge-tts (бесплатно онлайн) → espeak-ng (локально, офлайн) → немой режим.
 
 Никаких платных TTS-сервисов. Piper — бесплатная локальная модель (ONNX),
-голоса скачиваются с Hugging Face один раз и дальше работают офлайн.
+голоса скачиваются один раз и дальше работают офлайн. Если ни Piper, ни сеть
+недоступны, берётся espeak-ng (колесо espeakng-loader из PyPI, голос «ru»):
+робот, но русская речь без интернета и без лимитов — видео никогда не выходит немым.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import shutil
 import subprocess
@@ -33,6 +36,7 @@ EDGE_VOICES = {
     "ru-RU-SvetlanaNeural": "ru-RU-SvetlanaNeural",
     "ru-RU-DmitryNeural": "ru-RU-DmitryNeural",
 }
+ESPEAK_VOICES = {"ru": "ru", "русский": "ru", "russian": "ru", "ru-RU": "ru"}
 CHARS_PER_SECOND = 14.5  # средняя скорость русской речи для оценки длительности
 
 
@@ -48,6 +52,7 @@ class TTS:
         self._piper_voice = None
         self._download_attempted = False
         self._voice_note = ""
+        self._espeak: dict[str, Any] | None = None
         self.detect()
 
     # ------------------------------------------------------------ выбор движка
@@ -58,9 +63,21 @@ class TTS:
         self.voice = ""
         self.detail = ""
 
-        order = ["piper", "edge"] if pref == "auto" else [pref] if pref in ("piper", "edge") else []
+        auto_order = ["piper", "edge", "espeak"]
+        if pref == "auto":
+            order = auto_order
+        elif pref in auto_order:
+            # явно выбранный движок недоступен (нет сети/модели) — берём следующий, а не тишину
+            order = [pref] + [e for e in auto_order if e != pref]
+        else:
+            order = []
         for engine in order:
-            ok = self._detect_piper() if engine == "piper" else self._detect_edge()
+            if engine == "piper":
+                ok = self._detect_piper()
+            elif engine == "edge":
+                ok = self._detect_edge()
+            else:
+                ok = self._detect_espeak()
             if ok:
                 self.engine = engine
                 return self.info()
@@ -69,7 +86,7 @@ class TTS:
         elif not order:
             self.detail = f"неизвестный движок «{pref}» — включён немой режим"
         else:
-            self.detail = "Piper и edge-tts недоступны — включён немой режим (субтитры на месте)"
+            self.detail = "ни один движок озвучки недоступен — включён немой режим (субтитры на месте)"
         return self.info()
 
     def _voice_name(self, table: dict[str, str], default_key: str) -> str:
@@ -131,9 +148,106 @@ class TTS:
             import edge_tts  # type: ignore  # noqa: F401
         except Exception:
             return False
+        # Быстрая проверка, что сервис edge-tts реально отвечает (иначе в демо/офлайне был бы немой ролик)
+        if not self._edge_reachable(voice):
+            return False
         self.voice = voice
         self.detail = f"edge-tts (бесплатно онлайн), голос {voice}" + (f" ({self._voice_note})" if self._voice_note else "")
         return True
+
+    @staticmethod
+    def _edge_reachable(voice: str, timeout: float = 6.0) -> bool:
+        """Короткая проверка связи с сервисом edge-tts (список голосов)."""
+        try:
+            import asyncio
+
+            import edge_tts  # type: ignore
+        except Exception:
+            return False
+
+        async def _probe() -> bool:
+            voices = await asyncio.wait_for(edge_tts.list_voices(), timeout)
+            return any(v.get("ShortName") == voice for v in voices) or bool(voices)
+
+        try:
+            return bool(asyncio.run(_probe()))
+        except Exception:  # noqa: BLE001 — нет сети/таймаут → движок недоступен
+            return False
+
+    # ------------------------------------------------------------ espeak-ng (офлайн, робот, русский)
+    def _detect_espeak(self) -> bool:
+        """Локальный синтез espeak-ng из колеса espeakng-loader (PyPI): голос «ru», без сети."""
+        try:
+            import espeakng_loader  # type: ignore
+        except Exception:
+            return False
+        try:
+            data_dir = espeakng_loader.get_data_path()
+            os.environ.setdefault("ESPEAK_DATA_PATH", data_dir)
+            lib = ctypes.CDLL(str(espeakng_loader.get_library_path()))
+            lib.espeak_Initialize.restype = ctypes.c_int
+            lib.espeak_Initialize.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]
+            # AUDIO_OUTPUT_SYNCHRONOUS = 2: колбэк вызывается прямо из espeak_Synth — без
+            # внутреннего потока (RETRIEVAL на повторном синтезе зависает).
+            rate = int(lib.espeak_Initialize(2, 0, 0, data_dir.encode()))
+            if rate <= 0:
+                self.detail = "espeak-ng: не удалось инициализировать"
+                return False
+            lib.espeak_SetVoiceByName.restype = ctypes.c_int
+            lib.espeak_SetVoiceByName.argtypes = [ctypes.c_char_p]
+            if lib.espeak_SetVoiceByName(b"ru") != 0:
+                return False
+            lib.espeak_SetParameter.restype = ctypes.c_int
+            lib.espeak_SetParameter.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+            lib.espeak_SetParameter(1, int(round(170 * max(0.5, self.speed))), 0)  # espeakRATE
+            # Колбэк регистрируется один раз (espeak-ng не любит повторную регистрацию) и
+            # складывает сэмплы в общий буфер; синтез у espeak последовательный.
+            samples: list[bytes] = []
+            CALLBACK = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_void_p)
+
+            def _on_audio(wav, numsamples, _events):  # noqa: ANN001
+                if numsamples > 0:
+                    samples.append(ctypes.string_at(wav, numsamples * 2))
+                return 0
+
+            cb_ref = CALLBACK(_on_audio)
+            lib.espeak_SetSynthCallback.restype = None
+            lib.espeak_SetSynthCallback.argtypes = [ctypes.c_void_p]
+            lib.espeak_SetSynthCallback(ctypes.cast(cb_ref, ctypes.c_void_p))
+            self._espeak = {"lib": lib, "rate": rate, "samples": samples, "callback": cb_ref}
+            self.voice = "ru"
+            self.detail = "espeak-ng офлайн, голос ru (робот, но без сети и лимитов)"
+            return True
+        except Exception as exc:  # noqa: BLE001
+            self.detail = f"espeak-ng недоступен ({exc.__class__.__name__})"
+            return False
+
+    def _synth_espeak(self, text: str, out: Path) -> None:
+        st = self._espeak or {}
+        lib = st.get("lib")
+        rate = int(st.get("rate") or 22050)
+        if lib is None:
+            self._write_silence(out, self.estimate(text))
+            return
+        samples: list[bytes] = st["samples"]
+        samples.clear()
+        lib.espeak_Synth.restype = ctypes.c_int
+        lib.espeak_Synth.argtypes = [
+            ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint, ctypes.c_int,
+            ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        payload = text.encode("utf-8")
+        lib.espeak_Synth(ctypes.c_char_p(payload), len(payload) + 1, 0, 1, 0, 1, None, None)
+        lib.espeak_Synchronize()
+        raw = b"".join(samples)
+        if len(raw) < 200:
+            self._write_silence(out, self.estimate(text))
+            return
+        with wave.open(str(out), "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(rate)
+            wf.writeframes(raw)
 
     def info(self) -> dict[str, Any]:
         return {
@@ -157,6 +271,9 @@ class TTS:
             return self._wav_duration(out)
         if self.engine == "edge":
             return self._synth_edge(text, out)
+        if self.engine == "espeak":
+            self._synth_espeak(text, out)
+            return self._wav_duration(out)
         # Немой режим: тишина расчётной длительности
         self._write_silence(out, self.estimate(text))
         return self._wav_duration(out)

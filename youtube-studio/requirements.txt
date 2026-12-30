@@ -12,3 +12,5 @@ google-auth-oauthlib>=1.2
 piper-tts>=1.2
 # edge-tts — бесплатный онлайн-синтез Microsoft Edge, живые голоса.
 edge-tts>=7.0
+# espeak-ng — офлайн-голос из колеса espeakng-loader (работает без сети и без лимитов).
+espeakng-loader>=0.2.4

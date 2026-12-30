@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import io
+import math
 import os
 import urllib.error
 import urllib.parse
@@ -37,6 +38,299 @@ SIZES = {
 
 def preset_palette(name: str) -> dict[str, str]:
     return PALETTES.get(name, PALETTES["calm"])
+
+
+# ---------------------------------------------------------------- локальные иллюстрации «факт-карточка»
+def _rgb(value: Any) -> tuple[int, int, int]:
+    raw = str(value or "0x000000").replace("0x", "")
+    raw = raw.ljust(6, "0")[:6]
+    return (int(raw[0:2], 16), int(raw[2:4], 16), int(raw[4:6], 16))
+
+
+def _default_font(bold: bool) -> str:
+    name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+    for base in ("/usr/share/fonts/truetype/dejavu/", "/usr/share/fonts/dejavu/", "/usr/share/fonts/TTF/"):
+        path = Path(base) / name
+        if path.is_file():
+            return str(path)
+    return name
+
+
+def _sphere(radius: int, base: tuple[int, int, int], alpha: int = 225) -> Any:
+    """Объёмный шар с бликом (рисуем в маленьком размере и растягиваем — быстро)."""
+    from PIL import Image
+
+    n = 160
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    px = img.load()
+    c = (n - 1) / 2.0
+    for y in range(n):
+        for x in range(n):
+            dx, dy = (x - c) / c, (y - c) / c
+            d2 = dx * dx + dy * dy
+            if d2 > 1.0:
+                continue
+            light = max(0.0, 1.0 - math.hypot(dx + 0.45, dy + 0.45)) ** 1.35
+            k = 0.32 + 0.68 * light
+            edge = min(1.0, (1.0 - d2) * 7.0)
+            col = tuple(int(min(255, ch * k + 34 * light)) for ch in base)
+            px[x, y] = (col[0], col[1], col[2], int(alpha * edge))
+    size = max(16, int(radius * 2))
+    return img.resize((size, size), Image.BICUBIC)
+
+
+def _theme_for(text: str, preset: str) -> str:
+    low = (text or "").lower()
+    pairs = [
+        ("space", ("космос", "планет", "звезд", "галактик", "вселен", "астро", "ракет", "спутник", "лун", "марс", "солнц", "невесом", "orbit", "planet", "star")),
+        ("ocean", ("океан", "море", "морск", "подвод", "глубин", "волн", "риф", "акула", "кит", "рыб", "водолаз", "коралл", "течени")),
+        ("games", ("игр", "игров", "гейм", "steam", "gameplay", "геймпл", "консол", "контрол", "пиксел", "аркад", "кооп", "шутер", "рпг", "квест", "босс", "уровен", "пасхалк")),
+        ("tech", ("технолог", "робот", "нейросет", "искусственн", "компьютер", "процессор", "смартфон", "гаджет", "программ", "код", "сервер", "интернет", "сеть", "спутник", "аккумулятор", "чип", "engine", "tech")),
+        ("animals", ("животн", "кошк", "пес ", "собак", "птиц", "птиц", "рыб", "медвед", "волк", "тигр", "слон", "дельфин", "природ", "обитател", "видов", "насеком", "паук", "муравей", "пчел")),
+        ("history", ("истори", "древн", "цивилиз", "цар", "импери", "войн", "битв", "фараон", "рим", "греци", "средневек", "рыцар", "замок", "музе", "раскопк", "археолог")),
+        ("food", ("кухн", "ресторан", "доставк", "блюд", "пицц", "бургер", "суши", "кофе", "чашк", "рецепт", "вкусн", "продукт", "сладост", "шоколад", "food", "кафе", "еда", "еды", "меню", "деликатес", "завтрак", "обед ", "ужин")),
+        ("movies", ("фильм", "кино", "сериал", "актер", "режиссер", "премьер", "трейлер", "сиквел", "кинокартин", "кинематограф", "сценар", "movie", "film")),
+        ("books", ("книг", "чита", "роман", "автор", "издательств", "сюжет", "герой ", "библиотек", "книжн", "book")),
+    ]
+    for theme, words in pairs:
+        if any(word in low for word in words):
+            return theme
+    if preset == "cosmos":
+        return "space"
+    if preset == "ocean":
+        return "ocean"
+    if preset == "neon":
+        return "games"
+    return "default"
+
+
+def make_illustration(
+    out_path: str | os.PathLike,
+    *,
+    seed: int = 0,
+    preset: str = "calm",
+    kind: str = "shorts",
+    heading: str = "",
+    text: str = "",
+    source_label: str = "",
+    fact_no: int = 0,
+    font_bold: str | os.PathLike | None = None,
+    font_regular: str | os.PathLike | None = None,
+) -> bool:
+    """Рисует локальную иллюстрацию-«факт-карточку» (Pillow, без сети): фон, тема, номер факта, источник."""
+    try:
+        import random
+
+        from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+        w, h = SIZES.get(kind, (1920, 1080))
+        pal = preset_palette(preset)
+        c0, c1, c2, accent = _rgb(pal["c0"]), _rgb(pal["c1"]), _rgb(pal["c2"]), _rgb(pal["accent"])
+        theme = _theme_for(f"{heading} {text} {source_label}", preset)
+        rng = random.Random(int(seed) * 7919 + 13)
+
+        # ---- фон: вертикальный градиент в 3 цвета (быстро: маленькая картинка + ресайз)
+        grad = Image.new("RGB", (8, 96))
+        gd = ImageDraw.Draw(grad)
+        for y in range(96):
+            t = y / 95.0
+            if t < 0.5:
+                k = t / 0.5
+                col = tuple(int(c0[i] + (c1[i] - c0[i]) * k) for i in range(3))
+            else:
+                k = (t - 0.5) / 0.5
+                col = tuple(int(c1[i] + (c2[i] - c1[i]) * k) for i in range(3))
+            gd.line([(0, y), (8, y)], fill=col)
+        base = grad.resize((w, h), Image.BICUBIC).convert("RGBA")
+
+        # ---- декоративный слой (тема)
+        deco = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(deco)
+        light = (255, 255, 255, 46)
+        soft = (255, 255, 255, 28)
+        acc = (accent[0], accent[1], accent[2], 70)
+
+        def star(x: float, y: float, r: float, a: int = 70) -> None:
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, a))
+
+        if theme == "space":
+            for _ in range(int(90 + 60 * rng.random())):
+                star(rng.uniform(0, w), rng.uniform(0, h * 0.85), rng.uniform(1.2, 3.6), rng.randint(40, 130))
+            planets = []
+            for _ in range(2):
+                cx, cy, r = rng.uniform(w * 0.2, w * 0.8), rng.uniform(h * 0.24, h * 0.62), rng.uniform(w * 0.05, w * 0.1)
+                planets.append((cx, cy, r))
+            for cx, cy, r in planets:
+                # кольцо позади планеты
+                ring = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+                rd = ImageDraw.Draw(ring)
+                rd.ellipse([cx - r * 1.75, cy - r * 0.42, cx + r * 1.75, cy + r * 0.42], outline=(255, 255, 255, 70), width=max(2, int(w * 0.004)))
+                deco = Image.alpha_composite(deco, ring)
+                d = ImageDraw.Draw(deco)
+                tint = tuple(int(accent[i] * 0.55 + c1[i] * 0.45) for i in range(3))
+                ball = _sphere(int(r), tint, alpha=235)
+                deco.alpha_composite(ball, (int(cx - r), int(cy - r)))
+                # тонкая светлая дуга-блик
+                d.arc([cx - r * 0.92, cy - r * 0.92, cx + r * 0.92, cy + r * 0.92], 200, 320, fill=(255, 255, 255, 70), width=max(2, int(w * 0.003)))
+                d = ImageDraw.Draw(deco)
+        elif theme == "ocean":
+            for layer in range(4):
+                y0 = h * (0.55 + layer * 0.1)
+                pts = [(x, y0 + math.sin(x / (w * 0.11) + layer * 1.3 + rng.random()) * h * 0.035) for x in range(0, w + int(w * 0.02), int(w * 0.02))]
+                d.line(pts, fill=(120, 220, 255, 34 + layer * 12), width=max(3, int(w * 0.006)))
+            for _ in range(14):
+                r = rng.uniform(w * 0.006, w * 0.03)
+                cx, cy = rng.uniform(0, w), rng.uniform(h * 0.1, h * 0.75)
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, 70), width=max(2, int(w * 0.003)))
+            fx, fy, fr = w * 0.62, h * 0.32, w * 0.07
+            d.ellipse([fx - fr, fy - fr * 0.55, fx + fr, fy + fr * 0.55], fill=(255, 255, 255, 50))
+            d.polygon([(fx + fr, fy), (fx + fr * 1.8, fy - fr * 0.6), (fx + fr * 1.8, fy + fr * 0.6)], fill=(255, 255, 255, 50))
+        elif theme == "games":
+            bw, bh = w * 0.44, h * 0.17
+            bx, by = w * 0.5 - bw / 2, h * 0.16
+            d.rounded_rectangle([bx, by, bx + bw, by + bh], radius=bh * 0.45, fill=(255, 255, 255, 44), outline=(255, 255, 255, 90), width=max(3, int(w * 0.004)))
+            cx, cy = bx + bw * 0.24, by + bh * 0.5
+            d.rectangle([cx - bw * 0.055, cy - bh * 0.07, cx + bw * 0.055, cy + bh * 0.07], fill=(255, 255, 255, 90))
+            d.rectangle([cx - bw * 0.018, cy - bh * 0.22, cx + bw * 0.018, cy + bh * 0.22], fill=(255, 255, 255, 90))
+            for dx, dy in ((0.32, -0.16), (0.42, 0.0), (0.32, 0.16), (0.22, 0.0)):
+                px, py = bx + bw * dx, by + bh * (0.5 + dy * 1.6)
+                pr = bh * 0.085
+                d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=(255, 255, 255, 80))
+            for _ in range(26):  # «пиксели»
+                px, py = rng.uniform(0, w), rng.uniform(h * 0.45, h * 0.9)
+                sz = rng.uniform(w * 0.012, w * 0.04)
+                d.rectangle([px, py, px + sz, py + sz], fill=(255, 255, 255, rng.randint(12, 34)))
+            for i in range(4):  # полосы «счёта»
+                y = h * (0.62 + i * 0.055)
+                d.rectangle([w * 0.14, y, w * (0.34 + 0.12 * rng.random()), y + h * 0.012], fill=(255, 255, 255, 40))
+        elif theme == "tech":
+            for gx in range(1, 7):
+                for gy in range(1, 5):
+                    star(w * gx / 7, h * gy / 5, 2.4, 50)
+            for _ in range(9):  # дорожки
+                x0, y0 = rng.uniform(w * 0.05, w * 0.95), rng.uniform(h * 0.08, h * 0.9)
+                pts = [(x0, y0)]
+                for _ in range(3):
+                    x0 += rng.choice([-1, 1]) * rng.uniform(w * 0.06, w * 0.16)
+                    y0 += rng.choice([-1, 1]) * rng.uniform(h * 0.05, h * 0.12)
+                    pts.append((x0, y0))
+                d.line(pts, fill=(255, 255, 255, 46), width=max(2, int(w * 0.003)))
+                for (px, py) in (pts[0], pts[-1]):
+                    d.ellipse([px - w * 0.008, py - w * 0.008, px + w * 0.008, py + w * 0.008], fill=(255, 255, 255, 70))
+            sx, sy, ss = w * 0.72, h * 0.2, w * 0.09
+            d.rounded_rectangle([sx, sy, sx + ss, sy + ss], radius=ss * 0.12, outline=(255, 255, 255, 80), width=max(3, int(w * 0.004)))
+            for k in range(4):
+                d.line([sx + ss * (0.2 + k * 0.2), sy, sx + ss * (0.2 + k * 0.2), sy - ss * 0.22], fill=(255, 255, 255, 60), width=max(2, int(w * 0.003)))
+        elif theme == "animals":
+            for _ in range(3):  # следы-лапы
+                cx, cy = rng.uniform(w * 0.15, w * 0.85), rng.uniform(h * 0.15, h * 0.7)
+                s = rng.uniform(w * 0.02, w * 0.035)
+                d.ellipse([cx - s, cy - s * 0.8, cx + s, cy + s * 0.9], fill=(255, 255, 255, 46))
+                for ang in (-0.9, -0.35, 0.35, 0.9):
+                    tx, ty = cx + math.sin(ang) * s * 1.35, cy - math.cos(ang) * s * 1.5
+                    d.ellipse([tx - s * 0.32, ty - s * 0.32, tx + s * 0.32, ty + s * 0.32], fill=(255, 255, 255, 46))
+            for _ in range(8):  # листья
+                lx, ly = rng.uniform(w * 0.05, w * 0.95), rng.uniform(h * 0.05, h * 0.9)
+                ls = rng.uniform(w * 0.02, w * 0.05)
+                d.ellipse([lx, ly, lx + ls, ly + ls * 0.45], fill=(255, 255, 255, 24))
+        elif theme == "history":
+            col_w = w * 0.055
+            for i in range(4):
+                x = w * (0.16 + i * 0.12)
+                d.rectangle([x, h * 0.2, x + col_w, h * 0.72], fill=(255, 255, 255, 34))
+                d.rectangle([x - col_w * 0.18, h * 0.16, x + col_w * 1.18, h * 0.2], fill=(255, 255, 255, 50))
+                d.rectangle([x - col_w * 0.18, h * 0.72, x + col_w * 1.18, h * 0.76], fill=(255, 255, 255, 50))
+            d.polygon([(w * 0.1, h * 0.16), (w * 0.5, h * 0.06), (w * 0.9, h * 0.16)], fill=(255, 255, 255, 40))
+            for _ in range(5):
+                y = h * (0.8 + rng.random() * 0.05)
+                d.line([(w * 0.12, y), (w * 0.88, y)], fill=(255, 255, 255, 22), width=max(2, int(w * 0.002)))
+        elif theme == "food":
+            cx, cy, r = w * 0.5, h * 0.42, w * 0.16
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, 60), width=max(4, int(w * 0.008)))
+            d.ellipse([cx - r * 0.55, cy - r * 0.55, cx + r * 0.55, cy + r * 0.55], fill=(255, 255, 255, 30))
+            for sx in (-1, 1):  # вилка/нож
+                x = cx + sx * r * 1.7
+                d.rectangle([x - w * 0.006, cy - r * 0.9, x + w * 0.006, cy + r * 0.9], fill=(255, 255, 255, 40))
+                for k in range(3):
+                    d.rectangle([x - w * 0.012 + k * w * 0.012, cy - r * 1.25, x - w * 0.008 + k * w * 0.012, cy - r * 0.85], fill=(255, 255, 255, 40))
+            for _ in range(4):  # пар
+                x = cx + rng.uniform(-r * 0.5, r * 0.5)
+                d.arc([x - w * 0.02, cy - r * 1.9, x + w * 0.02, cy - r * 1.2], 200, 340, fill=(255, 255, 255, 40), width=max(2, int(w * 0.003)))
+        elif theme == "movies":
+            sy, sh = h * 0.14, h * 0.1
+            d.rectangle([w * 0.08, sy, w * 0.92, sy + sh], fill=(255, 255, 255, 26))
+            for i in range(7):  # кадры плёнки
+                x0 = w * (0.1 + i * 0.118)
+                d.rectangle([x0, sy + sh * 0.2, x0 + w * 0.09, sy + sh * 0.8], fill=(255, 255, 255, 44))
+                for k in range(4):
+                    hx = x0 + k * w * 0.025
+                    d.rectangle([hx, sy + sh * 0.02, hx + w * 0.014, sy + sh * 0.1], fill=(255, 255, 255, 60))
+            cx, cy, r = w * 0.5, h * 0.55, w * 0.1
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, 70), width=max(4, int(w * 0.007)))
+            d.polygon([(cx - r * 0.3, cy - r * 0.45), (cx + r * 0.55, cy), (cx - r * 0.3, cy + r * 0.45)], fill=(255, 255, 255, 70))
+        elif theme == "books":
+            cx, cy, bw, bh = w * 0.5, h * 0.45, w * 0.34, h * 0.26
+            d.polygon([(cx, cy - bh * 0.2), (cx - bw, cy - bh), (cx - bw, cy + bh), (cx, cy + bh * 0.8)], fill=(255, 255, 255, 40))
+            d.polygon([(cx, cy - bh * 0.2), (cx + bw, cy - bh), (cx + bw, cy + bh), (cx, cy + bh * 0.8)], fill=(255, 255, 255, 56))
+            for i in range(6):
+                y = cy - bh * 0.6 + i * bh * 0.26
+                d.line([(cx - bw * 0.9, y), (cx - w * 0.02, y)], fill=(0, 0, 0, 40), width=max(2, int(w * 0.003)))
+                d.line([(cx + w * 0.02, y), (cx + bw * 0.9, y)], fill=(0, 0, 0, 40), width=max(2, int(w * 0.003)))
+        else:
+            for _ in range(5):  # абстрактные окружности
+                cx, cy, r = rng.uniform(0, w), rng.uniform(0, h), rng.uniform(w * 0.08, w * 0.28)
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(255, 255, 255, rng.randint(18, 46)), width=max(3, int(w * 0.004)))
+            for _ in range(6):  # диагонали
+                x = rng.uniform(0, w)
+                d.line([(x, h), (x + w * 0.25, 0)], fill=(255, 255, 255, 16), width=max(2, int(w * 0.003)))
+            for gx in range(0, 12):
+                for gy in range(0, 8):
+                    star(w * gx / 11, h * gy / 7, 2.2, 40)
+
+        base = Image.alpha_composite(base, deco)
+
+        # ---- затемнение снизу под субтитры и лёгкая виньетка
+        shade = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shade)
+        for i in range(60):
+            y = int(h * (0.6 + 0.4 * i / 60))
+            sd.rectangle([0, y, w, h], fill=(0, 0, 0, int(2 + 5 * i / 60)))
+        base = Image.alpha_composite(base, shade)
+
+        # ---- рамка «фото-карточки»
+        frame = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        fd = ImageDraw.Draw(frame)
+        m = int(w * 0.022)
+        fd.rounded_rectangle([m, m, w - m, h - m], radius=int(w * 0.02), outline=(255, 255, 255, 40), width=max(3, int(w * 0.004)))
+        base = Image.alpha_composite(base, frame)
+
+        # ---- плашка «ФАКТ N» + источник
+        bold_font = ImageFont.truetype(str(font_bold or _default_font(True)), int(h * 0.052))
+        reg_font = ImageFont.truetype(str(font_regular or _default_font(False)), int(h * 0.03))
+        badge_text = f"ФАКТ {int(fact_no)}" if fact_no else (heading or "ФАКТ")[:28].upper()
+        bd = ImageDraw.Draw(base)
+        tb = bd.textbbox((0, 0), badge_text, font=bold_font)
+        bw_, bh_ = tb[2] - tb[0], tb[3] - tb[1]
+        pad_x, pad_y = int(w * 0.022), int(h * 0.014)
+        bx, by = int(w * 0.045), int(h * 0.045)
+        bd.rounded_rectangle([bx, by, bx + bw_ + pad_x * 2, by + bh_ + pad_y * 2], radius=int(h * 0.012), fill=(accent[0], accent[1], accent[2], 235))
+        bd.text((bx + pad_x - tb[0], by + pad_y - tb[1]), badge_text, font=bold_font, fill=(255, 255, 255, 255))
+        if source_label:
+            label = f"Источник: {source_label}"
+            tb2 = bd.textbbox((0, 0), label, font=reg_font)
+            lw, lh = tb2[2] - tb2[0], tb2[3] - tb2[1]
+            lx, ly = int(w * 0.045), int(h * 0.885)
+            bd.rounded_rectangle([lx, ly, lx + lw + pad_x * 2, ly + lh + pad_y * 2], radius=int(h * 0.012), fill=(0, 0, 0, 150))
+            bd.text((lx + pad_x - tb2[0], ly + pad_y - tb2[1]), label, font=reg_font, fill=(255, 255, 255, 225))
+
+        out = Path(out_path)
+        ensure_dir(out.parent)
+        tmp = out.with_suffix(out.suffix + ".tmp")
+        base.convert("RGB").save(tmp, "JPEG", quality=88)
+        os.replace(tmp, out)
+        return out.is_file() and out.stat().st_size > 2000
+    except Exception:  # noqa: BLE001 — картинка не критична, останется градиент
+        return False
 
 
 # ---------------------------------------------------------------- локальные кадры (скриншоты Steam)
@@ -84,9 +378,9 @@ class ImageFetcher:
                 self.enabled = True
                 self.detail = "ИИ-иллюстрации Pollinations (бесплатно, без ключа)"
             else:
-                self.detail = "Pollinations ответил не картинкой — используются процедурные фоны"
+                self.detail = "Pollinations ответил не картинкой — вместо ИИ рисуются локальные факт-карточки"
         except Exception as exc:  # noqa: BLE001
-            self.detail = f"ИИ-иллюстрации недоступны ({exc.__class__.__name__}) — используются процедурные фоны"
+            self.detail = f"ИИ-иллюстрации недоступны ({exc.__class__.__name__}) — рисуются локальные факт-карточки"
         self._failures = 0
         self._checked = True
         return self.info()

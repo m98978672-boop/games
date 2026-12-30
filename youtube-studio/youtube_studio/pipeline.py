@@ -620,6 +620,9 @@ class Pipeline:
                 fps=int(self.cfg.get(f"fps_{'shorts' if kind == 'shorts' else 'long'}") or {"shorts": 30, "long": 24}[kind]),
                 seed=idx + video_id,
                 preset_speed="veryfast" if kind == "long" else "faster",
+                fact_no=int(meta.get("fact_no") or 0),
+                source_label=str(meta.get("source_label") or ""),
+                badge=bool(meta.get("badge")),
             )
             try:
                 dur = self.renderer.render_scene(sdir, spec, "seg.mp4", cancel_event=self._cancel_render)
@@ -699,23 +702,44 @@ class Pipeline:
         total_audio = max(0.5, t_cursor - gap)
         self._concat_wavs(wavs, sdir / "voice.wav", gap)
 
-        # Картинка: сначала скриншоты Steam (если тема из каталога игр), затем ИИ-иллюстрации
+        # Картинка-доказательство: 1) скриншоты Steam → 2) ИИ-иллюстрации → 3) локальная карточка факта (офлайн)
+        source_label = self._source_label(plan)
         image_path: Path | None = None
+        badge = False
         shots = [str(x) for x in (plan.get("shots") or []) if x]
         if visual_mode in ("images", "auto") and shots:
             img_path = sdir / "image.jpg"
             src = Path(shots[idx % len(shots)])
             if src.is_file() and visuals.local_image(src, img_path, w, h):
                 image_path = img_path
-                self.bus.info("картинка", f"сцена {idx + 1}: кадр из Steam «{src.name}»")
+                badge = True  # плашки «ФАКТ N» и «Источник» рисуются поверх скриншота
+                self.bus.info("картинка", f"сцена {idx + 1}: кадр из Steam «{src.name}» ({source_label})")
+        seed = abs(hash(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")) % 100000
         if image_path is None:
             use_image = visual_mode in ("images", "auto") and self.images.enabled
             if use_image:
-                seed = abs(hash(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")) % 100000
                 img_path = sdir / "image.jpg"
                 ok = self.images.get(f"{scene.get('visual') or plan.get('visual_base', '')}", img_path, w, h, seed=seed)
                 if ok:
                     image_path = img_path
+                    badge = True
+        if image_path is None and visual_mode in ("images", "auto"):
+            # Локальная «факт-карточка»: тема, номер факта и источник — без сети и без ключей
+            img_path = sdir / "image.jpg"
+            ok = visuals.make_illustration(
+                img_path,
+                seed=seed,
+                preset=str(scene.get("preset") or plan.get("preset") or "calm"),
+                kind=kind,
+                heading=str(scene.get("heading") or plan.get("title") or ""),
+                text=str(scene["text"]),
+                source_label=source_label,
+                fact_no=idx + 1,
+            )
+            if ok:
+                image_path = img_path
+                badge = False  # плашки уже нарисованы внутри карточки
+                self.bus.info("картинка", f"сцена {idx + 1}: иллюстрация факта №{idx + 1} ({source_label})")
         meta = {
             "idx": idx,
             "heading": scene.get("heading") or "",
@@ -723,6 +747,9 @@ class Pipeline:
             "preset": scene.get("preset") or plan.get("preset") or "calm",
             "visual_mode": "image" if image_path else "procedural",
             "image": str(image_path) if image_path else "",
+            "badge": badge,
+            "fact_no": idx + 1,
+            "source_label": source_label,
             "audio_dur": total_audio,
             "cues": cues,
             "dur": 0.0,
@@ -730,6 +757,23 @@ class Pipeline:
         }
         atomic_write_json(sdir / "scene.json", meta)
         return meta
+
+    @staticmethod
+    def _source_label(plan: dict[str, Any]) -> str:
+        """Человекочитаемая подпись источника факта (для плашки в кадре)."""
+        steam = plan.get("steam") or {}
+        if steam:
+            name = str(steam.get("title") or "")[:38]
+            year = plan.get("steam_year") or steam.get("release_year") or ""
+            return f"Steam · {name}" + (f" ({year})" if year else "")
+        if plan.get("shots"):
+            return "Steam"
+        src = str(plan.get("source") or "").lower()
+        if "steam" in src:
+            return "Steam · каталог"
+        if "llm" in src:
+            return "открытые источники · ИИ-обзор"
+        return "открытые источники"
 
     @staticmethod
     def _wav_len(path: Path) -> float:
@@ -804,6 +848,9 @@ class Pipeline:
                 "source": plan.get("source"),
                 "preset": plan.get("preset"),
                 "tags": plan.get("tags") or [],
+                "scenes": len(rendered),
+                "images": int(sum(1 for s in rendered if (s.get("meta") or {}).get("image"))),
+                "badges": int(sum(1 for s in rendered if (s.get("meta") or {}).get("badge"))),
             },
         )
         self.bus.ok("сборка", f"видео {human_duration(total_dur)}: {out_path.name} ({probe.get('width')}x{probe.get('height')}, {probe.get('fps')} fps)")
