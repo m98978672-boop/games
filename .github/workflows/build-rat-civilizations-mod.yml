@@ -1,0 +1,54 @@
+name: Build Rat Civilizations mod
+
+on:
+  push:
+    paths:
+      - 'rat-civilizations-mod/**'
+      - '.github/workflows/build-rat-civilizations-mod.yml'
+      - '!rat-civilizations-mod/releases/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle and Loom
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ratciv-gradle-${{ runner.os }}-${{ hashFiles('rat-civilizations-mod/build.gradle', 'rat-civilizations-mod/settings.gradle', 'rat-civilizations-mod/gradle.properties') }}
+          restore-keys: |
+            ratciv-gradle-${{ runner.os }}-
+
+      - name: Build mod jar
+        working-directory: rat-civilizations-mod
+        run: |
+          chmod +x gradlew
+          ./gradlew build --stacktrace --console=plain
+
+      - name: List built jars
+        working-directory: rat-civilizations-mod
+        run: ls -lh build/libs/
+
+      - name: Upload mod jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: rat-civilizations-mod
+          path: |
+            rat-civilizations-mod/build/libs/*.jar
+            !rat-civilizations-mod/build/libs/*-sources.jar
+          if-no-files-found: error

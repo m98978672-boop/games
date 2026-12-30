@@ -35,7 +35,7 @@ public class RestGoal extends Goal {
             return false;
         }
         // Редкая проверка и случайный шанс: отдых не должен мешать работе.
-        if (!mob.isGoalScanTick(120) || mob.getWorld().random.nextFloat() > 0.35F) {
+        if (!mob.isGoalScanTick(120) || mob.getWorld().getRandom().nextFloat() > 0.35F) {
             return false;
         }
         BlockPos home = mob.getHomePos();
@@ -55,10 +55,10 @@ public class RestGoal extends Goal {
             timer = 0;
             return;
         }
-        int offsetX = mob.getWorld().random.nextInt(5) - 2;
-        int offsetZ = mob.getWorld().random.nextInt(5) - 2;
+        int offsetX = mob.getWorld().getRandom().nextInt(5) - 2;
+        int offsetZ = mob.getWorld().getRandom().nextInt(5) - 2;
         restPos = home.add(offsetX, 0, offsetZ);
-        timer = 140 + mob.getWorld().random.nextInt(120);
+        timer = 140 + mob.getWorld().getRandom().nextInt(120);
         arrived = false;
     }
 

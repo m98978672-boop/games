@@ -400,13 +400,13 @@ public class RatDenBlockEntity extends BlockEntity {
         if (resources.food < population * 2 + 3 || constructionQueue.size() > 40) {
             return;
         }
-        if (world.random.nextFloat() > 0.6F) {
+        if (world.getRandom().nextFloat() > 0.6F) {
             return;
         }
         if (!resources.tryConsume(new ResourceAmounts(3, 0, 0, 0))) {
             return;
         }
-        spawnCitizen(world, Role.WORKER, world.random.nextFloat() < 0.3F);
+        spawnCitizen(world, Role.WORKER, world.getRandom().nextFloat() < 0.3F);
         markDirty();
     }
 
@@ -417,10 +417,10 @@ public class RatDenBlockEntity extends BlockEntity {
         if (citizen == null) {
             return null;
         }
-        double angle = world.random.nextDouble() * Math.PI * 2.0;
+        double angle = world.getRandom().nextDouble() * Math.PI * 2.0;
         double x = this.pos.getX() + 0.5 + Math.cos(angle) * 2.0;
         double z = this.pos.getZ() + 0.5 + Math.sin(angle) * 2.0;
-        citizen.refreshPositionAndAngles(x, this.pos.getY() + 1.0, z, world.random.nextFloat() * 360.0F, 0.0F);
+        citizen.refreshPositionAndAngles(x, this.pos.getY() + 1.0, z, world.getRandom().nextFloat() * 360.0F, 0.0F);
         citizen.setClan(clan);
         citizen.setHomePos(this.pos);
         citizen.setRole(role);

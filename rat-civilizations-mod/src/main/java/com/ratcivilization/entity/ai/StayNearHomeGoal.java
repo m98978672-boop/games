@@ -56,7 +56,7 @@ public class StayNearHomeGoal extends Goal {
             return;
         }
         int allowed = allowedRadius();
-        double angle = mob.getWorld().random.nextDouble() * Math.PI * 2.0;
+        double angle = mob.getWorld().getRandom().nextDouble() * Math.PI * 2.0;
         double fraction = switch (mob.getRole()) {
             case KING -> 0.0;
             case SOLDIER -> 0.8;

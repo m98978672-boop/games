@@ -8,7 +8,6 @@ import net.minecraft.entity.ai.goal.Goal;
 import com.ratcivilization.entity.WildCatEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.BlockPos;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
 
@@ -119,7 +118,7 @@ public class WarGoal extends Goal {
         }
     }
 
-    private @Nullable LivingEntity findCatTarget() {
+    private LivingEntity findCatTarget() {
         LivingEntity best = null;
         double bestDistSq = 144.0;
         for (WildCatEntity cat : mob.getWorld().getEntitiesByClass(WildCatEntity.class,
