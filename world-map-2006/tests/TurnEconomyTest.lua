@@ -123,7 +123,17 @@ local function run(): ({ string }, { string })
 	end
 	check(duoBotCount == #Config.Countries.Colors - 2,
 		"при двух людях ожидалось " .. tostring(#Config.Countries.Colors - 2) .. " ботов, получено " .. tostring(duoBotCount))
-	stat(string.format("боты по умолчанию: соло %d, при двух людях %d", soloBotCount, duoBotCount))
+	-- Кнопка старта хозяина работает и без ручного выбора столицы:
+	-- старт сам подбирает регион и готовность.
+	local autoStartState = GameStateModule.create(nil)
+	local autoStartHost = GameStateModule.registerLobbyPlayer(autoStartState, 501, "Автостарт")
+	local autoStartOk = GameStateModule.startMatch(autoStartState, neighbors)
+	check(autoStartOk and autoStartHost.regionId ~= 0 and autoStartHost.ready,
+		"startMatch без выбранной столицы должен подобрать регион и готовность")
+	local autoStartCountry = GameStateModule.countryOfUser(autoStartState, 501)
+	check(autoStartCountry ~= nil and autoStartCountry.capitalRegionId == autoStartHost.regionId,
+		"автоподобраная столица должна стать столицей страны")
+	stat(string.format("боты по умолчанию: соло %d, при двух людях %d; автостарт без столицы работает", soloBotCount, duoBotCount))
 
 	-- Сериализация: копия равна оригиналу по ключевым полям, внутри только данные.
 	local copy = GameStateModule.deepCopy(state) :: GameState
@@ -216,7 +226,8 @@ local function run(): ({ string }, { string })
 		check(not ok, why)
 	end
 	expectReject(202, { type = "lobbyStart" }, "валидатор: не-хозяин не должен начинать игру", false)
-	expectReject(201, { type = "lobbyStart" }, "валидатор: старт без готовности всех не должен проходить", false)
+	local okAutoStart = Validator.validate(lobby, 201, { type = "lobbyStart" }, nil)
+	check(okAutoStart, "валидатор: хозяин может нажать старт, GameState сам подготовит лобби")
 	expectReject(201, { type = "lobbySetRegion", regionId = regionIdByName("Калифорния") },
 		"валидатор: занятый регион должен отклоняться", true)
 	expectReject(201, { type = "lobbySetColor", colorIndex = 0 / 0 },

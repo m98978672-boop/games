@@ -406,6 +406,13 @@ local function pickBotCapital(state: GameState, neighbors: { { number } }): numb
 			taken[country.capitalRegionId] = true
 		end
 	end
+	-- В лобби столицы ещё не стали странами: их регионы тоже заняты.
+	for _, entry in pairs(state.lobby) do
+		if entry.regionId ~= 0 then
+			table.insert(capitals, entry.regionId)
+			taken[entry.regionId] = true
+		end
+	end
 	local dist = distancesFromSet(neighbors, capitals)
 	local minDist = Config.Lobby.MinCapitalDistance
 	local function isFar(id: number): boolean
@@ -440,13 +447,49 @@ local function pickBotCapital(state: GameState, neighbors: { { number } }): numb
 	return best[pick]
 end
 
+-- Подготовка лобби к старту по кнопке хозяина: присутствующим игрокам
+-- без выбранного региона подбирается столица тем же алгоритмом, что
+-- и ботам, а готовность выставляется автоматически. Поэтому кнопка
+-- «Начать игру» не выглядит сломанной, если карту ещё не кликнули.
+function GameStateModule.prepareLobbyForStart(state: GameState, neighbors: { { number } }): boolean
+	if state.phase ~= "lobby" then
+		return false
+	end
+	local entries: { LobbyEntry } = {}
+	for _, entry in pairs(state.lobby) do
+		if entry.present then
+			table.insert(entries, entry)
+		end
+	end
+	if #entries == 0 then
+		return false
+	end
+	table.sort(entries, function(a: LobbyEntry, b: LobbyEntry)
+		if a.host ~= b.host then
+			return a.host
+		end
+		return a.userId < b.userId
+	end)
+	for _, entry in ipairs(entries) do
+		if entry.regionId == 0 then
+			local pick = pickBotCapital(state, neighbors)
+			if pick == 0 then
+				return false
+			end
+			entry.regionId = pick
+		end
+		entry.ready = true
+	end
+	return true
+end
+
 -- Старт матча: страны людей из лобби + боты, столицы-шаблоны, стартовые запасы.
 -- Фазу «orders» и номер хода 1 выставит TurnService.beginTurn.
 function GameStateModule.startMatch(state: GameState, neighbors: { { number } }): boolean
 	if state.phase ~= "lobby" then
 		return false
 	end
-	if not GameStateModule.allLobbyReady(state) then
+	if not GameStateModule.prepareLobbyForStart(state, neighbors) then
 		return false
 	end
 	local humans: { LobbyEntry } = {}

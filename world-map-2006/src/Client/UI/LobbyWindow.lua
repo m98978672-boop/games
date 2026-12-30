@@ -256,6 +256,8 @@ function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 		self.statusLabel.Text = "Ждём игроков…"
 	elseif allReady then
 		self.statusLabel.Text = if isHost then "Все готовы! Нажмите «Начать игру»." else "Все готовы, ждём хозяина…"
+	elseif isHost then
+		self.statusLabel.Text = "Нажмите «Начать игру» — недостающие столицы подберутся автоматически."
 	elseif myEntry and myEntry.regionId == 0 then
 		self.statusLabel.Text = "Кликните свой стартовый регион на карте."
 	elseif myEntry and not myEntry.ready then

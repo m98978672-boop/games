@@ -189,9 +189,8 @@ function Validator.validate(
 		if not hostEntry(state, userId) then
 			return false, "Игру начинает только хозяин.", nil
 		end
-		if not GameStateModule.allLobbyReady(state) then
-			return false, "Сначала все игроки должны выбрать регион и нажать «Готов».", nil
-		end
+		-- Недостающие столицы и готовность GameState подберёт при старте:
+		-- кнопка хозяина всегда должна давать понятный результат.
 		return true, "", { type = kind }
 
 	elseif kind == "setTax" then
