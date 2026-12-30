@@ -28,11 +28,34 @@ class TestLaunchers(unittest.TestCase):
         self.assertEqual(data.count(b"\n"), data.count(b"\r\n"), "не должно быть одиночных LF")
         text = data.decode("ascii")
         self.assertIn("-m youtube_studio gui", text)
-        # в echo-строках внутри if-блоков не должно быть круглых скобок
+        # скобки в echo ломают только if-блоки — их в bat быть не должно (везде goto)
+        import re
+
+        self.assertIsNone(re.search(r"^\s*if\b.*\(\s*$", text, re.M),
+                          "в bat не должно быть if-блоков со скобками: cmd.exe ломает их разбор")
+        self.assertNotIn(") else (", text)
         for line in text.splitlines():
             stripped = line.strip().lower()
-            if stripped.startswith("echo"):
-                self.assertNotIn("(", stripped, f"скобка в echo ломает блок: {line}")
+            if stripped.startswith("echo") and "(" in stripped:
+                self.assertIn("unpacked", text)  # единственные скобки в echo — в пояснениях, вне блоков
+
+    def test_start_ps1_installs_python_when_missing(self):
+        raw = (ROOT / "start.ps1").read_bytes()
+        self.assertTrue(raw[:3] == b"\xef\xbb\xbf", "Windows PowerShell 5.1 читает UTF-8 только с BOM")
+        text = raw.decode("utf-8-sig")
+        self.assertIn("function Find-Python", text)
+        self.assertIn("function Install-Python", text)
+        self.assertIn("winget install --id Python.Python.3.12", text)
+        self.assertIn("https://www.python.org/ftp/python/3.12.10/", text)
+        self.assertIn('"youtube_studio", "gui"', text)
+        self.assertEqual(text.count("{"), text.count("}"), "несбалансированные скобки в start.ps1")
+        self.assertEqual(text.count("("), text.count(")"), "несбалансированные скобки в start.ps1")
+
+    def test_start_bat_falls_back_to_ps1(self):
+        text = (ROOT / "start.bat").read_bytes().decode("ascii")
+        self.assertIn("start.ps1", text, "при отсутствии Python bat должен звать установщик")
+        self.assertIn("py -3 --version", text)
+        self.assertIn("youtube_studio\\__init__.py", text, "bat должен ловить неполную распаковку архива")
 
     def test_start_sh_launches_gui(self):
         text = (ROOT / "start.sh").read_text(encoding="utf-8")
