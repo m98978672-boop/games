@@ -91,7 +91,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     public abstract Item[] getFavoriteFoodItems();
 
     @Override
-    protected boolean isBreedingItem(ItemStack stack) {
+    public boolean isBreedingItem(ItemStack stack) {
         return isFavoriteFood(stack);
     }
 
@@ -266,7 +266,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
             heal(4.0F);
             if (!getWorld().isClient) {
                 getWorld().playSound(null, getBlockPos(), SoundEvents.ENTITY_PLAYER_LEVELUP,
-                        SoundCategory.NEUTRALS, 0.4F, 1.5F);
+                        SoundCategory.NEUTRAL, 0.4F, 1.5F);
             }
         }
     }
@@ -440,7 +440,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
             gainXp(golden ? 25 : 6);
             player.swingHand(hand);
             getWorld().playSound(null, getBlockPos(), SoundEvents.ENTITY_RABBIT_AMBIENT,
-                    SoundCategory.NEUTRALS, 0.6F, golden ? 1.3F : 1.0F);
+                    SoundCategory.NEUTRAL, 0.6F, golden ? 1.3F : 1.0F);
             return ActionResult.SUCCESS;
         }
         return super.interactMob(player, hand);
@@ -495,8 +495,8 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     }
 
     @Override
-    protected void readCustomDataToNbt(NbtCompound nbt) {
-        super.readCustomDataToNbt(nbt);
+    protected void readCustomDataFromNbt(NbtCompound nbt) {
+        super.readCustomDataFromNbt(nbt);
         setClan(Clan.byOrdinal(nbt.getByte("Clan")));
         setRole(Role.byOrdinal(nbt.getByte("Role")));
         setTask(Task.byOrdinal(nbt.getByte("Task")));
