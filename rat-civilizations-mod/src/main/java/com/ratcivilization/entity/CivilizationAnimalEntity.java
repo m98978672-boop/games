@@ -3,7 +3,9 @@ package com.ratcivilization.entity;
 import com.ratcivilization.block.RatDenBlockEntity;
 import com.ratcivilization.entity.ai.BuildGoal;
 import com.ratcivilization.entity.ai.FleeCatGoal;
+import com.ratcivilization.entity.ai.FleeDangerGoal;
 import com.ratcivilization.entity.ai.ForageHaulGoal;
+import com.ratcivilization.entity.ai.RestGoal;
 import com.ratcivilization.entity.ai.StayNearHomeGoal;
 import com.ratcivilization.entity.ai.WarGoal;
 import com.ratcivilization.logic.ResourceAmounts;
@@ -11,12 +13,22 @@ import com.ratcivilization.registry.ModItems;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.attribute.EntityAttributeInstance;
 import net.minecraft.entity.attribute.EntityAttributes;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.ai.goal.AnimalMateGoal;
+import net.minecraft.entity.ai.goal.FollowParentGoal;
+import net.minecraft.entity.ai.goal.LookAroundGoal;
+import net.minecraft.entity.ai.goal.LookAtEntityGoal;
+import net.minecraft.entity.ai.goal.SwimGoal;
+import net.minecraft.entity.ai.goal.TemptGoal;
+import net.minecraft.entity.ai.goal.WanderAroundFarGoal;
 import net.minecraft.entity.damage.DamageSource;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.PassiveEntity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.recipe.Ingredient;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
@@ -74,6 +86,9 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     public abstract float getBaseSpeed();
 
     protected abstract boolean isFavoriteFood(ItemStack stack);
+
+    /** Предметы для TemptGoal: животное идёт за игроком, держащим эту еду. */
+    public abstract Item[] getFavoriteFoodItems();
 
     @Override
     protected boolean isBreedingItem(ItemStack stack) {
@@ -211,6 +226,11 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         return carriedUnits;
     }
 
+    /** Сколько предметов житель может нести зараз: растёт с эволюцией (16..80). */
+    public int getCarryCapacity() {
+        return 16 + (getLevel() - 1) * 16;
+    }
+
     public boolean hasCarriedResources() {
         return carriedUnits > 0;
     }
@@ -325,8 +345,12 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
                 continue;
             }
             double distSq = squaredDistanceTo(candidate);
-            if (distSq < bestDistSq) {
-                bestDistSq = distSq;
+            // Фокус огня: раненый враг лучше чуть более близкого здорового.
+            double healthFraction = candidate.getMaxHealth() > 0.0F
+                    ? candidate.getHealth() / candidate.getMaxHealth() : 1.0F;
+            double score = distSq * (0.55 + 0.45 * healthFraction);
+            if (score < bestDistSq) {
+                bestDistSq = score;
                 best = candidate;
             }
         }
@@ -348,13 +372,23 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     // ------------------------------------------------------------ ИИ
     @Override
     protected void initGoals() {
-        super.initGoals();
-        // От котов убегаем в первую очередь.
+        // Явный список вместо super.initGoals(): приоритеты расставлены под цивилизацию.
+        // Ванильный WanderAroundFar уведён в конец, чтобы не перебивал патруль, отдых и возврат домой;
+        // на своих местах остались плавание, бегство от урона, размножение, след за игроком и родителями.
+        this.goalSelector.add(0, new SwimGoal(this));
+        this.goalSelector.add(1, new FleeDangerGoal(this));
         this.goalSelector.add(1, new FleeCatGoal(this));
         this.goalSelector.add(2, new WarGoal(this));
-        this.goalSelector.add(3, new ForageHaulGoal(this));
-        this.goalSelector.add(4, new BuildGoal(this));
-        this.goalSelector.add(5, new StayNearHomeGoal(this));
+        this.goalSelector.add(3, new BuildGoal(this));
+        this.goalSelector.add(4, new ForageHaulGoal(this));
+        this.goalSelector.add(5, new AnimalMateGoal(this, 1.0));
+        this.goalSelector.add(6, new TemptGoal(this, 1.25, Ingredient.ofItems(getFavoriteFoodItems()), false));
+        this.goalSelector.add(7, new FollowParentGoal(this, 1.1));
+        this.goalSelector.add(8, new RestGoal(this));
+        this.goalSelector.add(9, new StayNearHomeGoal(this));
+        this.goalSelector.add(10, new WanderAroundFarGoal(this, 1.0, 0.001F));
+        this.goalSelector.add(11, new LookAtEntityGoal<>(this, PlayerEntity.class, 6.0F));
+        this.goalSelector.add(12, new LookAroundGoal(this));
     }
 
     @Override
@@ -372,6 +406,10 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     }
 
     public boolean tryMeleeAttack(CivilizationAnimalEntity target) {
+        return tryMeleeAttack((LivingEntity) target);
+    }
+
+    public boolean tryMeleeAttack(LivingEntity target) {
         if (attackCooldown > 0 || target == null || !target.isAlive()) {
             return false;
         }

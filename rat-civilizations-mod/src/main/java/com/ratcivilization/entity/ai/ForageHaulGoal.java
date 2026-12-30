@@ -42,8 +42,10 @@ public class ForageHaulGoal extends Goal {
         if (mob.getRole() == Role.SOLDIER && den != null && den.getFood() > den.getPopulation() * 3) {
             return false;
         }
-        // Сканирование предметов — самое дорогое место ИИ: раз в секунду на жителя вместо каждого тика.
-        if (!mob.isGoalScanTick(20)) {
+        // Сканирование предметов — самое дорогое место ИИ: раз в секунду на жителя вместо каждого тика;
+        // голодному клану проверяем вдвое чаще.
+        int scanPeriod = den != null && den.isHungry() ? 10 : 20;
+        if (!mob.isGoalScanTick(scanPeriod)) {
             return false;
         }
         return findItemTarget() != null;
@@ -124,14 +126,22 @@ public class ForageHaulGoal extends Goal {
 
     private void pickup(ItemEntity itemEntity) {
         ItemStack stack = itemEntity.getStack();
-        ResourceAmounts amounts = ResourceUtil.fromStack(stack);
-        if (amounts == null) {
+        ResourceAmounts perUnit = ResourceUtil.fromSingleItem(stack);
+        if (perUnit == null) {
             return;
         }
-        int units = stack.getCount();
-        mob.addCarried(amounts, units);
-        stack.setCount(0);
-        itemEntity.discard();
+        // Грузоподъёмность по уровню: полный рюкзак — сначала домой, остальное потом.
+        int taken = Math.min(stack.getCount(), Math.max(0, mob.getCarryCapacity() - mob.getCarriedUnits()));
+        if (taken <= 0) {
+            return;
+        }
+        ResourceAmounts amounts = new ResourceAmounts();
+        amounts.addScaled(perUnit, taken);
+        mob.addCarried(amounts, taken);
+        stack.decrement(taken);
+        if (stack.isEmpty()) {
+            itemEntity.discard();
+        }
         targetItem = null;
         mob.setTask(Task.HAUL);
     }
@@ -141,12 +151,18 @@ public class ForageHaulGoal extends Goal {
         int radius = den == null ? 14 : den.getForageRadius();
         Box box = mob.getBoundingBox().expand(radius, 4.0, radius);
         ItemEntity best = null;
-        double bestDist = Double.MAX_VALUE;
+        double bestScore = Double.MAX_VALUE;
         for (ItemEntity item : mob.getWorld().getEntitiesByClass(ItemEntity.class, box,
-                e -> e.isAlive() && !e.getStack().isEmpty() && ResourceUtil.fromStack(e.getStack()) != null)) {
-            double d = mob.squaredDistanceTo(item);
-            if (d < bestDist) {
-                bestDist = d;
+                e -> e.isAlive() && !e.getStack().isEmpty())) {
+            ResourceAmounts amounts = ResourceUtil.fromStack(item.getStack());
+            if (amounts == null) {
+                continue;
+            }
+            // Ценность добычи против расстояния: золотая горсть рядом лучше одной палки далеко.
+            int value = amounts.food + amounts.wood + amounts.stone + amounts.gold * 3;
+            double score = mob.squaredDistanceTo(item) / (1.0 + value);
+            if (score < bestScore) {
+                bestScore = score;
                 best = item;
             }
         }

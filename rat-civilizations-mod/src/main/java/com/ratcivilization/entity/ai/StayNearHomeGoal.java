@@ -2,12 +2,18 @@ package com.ratcivilization.entity.ai;
 
 import com.ratcivilization.block.RatDenBlockEntity;
 import com.ratcivilization.entity.CivilizationAnimalEntity;
+import com.ratcivilization.entity.Role;
 import net.minecraft.entity.ai.goal.Goal;
 import net.minecraft.util.math.BlockPos;
 
 import java.util.EnumSet;
 
-/** Житель патрулирует окрестности своей норы и возвращается, если ушёл далеко. */
+/**
+ * Домашний режим по ролям:
+ * король почти не отходит от норы, солдат патрулирует границу территории,
+ * рабочий держится в жилой зоне. Цель стоит ниже работы и войны,
+ * поэтому сборщиков и строителей не дёргает — только подбирает праздных.
+ */
 public class StayNearHomeGoal extends Goal {
     private final CivilizationAnimalEntity mob;
     private int timer;
@@ -17,20 +23,26 @@ public class StayNearHomeGoal extends Goal {
         this.setControls(EnumSet.of(Control.MOVE));
     }
 
+    private int allowedRadius() {
+        if (mob.getRole() == Role.KING) {
+            return 4;
+        }
+        RatDenBlockEntity den = mob.getDen();
+        return den == null ? 10 : den.getHomeRadius();
+    }
+
     @Override
     public boolean canStart() {
         if (mob.getWorld().isClient || mob.getHomePos() == null) {
             return false;
         }
-        RatDenBlockEntity den = mob.getDen();
-        int homeRadius = den == null ? 10 : den.getHomeRadius();
-        return !mob.getBlockPos().isWithinDistance(mob.getHomePos(), homeRadius);
+        return !mob.getBlockPos().isWithinDistance(mob.getHomePos(), allowedRadius());
     }
 
     @Override
     public boolean shouldContinue() {
-        return mob.getHomePos() != null
-                && !mob.getBlockPos().isWithinDistance(mob.getHomePos(), 4);
+        BlockPos home = mob.getHomePos();
+        return home != null && !mob.getBlockPos().isWithinDistance(home, Math.max(3, allowedRadius() * 0.7));
     }
 
     @Override
@@ -43,9 +55,18 @@ public class StayNearHomeGoal extends Goal {
         if (home == null) {
             return;
         }
-        double x = home.getX() + 0.5 + (mob.getWorld().random.nextFloat() - 0.5F) * 8.0F;
-        double z = home.getZ() + 0.5 + (mob.getWorld().random.nextFloat() - 0.5F) * 8.0F;
-        mob.getNavigation().startMovingTo(x, home.getY() + 1, z, 0.9);
+        int allowed = allowedRadius();
+        double angle = mob.getWorld().random.nextDouble() * Math.PI * 2.0;
+        double fraction = switch (mob.getRole()) {
+            case KING -> 0.0;
+            case SOLDIER -> 0.8;
+            default -> 0.4;
+        };
+        double radius = allowed * fraction;
+        double x = home.getX() + 0.5 + Math.cos(angle) * radius;
+        double y = home.getY() + 1;
+        double z = home.getZ() + 0.5 + Math.sin(angle) * radius;
+        mob.getNavigation().startMovingTo(x, y, z, 0.9);
     }
 
     @Override

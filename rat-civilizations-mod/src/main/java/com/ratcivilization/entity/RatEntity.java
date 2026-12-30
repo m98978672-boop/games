@@ -6,6 +6,7 @@ import net.minecraft.entity.EntityType;
 import net.minecraft.entity.attribute.DefaultAttributeContainer;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.passive.PassiveEntity;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.world.World;
@@ -47,6 +48,11 @@ public class RatEntity extends CivilizationAnimalEntity {
     protected boolean isFavoriteFood(ItemStack stack) {
         return stack.isOf(ModItems.CHEESE_WEDGE) || stack.isOf(ModItems.GOLDEN_CHEESE)
                 || stack.isOf(ModItems.RAT_FEED);
+    }
+
+    @Override
+    public Item[] getFavoriteFoodItems() {
+        return new Item[]{ModItems.CHEESE_WEDGE, ModItems.GOLDEN_CHEESE, ModItems.RAT_FEED};
     }
 
     @Override

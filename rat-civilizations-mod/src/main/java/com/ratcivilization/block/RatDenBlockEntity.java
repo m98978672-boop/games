@@ -154,6 +154,19 @@ public class RatDenBlockEntity extends BlockEntity {
         return constructionQueue.size();
     }
 
+    /** Хватит ли в казне ресурсов на следующий блок стройки. Битые записи пропускаем бесплатно. */
+    public boolean canAffordNextConstruction() {
+        String head = constructionQueue.peek();
+        if (head == null) {
+            return false;
+        }
+        Identifier blockId = Identifier.tryParse(head.substring(head.indexOf('|') + 1));
+        if (blockId == null) {
+            return true;
+        }
+        return resources.canAfford(constructionCost(blockId.getPath()));
+    }
+
     public int getPopulationCap() {
         return POPULATION_CAPS[Math.max(0, Math.min(4, tier))];
     }
@@ -232,6 +245,7 @@ public class RatDenBlockEntity extends BlockEntity {
         if (tickCount % 100 == 0 || cachedMembers.isEmpty()) {
             cachedMembers = collectMembers(world, true);
             assignRoles(cachedMembers);
+            healCitizensNearDen(cachedMembers);
         } else {
             cachedMembers.removeIf(member -> !member.isAlive());
         }
@@ -420,6 +434,31 @@ public class RatDenBlockEntity extends BlockEntity {
     /** Создаёт короля-основателя при основании норы. Вызывается из блока. */
     public @Nullable CivilizationAnimalEntity spawnKing(World world) {
         return spawnCitizen(world, Role.KING, false);
+    }
+
+    /** Лечит жителей рядом с норой едой из казны: сначала раненых солдат, потом остальных. */
+    private void healCitizensNearDen(List<CivilizationAnimalEntity> members) {
+        if (!isFounded() || resources.food <= 0) {
+            return;
+        }
+        for (int pass = 0; pass < 2; pass++) {
+            for (CivilizationAnimalEntity member : members) {
+                boolean soldier = member.getRole() == Role.SOLDIER || member.getRole() == Role.KING;
+                if ((pass == 0) != soldier || member.isBaby()) {
+                    continue;
+                }
+                if (member.getHealth() >= member.getMaxHealth() * 0.7F) {
+                    continue;
+                }
+                if (member.squaredDistanceTo(Vec3d.ofCenter(this.pos)) > 36.0) {
+                    continue;
+                }
+                if (resources.tryConsume(new ResourceAmounts(1, 0, 0, 0))) {
+                    member.heal(3.0F);
+                }
+            }
+        }
+        markDirty();
     }
 
     // ------------------------------------------------------------ эволюция поселения

@@ -15,6 +15,15 @@ public class FleeCatGoal extends FleeEntityGoal<WildCatEntity> {
     }
 
     @Override
+    public boolean canStart() {
+        // Прокачанные солдаты от котов не убегают — с ними дерётся WarGoal.
+        if (mob.getRole() == com.ratcivilization.entity.Role.SOLDIER && mob.getLevel() >= 3) {
+            return false;
+        }
+        return super.canStart();
+    }
+
+    @Override
     public void tick() {
         super.tick();
         mob.setTask(Task.FLEE);

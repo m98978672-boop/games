@@ -28,13 +28,13 @@ public class BuildGoal extends Goal {
             return false;
         }
         RatDenBlockEntity den = mob.getDen();
-        return den != null && den.hasConstruction();
+        return den != null && den.hasConstruction() && den.canAffordNextConstruction();
     }
 
     @Override
     public boolean shouldContinue() {
         RatDenBlockEntity den = mob.getDen();
-        return den != null && den.hasConstruction();
+        return den != null && den.hasConstruction() && den.canAffordNextConstruction();
     }
 
     @Override
