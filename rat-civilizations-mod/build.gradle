@@ -25,11 +25,9 @@ loom {
     runs {
         client {
             client()
-            config.vmArgs '-Xmx2G'
         }
         server {
             server()
-            config.vmArgs '-Xmx2G'
         }
     }
 }
