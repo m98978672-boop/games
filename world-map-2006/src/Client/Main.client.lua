@@ -20,6 +20,8 @@ local Fog = require(Shared:WaitForChild("Fog"))
 local CameraController = require("./CameraController")
 local MapRenderer = require("./MapRenderer")
 local UnitRenderer = require("./UnitRenderer")
+local BattleFx = require("./BattleFx")
+local SoundFX = require("./SoundFX")
 local InputController = require("./InputController")
 local TopBar = require("./UI/TopBar")
 local RegionPanel = require("./UI/RegionPanel")
@@ -43,6 +45,7 @@ end
 local requestActionRemote = getRemote("RequestAction")
 local stateSnapshotRemote = getRemote("StateSnapshot")
 local stateDeltaRemote = getRemote("StateDelta")
+local battleFxRemote = getRemote("BattleFx")
 local showReportRemote = getRemote("ShowReport")
 local showProposalRemote = getRemote("ShowProposal")
 local notifyRemote = getRemote("Notify")
@@ -83,7 +86,17 @@ local rendererReady = false
 local generatedMap: any = nil
 local selectedRegionId: number? = nil
 
+local soundFx: any = SoundFX.new()
+local battleFxRef: any = nil
+local lastPhase = ""
+local ownHintShown = false
+
 local function sendAction(action: { [string]: any })
+	-- Короткий звук своих приказов (в реальном времени они уходят сразу).
+	if action.type == "attack" or action.type == "move" or action.type == "build"
+		or action.type == "buildRoad" or action.type == "recruit" or action.type == "autoOrders" then
+		soundFx:play("order")
+	end
 	requestActionRemote:FireServer(action)
 end
 
@@ -584,6 +597,12 @@ local function refreshAll()
 	if not gameState then
 		return
 	end
+	if gameState.phase ~= lastPhase then
+		if lastPhase == "lobby" and gameState.phase ~= "lobby" and cameraController then
+			cameraController:fitView()
+		end
+		lastPhase = gameState.phase
+	end
 	if lobbyRef then
 		lobbyRef:setVisible(gameState.phase == "lobby")
 		if gameState.phase == "lobby" then
@@ -606,15 +625,28 @@ local function refreshAll()
 				capitals[country.capitalRegionId] = color
 			end
 		end
-		renderer:setRegionColors(colorByRegion)
+		local alliedPairs: { [string]: boolean } = {}
+		for relKey, rel in pairs(gameState.relations or {}) do
+			if rel.alliance then
+				alliedPairs[relKey] = true
+			end
+		end
+		local meForColors = myCountry()
+		renderer:setRegionColors(colorByRegion, ownerByRegion, if meForColors then meForColors.id else 0)
 		renderer:setCapitals(capitals)
-		renderer:refreshCountryBorders(ownerByRegion)
+		renderer:refreshCountryBorders(ownerByRegion, alliedPairs)
 		refreshUnitsOnly()
 	end
 
 	local country = myCountry()
 	if topBar then
 		if country then
+			if not ownHintShown then
+				ownHintShown = true
+				local ownColor = Config.Countries.Colors[country.colorIndex]
+				showHint("Ваша страна — " .. (if ownColor then ownColor.name else "?")
+					.. ": её земли светлее прочих. Кликните свой регион и ведите войска!")
+			end
 			local populationTotal = 0
 			for _, region in pairs(gameState.regions) do
 				if region.owner == country.id then
@@ -673,6 +705,13 @@ local function applyDelta(payload: any)
 		return
 	end
 	local changes = payload.changes or {}
+	local prevOwners: { [string]: number } = {}
+	if type(changes.regions) == "table" then
+		for regionKey in pairs(changes.regions) do
+			local oldRegion = gameState.regions[regionKey]
+			prevOwners[regionKey] = if oldRegion then oldRegion.owner else -1
+		end
+	end
 	local onlyArmies = true
 	local hasChanges = false
 	for key, value in pairs(changes) do
@@ -686,6 +725,21 @@ local function applyDelta(payload: any)
 			end
 		else
 			gameState[key] = value
+		end
+	end
+	if not onlyArmies and type(changes.regions) == "table" then
+		local meNow = myCountry()
+		if meNow then
+			for regionKey, entry in pairs(changes.regions) do
+				local before = prevOwners[regionKey]
+				if before ~= nil and entry and before ~= entry.owner then
+					if entry.owner == meNow.id then
+						soundFx:play("capture")
+					elseif before == meNow.id then
+						soundFx:play("lose")
+					end
+				end
+			end
 		end
 	end
 	if hasChanges and onlyArmies then
@@ -704,8 +758,19 @@ showReportRemote.OnClientEvent:Connect(function(payload: any)
 		reportRef:show(payload.turn or 0, payload.lines or {})
 	end
 end)
+battleFxRemote.OnClientEvent:Connect(function(payload: any)
+	if battleFxRef and type(payload) == "table" and type(payload.regionId) == "number" then
+		battleFxRef:show(payload.regionId, payload.captured == true)
+		soundFx:play("battle")
+		soundFx:play("sword")
+		if payload.captured == true then
+			soundFx:play("capture")
+		end
+	end
+end)
 showProposalRemote.OnClientEvent:Connect(function(payload: any)
 	if proposalRef and type(payload) == "table" then
+		soundFx:play("ping")
 		proposalIsDiplo = payload.diplo == true
 		-- Кнопка «Отложить» активна только при первом вручении.
 		local me = myCountry()
@@ -924,6 +989,7 @@ task.spawn(function()
 	local folder = renderer:render(generatedMap)
 	rendererReady = true
 	unitRenderer = UnitRenderer.new(folder)
+	battleFxRef = BattleFx.new(folder, generatedMap.regionCentroids)
 
 	cameraController = cameraController or CameraController.new(camera)
 	local fitOk, fitErr = pcall(function()
@@ -1082,6 +1148,9 @@ task.spawn(function()
 			unitRenderer:setLOD(cameraController:getHeight())
 			unitRenderer:update(dt)
 		end
+		if battleFxRef then
+			battleFxRef:update()
+		end
 		if topBar then
 			if not gameState or gameState.phase == "lobby" then
 				topBar:setTurnText("Лобби")
@@ -1091,7 +1160,13 @@ task.spawn(function()
 			elseif isPaused then
 				topBar:setTurnText("Пауза")
 			else
-				topBar:setTurnText("Игра в реальном времени")
+				local meNow = myCountry()
+				local who = ""
+				if meNow then
+					local colorItem = Config.Countries.Colors[meNow.colorIndex]
+					who = "Вы: " .. (if colorItem then colorItem.name else "?") .. " · "
+				end
+				topBar:setTurnText(who .. "Игра в реальном времени")
 			end
 		end
 	end)

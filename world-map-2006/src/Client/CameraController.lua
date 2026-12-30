@@ -70,8 +70,10 @@ function CameraController:requiredFitHeight(): number
 	local halfFovRad = math.rad(fov) / 2
 	local viewport = self.camera.ViewportSize
 	local aspect = if viewport.Y > 0 then viewport.X / viewport.Y else 16 / 9
-	local fitHeight = (Config.Map.HeightStuds * 1.24) / (2 * math.tan(halfFovRad))
-	local fitWidth = (Config.Map.WidthStuds * 1.10) / (2 * math.tan(halfFovRad) * aspect)
+	-- Запасы минимальные: карта должна целиком помещаться в экран
+	-- и в небольшом окне Studio, а не только в полноэкранном окне.
+	local fitHeight = (Config.Map.HeightStuds * 1.12) / (2 * math.tan(halfFovRad))
+	local fitWidth = (Config.Map.WidthStuds * 1.04) / (2 * math.tan(halfFovRad) * aspect)
 	return math.max(fitHeight, fitWidth)
 end
 

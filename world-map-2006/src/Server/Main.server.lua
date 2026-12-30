@@ -102,6 +102,7 @@ local function getRemote(name: string): RemoteEvent
 	return remote
 end
 
+local battleFxRemote = getRemote("BattleFx") -- сервер -> клиент: индикатор боя {regionId, captured}
 local requestActionRemote = getRemote("RequestAction") -- клиент -> сервер (все действия)
 local stateSnapshotRemote = getRemote("StateSnapshot") -- сервер -> клиент (полное состояние при входе)
 local stateDeltaRemote = getRemote("StateDelta") -- сервер -> клиент (изменения)
@@ -623,12 +624,27 @@ task.spawn(function()
 				state, graph, generatedMap.regionCentroids, dt)
 			local battleLines: { string } = {}
 			if arrivedAttack then
+				-- Цели боёв до разрешения: по ним клиентам покажем индикаторы.
+				local battleTargets: { [number]: number } = {}
+				for _, army in pairs(state.armies) do
+					local targetId = army.attackTarget or 0
+					if targetId ~= 0 and #army.path == 0 and army.regionId == targetId and army.count > 0 then
+						battleTargets[targetId] = army.countryId
+					end
+				end
 				battleLines = CombatService.resolveBattles(state, graph)
 				for _, line in ipairs(TurnService.checkEliminationAndVictory(state)) do
 					table.insert(battleLines, line)
 				end
 				for _, line in ipairs(battleLines) do
 					print("[Бой] " .. line)
+				end
+				for targetRegionId, attackerId in pairs(battleTargets) do
+					local targetRegion = state.regions[targetRegionId]
+					battleFxRemote:FireAllClients({
+						regionId = targetRegionId,
+						captured = targetRegion ~= nil and targetRegion.owner == attackerId,
+					})
 				end
 			end
 
@@ -680,9 +696,15 @@ task.spawn(function()
 				end
 				broadcastDelta(fullChanges())
 				saveGame("месяц " .. tostring(state.turn))
-			elseif arrivedAttack or aiChanged then
-				-- Бой или приказы ИИ изменили регионы/страны/армии заметно.
+			elseif arrivedAttack then
+				-- Бой изменил регионы/страны/армии заметно.
 				broadcastDelta(fullChanges())
+			elseif aiChanged then
+				-- Приказы ИИ: клиентам достаточно свежих армий (позиции/маршруты).
+				-- Полный снимок ради ресурсных мелочей бота не шлём: он придёт
+				-- с месячным тиком. Так в реальном времени сильно меньше трафика
+				-- и перестроек на клиентах (игра заметно меньше «тупит»).
+				broadcastDelta({ armies = GameStateModule.deepCopy(state.armies) })
 			else
 				moveTimer += dt
 				if anyMoving and moveTimer >= Config.Realtime.MoveBroadcastInterval then

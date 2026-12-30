@@ -98,6 +98,7 @@ local function createView(self: any, marker: ArmyMarker, x: number, z: number): 
 		targetX = x,
 		targetZ = z,
 		text = tostring(marker.total),
+		color = marker.color,
 	}
 end
 
@@ -120,14 +121,18 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 			end
 			view.targetX = x
 			view.targetZ = z
-			view.plate.Color = marker.color
-			view.block.Color = marker.color
+			-- Частые обновления позиций не дёргают цвета впустую.
+			if view.color ~= marker.color then
+				view.color = marker.color
+				view.plate.Color = marker.color
+				view.block.Color = marker.color
+				view.label.TextColor3 = marker.color:Lerp(dark, 0.45)
+			end
 			local text = tostring(marker.total)
 			if view.text ~= text then
 				view.text = text
 				view.label.Text = text
 			end
-			view.label.TextColor3 = marker.color:Lerp(dark, 0.45)
 		end
 	end
 	for key, view in pairs(self.views) do

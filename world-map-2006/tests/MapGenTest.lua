@@ -109,6 +109,26 @@ local function run(): ({ string }, { string })
 	stat(string.format("минимум клеток в регионе: %d (норма >= %d)", report.minCells, Config.Map.MinCellsPerRegion))
 	stat(string.format("прямоугольников суши: %d (норма <= 8000 деталей карты)", report.rectCount))
 	stat(string.format("отрезков границ: %d", report.borderCount))
+	-- Границы знают владельцев с обеих сторон (нужно для союзных границ на карте).
+	local parityOwners: { [number]: number } = {}
+	for _, region in ipairs(MapData.Regions) do
+		parityOwners[region.id] = (region.id % 2) + 1
+	end
+	local ownedBorders = MapGen.computeBorders(generated.cells, parityOwners)
+	local foundCountryBorder = false
+	local foundCoastBorder = false
+	for _, segment in ipairs(ownedBorders) do
+		if segment.countryBorder and segment.ownerA ~= nil and segment.ownerB ~= nil
+			and segment.ownerA > 0 and segment.ownerB > 0 and segment.ownerA ~= segment.ownerB then
+			foundCountryBorder = true
+		end
+		if segment.ownerA == -1 or segment.ownerB == -1 then
+			foundCoastBorder = true
+		end
+	end
+	check(foundCountryBorder, "границы стран должны знать владельцев с обеих сторон")
+	check(foundCoastBorder, "береговые границы должны иметь океан (-1) с одной стороны")
+	stat("границы знают владельцев: союзные можно красить отдельно")
 	stat(string.format("компонент связности графа: %d, крупнейшая: %d регионов",
 		report.componentCount, report.largestComponentSize))
 	for _, name in ipairs(report.belowMinRegions) do

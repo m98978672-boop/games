@@ -41,6 +41,12 @@ function MapRenderer.new()
 	self.labelsVisible = false
 	self.bordersVisible = true
 	self.currentHeight = 6000
+	self.displayColors = {} :: { [number]: Color3 }
+	self.ownerByRegion = {} :: { [number]: number }
+	self.myCountryId = 0
+	self.alliedPairs = {} :: { [string]: boolean }
+	self.capitalsSignature = ""
+	self.landSmooth = false
 	return self
 end
 
@@ -79,6 +85,7 @@ local function fillBorders(rendererSelf: any, folder: Folder, segments: { Types.
 	rendererSelf.borderParts = {}
 	rendererSelf.borderMeta = {}
 	local borderColor = BrickColor.new(Config.Style.RegionBorderBrickColor)
+	local alliedBorderColor = BrickColor.new("Bright green")
 	local currentHeight = rendererSelf.currentHeight or 6000
 	for _, segment in ipairs(segments) do
 		local part = makePart("Border")
@@ -95,7 +102,22 @@ local function fillBorders(rendererSelf: any, folder: Folder, segments: { Types.
 			Config.Style.LandHeight + 0.32 + Config.Style.BorderHeight / 2,
 			segment.z
 		)
-		part.BrickColor = borderColor
+		-- Граница между странами-союзниками зелёная, прочие — чёрные:
+		-- так союзы видны прямо на карте, без открытия окна дипломатии.
+		local brick = borderColor
+		if segment.countryBorder then
+			local ownerA = segment.ownerA or 0
+			local ownerB = segment.ownerB or 0
+			if ownerA > 0 and ownerB > 0 then
+				local key = if ownerA < ownerB
+					then tostring(ownerA) .. "-" .. tostring(ownerB)
+					else tostring(ownerB) .. "-" .. tostring(ownerA)
+				if rendererSelf.alliedPairs and rendererSelf.alliedPairs[key] then
+					brick = alliedBorderColor
+				end
+			end
+		end
+		part.BrickColor = brick
 		part.TopSurface = Enum.SurfaceType.Smooth
 		part.Parent = folder
 		table.insert(rendererSelf.borderParts, part)
@@ -132,6 +154,11 @@ function MapRenderer:render(map: GeneratedMap)
 	self.seaDotParts = {}
 	self.labelGuis = {}
 	self.labelInfo = {}
+	self.displayColors = {}
+	self.ownerByRegion = {}
+	self.alliedPairs = {}
+	self.capitalsSignature = ""
+	self.landSmooth = false
 	self.selectedRegionId = nil
 	self.ownersSignature = ""
 
@@ -200,7 +227,7 @@ function MapRenderer:render(map: GeneratedMap)
 	for _ = 1, #map.regionCells do
 		table.insert(zeroParts, "0")
 	end
-	self.ownersSignature = table.concat(zeroParts, ",")
+	self.ownersSignature = table.concat(zeroParts, ",") .. "|"
 
 	-- Маркеры столиц (полная моделька столицы — этап 3; здесь флаг страны).
 	local capitalsFolder = Instance.new("Folder")
@@ -293,13 +320,33 @@ end
 
 -- Покраска регионов в цвета стран (политическая карта, этап 2).
 -- Регионы, которых нет в таблице, красятся нейтральным бежевым.
-function MapRenderer:setRegionColors(colorByRegion: { [number]: Color3 })
+-- Своя территория дополнительно высветляется: её сразу видно среди чужих.
+-- Цвет детали меняем только если он реально изменился (частые обновления
+-- в реальном времени не должны дёргать все 1053 детали каждый раз).
+function MapRenderer:setRegionColors(
+	colorByRegion: { [number]: Color3 },
+	ownerByRegion: { [number]: number }?,
+	myCountryId: number?
+)
+	if ownerByRegion then
+		self.ownerByRegion = ownerByRegion
+	end
+	if myCountryId ~= nil then
+		self.myCountryId = myCountryId
+	end
 	for regionId, parts in pairs(self.partsByRegion) do
 		local color = colorByRegion[regionId] or self.baseColor
 		self.regionColors[regionId] = color
-		if self.selectedRegionId ~= regionId then
-			for _, part in ipairs(parts) do
-				part.Color = color
+		local display = color
+		if self.myCountryId ~= 0 and self.ownerByRegion[regionId] == self.myCountryId then
+			display = color:Lerp(Color3.fromRGB(255, 255, 255), 0.22)
+		end
+		if self.displayColors[regionId] ~= display then
+			self.displayColors[regionId] = display
+			if self.selectedRegionId ~= regionId then
+				for _, part in ipairs(parts) do
+					part.Color = display
+				end
 			end
 		end
 	end
@@ -311,6 +358,22 @@ function MapRenderer:setCapitals(capitals: { [number]: Color3 })
 	if not folder or not self.map then
 		return
 	end
+	-- Подпись столиц + ступень высоты: без изменений флаги не пересоздаём
+	-- (в реальном времени обновления частые, а пересборка = 60 деталей впустую).
+	local sigParts: { string } = {}
+	for regionId, color in pairs(capitals) do
+		table.insert(sigParts, tostring(regionId) .. ":"
+			.. tostring(math.floor(color.R * 255)) .. ","
+			.. tostring(math.floor(color.G * 255)) .. ","
+			.. tostring(math.floor(color.B * 255)))
+	end
+	table.sort(sigParts)
+	local capitalsSignature = tostring(sizeBucketFor(self.currentHeight or 6000))
+		.. "|" .. table.concat(sigParts, ",")
+	if capitalsSignature == self.capitalsSignature then
+		return
+	end
+	self.capitalsSignature = capitalsSignature
 	for _, child in ipairs(folder:GetChildren()) do
 		child:Destroy()
 	end
@@ -348,15 +411,26 @@ end
 
 -- Перерисовка границ с учётом владельцев: между странами — толстые (этап 2).
 -- Чтобы не пересобирать детали на каждое событие, сравниваем подпись владельцев.
-function MapRenderer:refreshCountryBorders(ownerByRegion: { [number]: number })
+function MapRenderer:refreshCountryBorders(
+	ownerByRegion: { [number]: number },
+	alliedPairs: { [string]: boolean }?
+)
 	if not self.map or not self.bordersFolder then
 		return
+	end
+	if alliedPairs then
+		self.alliedPairs = alliedPairs
 	end
 	local parts: { string } = {}
 	for regionId = 1, #self.map.regionCells do
 		table.insert(parts, tostring(ownerByRegion[regionId] or 0))
 	end
-	local signature = table.concat(parts, ",")
+	local alliedKeys: { string } = {}
+	for key in pairs(self.alliedPairs) do
+		table.insert(alliedKeys, key)
+	end
+	table.sort(alliedKeys)
+	local signature = table.concat(parts, ",") .. "|" .. table.concat(alliedKeys, ",")
 	if signature == self.ownersSignature then
 		return
 	end
@@ -375,7 +449,7 @@ function MapRenderer:setSelected(regionId: number?)
 		local previousId = self.selectedRegionId
 		local previous = self.partsByRegion[previousId]
 		if previous then
-			local previousColor = self.regionColors[previousId] or self.baseColor
+			local previousColor = self.displayColors[previousId] or self.regionColors[previousId] or self.baseColor
 			for _, part in ipairs(previous) do
 				part.Color = previousColor
 			end
@@ -385,7 +459,7 @@ function MapRenderer:setSelected(regionId: number?)
 	if regionId then
 		local parts = self.partsByRegion[regionId]
 		if parts then
-			local base = self.regionColors[regionId] or self.baseColor
+			local base = self.displayColors[regionId] or self.regionColors[regionId] or self.baseColor
 			local highlighted = base:Lerp(
 				Color3.fromRGB(255, 255, 255),
 				Config.Style.SelectedLighten
@@ -408,13 +482,26 @@ function MapRenderer:setLOD(height: number, force: boolean?)
 	self.currentHeight = height
 	local nearLabels = height < 4800
 	local mode = if nearLabels then "N" else "-"
-	local signature = mode .. tostring(sizeBucketFor(height))
+	-- С большой высоты studs-текстура суши даёт шум/муар: сверху гладкая
+	-- заливка читается лучше, studs возвращаются при приближении.
+	local smoothLand = height >= 3000
+	local signature = mode .. tostring(sizeBucketFor(height)) .. (if smoothLand then "F" else "S")
 	if not force and signature == self.lodSignature then
 		return
 	end
 	self.lodSignature = signature
 	self.labelsVisible = nearLabels
 	self.bordersVisible = true
+
+	if smoothLand ~= self.landSmooth then
+		self.landSmooth = smoothLand
+		local surface = if smoothLand then Enum.SurfaceType.Smooth else Enum.SurfaceType.Studs
+		for _, parts in pairs(self.partsByRegion) do
+			for _, part in ipairs(parts) do
+				part.TopSurface = surface
+			end
+		end
+	end
 
 	for i, part in ipairs(self.borderParts) do
 		part.Transparency = 0

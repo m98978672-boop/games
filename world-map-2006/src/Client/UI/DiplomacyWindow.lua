@@ -81,7 +81,28 @@ function DiplomacyWindow:refresh(gameState: any, myCountryId: number)
 			table.insert(others, country)
 		end
 	end
+	-- Союзники — вверху списка, затем мирные договоры, торговля, прочие.
+	local function rankOf(country: any): number
+		local rel = if gameState.relations
+			then gameState.relations[relationKey(myCountryId, country.id)]
+			else nil
+		if rel and rel.alliance then
+			return 0
+		end
+		if rel and rel.nonAggressionUntil and rel.nonAggressionUntil >= (gameState.turn or 0)
+			and rel.nonAggressionUntil > 0 then
+			return 1
+		end
+		if rel and rel.tradePact then
+			return 2
+		end
+		return 3
+	end
 	table.sort(others, function(a: any, b: any)
+		local rankA, rankB = rankOf(a), rankOf(b)
+		if rankA ~= rankB then
+			return rankA < rankB
+		end
 		return a.id < b.id
 	end)
 	local y = 6
@@ -109,6 +130,15 @@ function DiplomacyWindow:refresh(gameState: any, myCountryId: number)
 			true,
 			13
 		)
+		label.BackgroundTransparency = 0
+		label.BackgroundColor3 = if rel and rel.alliance
+			then BrickColor.new("Bright green").Color
+			elseif rel and rel.nonAggressionUntil and rel.nonAggressionUntil >= (gameState.turn or 0)
+				and rel.nonAggressionUntil > 0
+			then BrickColor.new("Bright yellow").Color
+			elseif rel and rel.tradePact
+			then Color3.fromRGB(170, 200, 255)
+			else Color3.fromRGB(255, 255, 255)
 		label.Position = UDim2.new(0, 6, 0, y)
 		local targetId = country.id
 		local bx = 6

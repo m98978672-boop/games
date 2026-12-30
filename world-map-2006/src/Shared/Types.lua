@@ -52,6 +52,8 @@ export type BorderSegment = {
 	length: number, -- длина отрезка в stud
 	horizontal: boolean, -- true: отрезок идёт вдоль X
 	countryBorder: boolean, -- true: граница стран (толстая), иначе граница регионов
+	ownerA: number?, -- id страны с одной стороны (0 нейтрал, -1 океан); для союзных границ
+	ownerB: number?, -- id страны с другой стороны
 }
 
 export type GeneratedMap = {

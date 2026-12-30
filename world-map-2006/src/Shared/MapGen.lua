@@ -335,21 +335,23 @@ local function buildBorders(cells: { number }, ownerByRegion: { [number]: number
 	for row = 1, ROWS - 1 do
 		local runStart: number? = nil
 		local runA, runB, runCountry = 0, 0, false
-		local function flush(endCol: number)
-			if runStart then
-				local z = -HALF_H + row * CELL
-				local x0 = -HALF_W + runStart * CELL
-				local x1 = -HALF_W + endCol * CELL
-				table.insert(borders, {
-					x = (x0 + x1) / 2,
-					z = z,
-					length = x1 - x0,
-					horizontal = true,
-					countryBorder = runCountry,
-				})
-				runStart = nil
+			local function flush(endCol: number)
+				if runStart then
+					local z = -HALF_H + row * CELL
+					local x0 = -HALF_W + runStart * CELL
+					local x1 = -HALF_W + endCol * CELL
+					table.insert(borders, {
+						x = (x0 + x1) / 2,
+						z = z,
+						length = x1 - x0,
+						horizontal = true,
+						countryBorder = runCountry,
+						ownerA = ownerOf(runA),
+						ownerB = ownerOf(runB),
+					})
+					runStart = nil
+				end
 			end
-		end
 		for col = 0, COLS do
 			local a, b = -2, -2
 			if col < COLS then
@@ -388,6 +390,8 @@ local function buildBorders(cells: { number }, ownerByRegion: { [number]: number
 					length = z1 - z0,
 					horizontal = false,
 					countryBorder = runCountry,
+					ownerA = ownerOf(runA),
+					ownerB = ownerOf(runB),
 				})
 				runStart = nil
 			end
