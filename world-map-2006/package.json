@@ -1,0 +1,12 @@
+{
+	"name": "world-map-2006",
+	"private": true,
+	"version": "0.1.0",
+	"description": "Пошаговая стратегия «Карта мира 2006» для Roblox Studio (проект Rojo). Пакет нужен только для запуска тестов чистой логики вне Studio: npm test",
+	"scripts": {
+		"test": "node tools/run-luau-tests.mjs"
+	},
+	"devDependencies": {
+		"@luau-rs/luau": "^0.739.0"
+	}
+}

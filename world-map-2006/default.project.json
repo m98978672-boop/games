@@ -1,0 +1,29 @@
+{
+	"name": "world-map-2006",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": {
+				"$path": "src/Shared"
+			}
+		},
+		"ServerScriptService": {
+			"Server": {
+				"$path": "src/Server"
+			}
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"Client": {
+					"$path": "src/Client"
+				}
+			}
+		},
+		"Workspace": {
+			"$className": "Workspace"
+		},
+		"Lighting": {
+			"$className": "Lighting"
+		}
+	}
+}
