@@ -9,8 +9,10 @@ import net.minecraft.client.model.ModelPart;
 import net.minecraft.client.model.ModelPartBuilder;
 import net.minecraft.client.model.ModelTransform;
 import net.minecraft.client.model.TexturedModelData;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.render.entity.model.EntityModelLayer;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 
@@ -209,5 +211,11 @@ public class RatLikeModel<T extends CivilizationAnimalEntity> extends EntityMode
             head.pitch += 0.25F + MathHelper.sin(ageInTicks * 0.25F) * 0.12F;
             tail.yaw *= 1.6F;
         }
+    }
+
+    @Override
+    public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay,
+                       float red, float green, float blue, float alpha) {
+        this.rootPart.render(matrices, vertices, light, overlay, red, green, blue, alpha);
     }
 }

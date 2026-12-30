@@ -27,7 +27,7 @@ public class RatLikeEntityRenderer<T extends CivilizationAnimalEntity> extends L
     }
 
     @Override
-    public Identifier getTextureResourceLocation(T entity) {
+    public Identifier getTexture(T entity) {
         return texture;
     }
 }

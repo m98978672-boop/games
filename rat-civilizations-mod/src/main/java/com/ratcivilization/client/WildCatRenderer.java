@@ -7,6 +7,7 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 
@@ -27,7 +28,7 @@ public class WildCatRenderer extends LivingEntityRenderer<WildCatEntity, WildCat
     }
 
     @Override
-    public Identifier getTextureResourceLocation(WildCatEntity entity) {
+    public Identifier getTexture(WildCatEntity entity) {
         return RatLikeModel.CAT_TEXTURE;
     }
 
@@ -77,6 +78,12 @@ public class WildCatRenderer extends LivingEntityRenderer<WildCatEntity, WildCat
             tail.pitch = -0.85F;
             earLeft.yaw = MathHelper.sin(ageInTicks * 0.3F) * 0.1F;
             earRight.yaw = -MathHelper.sin(ageInTicks * 0.3F) * 0.1F;
+        }
+
+        @Override
+        public void render(MatrixStack matrices, VertexConsumer vertices, int light, int overlay,
+                           float red, float green, float blue, float alpha) {
+            this.root.render(matrices, vertices, light, overlay, red, green, blue, alpha);
         }
     }
 }
