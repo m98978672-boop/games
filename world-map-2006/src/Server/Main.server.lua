@@ -312,9 +312,11 @@ local function applyAction(player: Player, action: any)
 	elseif kind == "lobbyStart" then
 		if GameStateModule.startMatch(state, neighbors) then
 			TurnService.beginTurn(state)
+			-- Реальное время: боты сразу получают приказы и войска буквально
+			-- идут по карте; цикл реального времени ниже крутит движение,
+			-- бои по прибытии и месячный тик экономики. Таймера хода нет.
 			planBots()
 			offerProposals()
-			startOrdersClock()
 			local countryCount = 0
 			for _ in pairs(state.countries) do
 				countryCount += 1
@@ -343,9 +345,9 @@ local function applyAction(player: Player, action: any)
 			for _, line in ipairs(lines) do
 				print("[ИИ] " .. line)
 			end
-			country.ready = true
+			-- Реальное время: приказы исполняются сразу, войска идут по карте.
 			notify(player, string.format(
-				"Авто-приказы готовы: действий — %d. Страна отмечена как готовая.",
+				"ИИ отдал приказы за вашу страну: действий — %d, войска двинулись.",
 				#lines
 			))
 			broadcastDelta(fullChanges())
@@ -408,10 +410,10 @@ local function applyAction(player: Player, action: any)
 			local country = state.countries[action.countryId]
 			local def = UnitData.def(action.unit)
 			notify(player, string.format(
-				"Нанимаются отряды: %s x%d, готово через %d ход.",
+				"Нанимаются отряды: %s x%d, готово примерно через %d с.",
 				def.name,
 				action.count,
-				def.productionTurns
+				def.productionTurns * Config.Realtime.MonthSeconds
 			))
 			broadcastDelta({
 				countries = { [action.countryId] = GameStateModule.deepCopy(country) },
@@ -451,7 +453,7 @@ local function applyAction(player: Player, action: any)
 				local def = ProposalData.ById[country.pendingProposal]
 				local lines: { [string]: string } = { yes = "принято", no = "отклонено", later = "отложено" }
 				notify(player, string.format(
-					"Предложение «%s»: %s. Итог подведёт судья в разрешении хода.",
+					"Предложение «%s»: %s. Итог применится в ближайший месячный тик.",
 					if def then def.title else "?",
 					lines[action.answer] or action.answer
 				))
@@ -587,7 +589,7 @@ if saveStore ~= nil then
 			if state.phase == "orders" then
 				planBots()
 				offerProposals()
-				startOrdersClock()
+				-- Дальше движение и тики крутит realtime-цикл ниже.
 			end
 		else
 			warn("[Карта мира 2006] Сохранение не подходит под текущий формат, начата новая партия.")
@@ -595,44 +597,101 @@ if saveStore ~= nil then
 	end
 end
 
--- Цикл хода: ждём готовности всех или конца таймера, разрешаем ход (economy),
--- шлём дельту и отчёт, начинаем следующий ход. Расчёт одного хода лёгкий
--- (177 регионов); поток бота с task.wait-разбивкой появится на этапе 5.
+-- Цикл реального времени (ходов больше нет): армии непрерывно идут по
+-- маршрутам, бой случается по прибытии в цель, боты перепланируются
+-- по одному по кругу (без пиков нагрузки), а экономика/стройки/найм
+-- продвигаются месячным тиком TurnService.monthTick каждые
+-- Config.Realtime.MonthSeconds. Игрок не ждёт ни таймера, ни «Готово»:
+-- приказы выполняются сразу, войска буквально ходят по карте.
 task.spawn(function()
+	local lastAt = os.clock()
+	local monthTimer = 0
+	local moveTimer = 0
+	local aiTimer = 0
+	local botCursor = 1
 	while true do
-		if state.phase ~= "orders" then
-			task.wait(0.5)
+		task.wait(0.1)
+		if paused or state.phase ~= "orders" then
+			lastAt = os.clock()
 		else
-			local finished = false
-			while state.phase == "orders" and not finished do
-				if paused then
-					task.wait(0.25)
-				elseif TurnService.allReady(state) then
-					finished = true
-				elseif workspace:GetServerTimeNow() >= turnDeadline then
-					finished = true
-				else
-					task.wait(0.25)
+			local now = os.clock()
+			local dt = math.min(now - lastAt, 0.5)
+			lastAt = now
+
+			-- Движение и бои по прибытии.
+			local _moveLines, anyMoving, arrivedAttack = ArmyService.advanceRealtime(
+				state, graph, generatedMap.regionCentroids, dt)
+			local battleLines: { string } = {}
+			if arrivedAttack then
+				battleLines = CombatService.resolveBattles(state, graph)
+				for _, line in ipairs(TurnService.checkEliminationAndVictory(state)) do
+					table.insert(battleLines, line)
+				end
+				for _, line in ipairs(battleLines) do
+					print("[Бой] " .. line)
 				end
 			end
-			if state.phase == "orders" then
-				local completedTurn = state.turn
-				local lines = TurnService.resolveTurn(state, graph)
-				TurnService.beginTurn(state) -- при победе фаза станет "finished"
+
+			-- ИИ: одна страна бота за шаг, по кругу — приказы сразу в движение.
+			local aiChanged = false
+			aiTimer += dt
+			if aiTimer >= Config.Realtime.AiStepSeconds then
+				aiTimer = 0
+				local botIds: { number } = {}
+				for id, country in pairs(state.countries) do
+					if country.alive and country.botControlled then
+						table.insert(botIds, id)
+					end
+				end
+				table.sort(botIds)
+				if #botIds > 0 then
+					if botCursor > #botIds then
+						botCursor = 1
+					end
+					local botId = botIds[botCursor]
+					botCursor += 1
+					local lines = AIService.planCountryTurn(state, graph, botId)
+					if #lines > 0 then
+						aiChanged = true
+						for _, line in ipairs(lines) do
+							if string.find(line, "атаковать") then
+								print("[ИИ] " .. line)
+							end
+						end
+					end
+				end
+			end
+
+			monthTimer += dt
+			if monthTimer >= Config.Realtime.MonthSeconds then
+				monthTimer = 0
+				local monthLines = TurnService.monthTick(state, graph)
+				for _, line in ipairs(monthLines) do
+					if string.find(line, "ПОБЕДА") or string.find(line, "выбывает") then
+						print("[Месяц] " .. line)
+					end
+				end
 				if state.phase == "orders" then
-					planBots()
+					-- Дипломатия ботов и новые предложения — на месячном тике.
+					for _, line in ipairs(DiplomacyService.planBots(state)) do
+						print("[Дипломатия] " .. line)
+					end
 					offerProposals()
-					startOrdersClock()
 				end
 				broadcastDelta(fullChanges())
-				showReportRemote:FireAllClients({ turn = completedTurn, lines = lines })
-				for _, line in ipairs(lines) do
-					print("[Ход " .. tostring(completedTurn) .. "] " .. line)
+				saveGame("месяц " .. tostring(state.turn))
+			elseif arrivedAttack or aiChanged then
+				-- Бой или приказы ИИ изменили регионы/страны/армии заметно.
+				broadcastDelta(fullChanges())
+			else
+				moveTimer += dt
+				if anyMoving and moveTimer >= Config.Realtime.MoveBroadcastInterval then
+					moveTimer = 0
+					broadcastDelta({ armies = GameStateModule.deepCopy(state.armies) })
 				end
-				saveGame("после хода " .. tostring(completedTurn))
 			end
 		end
 	end
 end)
 
-print("[Карта мира 2006] Сервер этапа 9 готов: события, туман войны, сохранения и победа работают; игра автономна после старта, хост передаётся при выходе хозяина.")
+print("[Карта мира 2006] Сервер готов: игра в реальном времени (армии идут по карте, бои по прибытии), события, туман войны, сохранения и победа работают; хост передаётся при выходе хозяина.")

@@ -80,6 +80,11 @@ function SaveService.deserialize(saved: any): GameState?
 	if state.roadWorks == nil then
 		state.roadWorks = {}
 	end
+	for _, army in pairs(state.armies) do
+		if army.travel == nil then
+			army.travel = 0 -- старые записи без realtime-поля
+		end
+	end
 	for _, country in pairs(state.countries) do
 		country.botControlled = true -- до возвращения владельцев ведёт бот
 		country.ready = false

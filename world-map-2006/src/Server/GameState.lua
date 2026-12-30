@@ -332,6 +332,7 @@ local function applyCapital(state: GameState, country: CountryState, regionId: n
 		count = Config.Countries.InitialInfantrySquads,
 		path = {},
 		progress = 0,
+		travel = 0,
 		attackTarget = 0,
 		attackFrom = 0,
 		attackViaSea = false,

@@ -227,9 +227,8 @@ function Validator.validate(
 		if not country.alive then
 			return false, "Страна выбыла из игры.", nil
 		end
-		if country.ready then
-			return false, "Вы уже готовы: авто-приказы в этом ходу не нужны.", nil
-		end
+		-- Реальное время: ходов и готовности больше нет, ИИ-приказы можно
+		-- отдавать в любой момент (движутся стоящие войска).
 		return true, "", { type = kind, countryId = country.id }
 
 	elseif kind == "proposalAnswer" then

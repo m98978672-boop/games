@@ -167,6 +167,7 @@ local function addUnits(state: GameState, countryId: number, regionId: number, k
 		count = count,
 		path = {},
 		progress = 0,
+		travel = 0,
 		attackTarget = 0,
 		attackFrom = 0,
 		attackViaSea = false,
@@ -358,13 +359,31 @@ function ArmyService.issueMove(
 			local def = UnitData.def(army.kind)
 			local path = ArmyService.findPath(graph, state, countryId, def, army.regionId, toId)
 			if path then
-				army.path = path
-				army.progress = 0
-				moved += 1
+				-- Уже идёт именно сюда (в realtime ИИ перепланирует часто):
+				-- не сбрасываем маршрут и пройденный путь.
+				local alreadyGoing = #army.path > 0
+					and (army.path[#army.path] == toId or (army.attackTarget or 0) == toId)
+				if not alreadyGoing then
+					army.path = path
+					army.progress = 0
+					army.travel = 0
+					army.attackTarget = 0
+					army.attackFrom = 0
+					army.attackViaSea = false
+					moved += 1
+				end
 			end
 		end
 	end
 	if moved == 0 then
+		-- Все подходящие армии уже в пути именно сюда: это не ошибка,
+		-- но и нового приказа не было.
+		for _, army in pairs(state.armies) do
+			if army.countryId == countryId and army.count > 0 and #army.path > 0
+				and (army.path[#army.path] == toId or (army.attackTarget or 0) == toId) then
+				return true, string.format("Войска уже идут в «%s».", regionName(toId))
+			end
+		end
 		return false, "Нет пути для войск в этот регион."
 	end
 	return true, string.format(
@@ -524,9 +543,10 @@ function ArmyService.issueAttack(
 		if army.countryId == countryId and army.regionId == fromId and army.count > 0 then
 			local def = UnitData.def(army.kind)
 			local path = ArmyService.findAttackPath(graph, state, countryId, def, army.regionId, toId)
-			if path and #path > 0 then
+			if path and #path > 0 and (army.attackTarget or 0) ~= toId then
 				army.path = path
 				army.progress = 0
+				army.travel = 0
 				army.attackTarget = toId
 				army.attackFrom = fromId
 				-- Корабль идёт по морю до цели — десант (раздел 13).
@@ -536,6 +556,11 @@ function ArmyService.issueAttack(
 		end
 	end
 	if moved == 0 then
+		for _, army in pairs(state.armies) do
+			if army.countryId == countryId and army.count > 0 and (army.attackTarget or 0) == toId then
+				return true, string.format("Войска уже атакуют «%s».", regionName(toId))
+			end
+		end
 		return false, "Нет пути для атаки в этот регион."
 	end
 	return true, string.format(
@@ -567,6 +592,7 @@ function ArmyService.advanceArmies(state: GameState, graph: MapGraph): { string 
 				end
 				points -= cost
 				army.regionId = nextId
+				army.travel = 0
 				table.remove(army.path, 1)
 			end
 			if #army.path == 0 then
@@ -585,6 +611,87 @@ function ArmyService.advanceArmies(state: GameState, graph: MapGraph): { string 
 	-- Сливаем неподвижные армии одного вида в одном регионе.
 	ArmyService.mergeStationaryArmies(state)
 	return lines
+end
+
+-- Реальное время: непрерывное движение армий по маршруту. Армия идёт
+-- от центра текущего региона к центру следующего (path[1]) со скоростью
+-- вида войск (Config.Realtime.Speeds, stud/с); пройденная доля плеча —
+-- army.travel (её клиент рисует маркер ровно между центрами). Морское
+-- плечо не быстрее legCost*SeaTurnSeconds секунд. По прибытии в цель
+-- атаки battle не здесь: CombatService.resolveBattles подберёт армию
+-- с attackTarget == regionId (путь пуст) в том же тике сервера.
+-- Возвращает (строки прибытий, двигалась ли хоть одна армия, прибыла ли
+-- хоть одна армия в цель атаки).
+function ArmyService.advanceRealtime(
+	state: GameState,
+	graph: MapGraph,
+	centroids: { { x: number, z: number } },
+	dt: number
+): ({ string }, boolean, boolean)
+	local lines: { string } = {}
+	local anyMoving = false
+	local arrivedAttack = false
+	if dt <= 0 then
+		return lines, false, false
+	end
+	local ids: { number } = {}
+	for id in pairs(state.armies) do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ipairs(ids) do
+		local army = state.armies[id]
+		if army and #army.path > 0 and army.count > 0 then
+			local def = UnitData.def(army.kind)
+			local speed = Config.Realtime.Speeds[army.kind] or (def.speed * 14)
+			local remaining = dt
+			while #army.path > 0 and remaining > 0 do
+				local nextId = army.path[1]
+				local from = centroids[army.regionId]
+				local to = centroids[nextId]
+				if not from or not to then
+					break
+				end
+				local dist = math.sqrt((to.x - from.x) ^ 2 + (to.z - from.z) ^ 2)
+				if dist < 1 then
+					dist = 1
+				end
+				local legSeconds = dist / speed
+				if def.seaOnly then
+					local minSeconds = legCost(graph, def, army.regionId, nextId) * Config.Realtime.SeaTurnSeconds
+					if legSeconds < minSeconds then
+						legSeconds = minSeconds
+					end
+				end
+				local travel = (army.travel or 0) + remaining / legSeconds
+				if travel >= 1 then
+					remaining = (travel - 1) * legSeconds
+					army.regionId = nextId
+					army.travel = 0
+					army.progress = 0
+					table.remove(army.path, 1)
+					anyMoving = true
+					if #army.path == 0 then
+						if (army.attackTarget or 0) == army.regionId and army.attackTarget ~= 0 then
+							arrivedAttack = true
+						end
+						table.insert(lines, string.format(
+							"%s: отряды (%s) прибыли в регион «%s».",
+							countryName(state, army.countryId),
+							UnitData.name(army.kind),
+							regionName(army.regionId)
+						))
+					end
+				else
+					army.travel = travel
+					anyMoving = true
+					remaining = 0
+				end
+			end
+		end
+	end
+	ArmyService.mergeStationaryArmies(state)
+	return lines, anyMoving, arrivedAttack
 end
 
 -- Объединение неподвижных армий вида в регионе (меньший id выживает).

@@ -1,5 +1,6 @@
--- Верхняя панель (раздел 20): счётчики ресурсов с изменением за ход, номер
--- хода и таймер, налоги, кнопки камеры, «Готово» и пауза хоста (раздел 11).
+-- Верхняя панель (раздел 20): счётчики ресурсов, налоги, кнопки камеры,
+-- ИИ-приказы и пауза хоста. Игра в реальном времени: ни номеров ходов,
+-- ни таймеров, ни кнопки «Готово» здесь больше нет.
 
 local Style = require("./Style")
 
@@ -14,7 +15,6 @@ export type Callbacks = {
 	onAutoOrders: () -> (),
 	onPause: () -> (),
 	onTax: (level: string) -> (),
-	onDurationCycle: () -> (),
 	onDiplomacy: () -> (),
 	onHelp: () -> (),
 }
@@ -53,6 +53,7 @@ function TopBar.new(playerGui: PlayerGui, callbacks: Callbacks)
 	zoomIn.Position = UDim2.new(0, 138, 0, 0)
 	self.readyButton = Style.makeButton(buttons, "Готово", UDim2.new(0, 88, 0, 36), callbacks.onReady)
 	self.readyButton.Position = UDim2.new(0, 182, 0, 0)
+	self.readyButton.Visible = false -- ходов нет: «Готово» не нужна
 	self.pauseButton = Style.makeButton(buttons, "Пауза", UDim2.new(0, 72, 0, 36), callbacks.onPause)
 	self.pauseButton.Position = UDim2.new(0, 276, 0, 0)
 	self.pauseButton.Visible = false
@@ -75,14 +76,9 @@ function TopBar.new(playerGui: PlayerGui, callbacks: Callbacks)
 		self.taxButtons[level] = button
 	end
 
-	-- Длительность хода (хост может изменить и в лобби, и по ходу игры).
-	self.durationButton = Style.makeButton(content, "Ход: 45 с", UDim2.new(0, 132, 0, 30), callbacks.onDurationCycle)
-	self.durationButton.Position = UDim2.new(0, 0, 0, 146)
-	self.durationButton.Visible = false
-
-	-- Автономный ход: серверный ИИ сам отдаёт приказы за вашу страну
-	-- на этот ход и сразу отмечает страну готовой.
-	self.autoButton = Style.makeButton(content, "Автоход", UDim2.new(0, 118, 0, 30), callbacks.onAutoOrders)
+	-- ИИ-приказы: серверный ИИ прямо сейчас отдаёт приказы за вашу страну,
+	-- и войска сразу идут по карте (реальное время, без ходов).
+	self.autoButton = Style.makeButton(content, "ИИ-приказы", UDim2.new(0, 118, 0, 30), callbacks.onAutoOrders)
 	self.autoButton.Position = UDim2.new(0, 140, 0, 146)
 	self.autoButton.Visible = false
 
@@ -97,11 +93,8 @@ function TopBar.new(playerGui: PlayerGui, callbacks: Callbacks)
 	return self
 end
 
-function TopBar:setDurationVisible(visible: boolean, turnSeconds: number?)
-	self.durationButton.Visible = visible
-	if turnSeconds then
-		self.durationButton.Text = "Ход: " .. tostring(turnSeconds) .. " с"
-	end
+-- Совместимость со старыми вызовами: длительности хода больше нет.
+function TopBar:setDurationVisible(_visible: boolean, _turnSeconds: number?)
 end
 
 function TopBar:setHint(text: string)
@@ -116,15 +109,14 @@ function TopBar:setTurnText(text: string)
 	self.turnLabel.Text = text
 end
 
-function TopBar:setReady(ready: boolean)
-	self.readyButton.Text = if ready then "Готово!" else "Готово"
-	self.readyButton.BackgroundColor3 = if ready then ACTIVE_TAX_COLOR else GREY_BUTTON
+-- Совместимость со старыми вызовами: готовности в реальном времени нет.
+function TopBar:setReady(_ready: boolean)
 end
 
-function TopBar:setAutoReady(ready: boolean, visible: boolean)
+function TopBar:setAutoReady(_ready: boolean, visible: boolean)
 	self.autoButton.Visible = visible
-	self.autoButton.Text = if ready then "Автоход: готово" else "Автоход"
-	self.autoButton.BackgroundColor3 = if ready then ACTIVE_TAX_COLOR else GREY_BUTTON
+	self.autoButton.Text = "ИИ-приказы"
+	self.autoButton.BackgroundColor3 = GREY_BUTTON
 end
 
 function TopBar:setPauseVisible(visible: boolean)

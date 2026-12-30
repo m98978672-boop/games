@@ -109,16 +109,54 @@ function TurnService.resolveTurn(state: GameState, neighborsOrGraph: any): { str
 	append(ArmyService.applyCutOffAttrition(state, graph)) -- 6: отрезанные войска (12)
 	append(EconomyService.resolveTurn(state, graph.neighbors)) -- 6: экономика (этап 2)
 
-	-- Страна без единого региона выбывает (раздел 19); захват — этап 4.
+		append(TurnService.checkEliminationAndVictory(state))
+	return lines
+end
+
+-- Выбывание стран без регионов + проверка победы. Вынесено отдельно:
+-- в реальном времени бои идут по прибытии армий, и проверять выбывание
+-- надо сразу после боя, не дожидаясь месячного тика.
+function TurnService.checkEliminationAndVictory(state: GameState): { string }
+	local lines: { string } = {}
 	for _, country in pairs(state.countries) do
 		if country.alive and #GameStateModule.regionsOfCountry(state, country.id) == 0 then
 			country.alive = false
 			table.insert(lines, country.name .. " выбывает: не осталось регионов.")
 		end
 	end
-
 	-- Проверка победы (этап 9): 60% мира / все соперники выбыли / счёт на ходу 150.
-	append(WinService.checkVictory(state))
+	for _, line in ipairs(WinService.checkVictory(state)) do
+		table.insert(lines, line)
+	end
+	return lines
+end
+
+-- Месячный тик реального времени: стройки, найм, эффекты предложений
+-- и договоров, события, снабжение, экономика — но БЕЗ движения армий
+-- и боёв (они идут непрерывно в Main) и без смены фаз/таймеров.
+-- Внутренний state.turn здесь — просто счётчик месяцев для сроков
+-- (стройкa 1–3 месяца, договоры, победа на месяце 150).
+function TurnService.monthTick(state: GameState, neighborsOrGraph: any): { string }
+	local lines: { string } = {}
+	if state.winner ~= 0 then
+		state.phase = "finished"
+		return lines
+	end
+	local graph = normalizeGraph(neighborsOrGraph)
+	local function append(stepLines: { string })
+		for _, line in ipairs(stepLines) do
+			table.insert(lines, line)
+		end
+	end
+	append(BuildingService.progressAll(state))
+	append(ArmyService.produceRecruits(state))
+	append(ProposalService.resolveOutcomes(state))
+	append(DiplomacyService.applyTurnEffects(state))
+	append(EventService.applyTurnEvents(state))
+	append(ArmyService.applyCutOffAttrition(state, graph))
+	append(EconomyService.resolveTurn(state, graph.neighbors))
+	append(TurnService.checkEliminationAndVictory(state))
+	state.turn += 1
 	return lines
 end
 

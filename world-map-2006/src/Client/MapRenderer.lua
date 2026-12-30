@@ -4,7 +4,8 @@
 -- морские пути — пунктир. Карту рисует клиент по данным (раздел 22).
 -- Детализация по высоте камеры (раздел 5): границы видны всегда, но их
 -- толщина растёт с высотой (иначе с «Вся карта» они тоньше пикселя);
--- названия крупных регионов видны и сверху, остальные — при приближении.
+-- названия регионов показываются только при приближении, чтобы сверху
+-- не закрывали саму карту.
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -400,20 +401,19 @@ end
 -- Границы: видны на ЛЮБОЙ высоте, толщина масштабируется с высотой —
 -- на «Вся карта» в узком окне высота камеры бывает >9200, и прежний
 -- порог просто выключал все линии; к тому же 0.22 stud сверху тоньше
--- пикселя. Названия: ближе 4800 — все регионы обычным размером;
--- выше — только крупные по площади регионы (иначе Европа превращается
--- в кашу), зато увеличенные пропорционально высоте, чтобы читались.
+-- пикселя. Названия регионов: только при приближении (высота < 4800).
+-- Сверху названия НЕ показываем: увеличенные подписи крупных регионов
+-- закрывали саму карту — игрок видел одни имена и не видел сушу.
 function MapRenderer:setLOD(height: number, force: boolean?)
 	self.currentHeight = height
 	local nearLabels = height < 4800
-	local farLabels = not nearLabels and height < 15000
-	local mode = if nearLabels then "N" elseif farLabels then "F" else "-"
+	local mode = if nearLabels then "N" else "-"
 	local signature = mode .. tostring(sizeBucketFor(height))
 	if not force and signature == self.lodSignature then
 		return
 	end
 	self.lodSignature = signature
-	self.labelsVisible = nearLabels or farLabels
+	self.labelsVisible = nearLabels
 	self.bordersVisible = true
 
 	for i, part in ipairs(self.borderParts) do
@@ -438,10 +438,6 @@ function MapRenderer:setLOD(height: number, force: boolean?)
 		if nearLabels then
 			info.gui.Enabled = true
 			info.gui.Size = UDim2.new(11, 0, 2.2, 0)
-		elseif farLabels and info.cells >= 40 then
-			info.gui.Enabled = true
-			local width = math.clamp(height * 0.016, 30, 170)
-			info.gui.Size = UDim2.new(width, 0, width * 0.2, 0)
 		else
 			info.gui.Enabled = false
 		end

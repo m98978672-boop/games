@@ -381,6 +381,7 @@ local function resolveBattle(
 			army.attackViaSea = false
 			army.path = {}
 			army.progress = 0
+			army.travel = 0
 		end
 		table.insert(lines, string.format(
 			"%s заняла пустой регион «%s» без боя.",
@@ -506,6 +507,7 @@ local function resolveBattle(
 			army.attackViaSea = false
 			army.path = {}
 			army.progress = 0
+			army.travel = 0
 		end
 		table.insert(lines, string.format(
 			"%s захватила регион «%s»%s: потери атакующих — %d отряд(ов), защитников — %d. Прогноз перед боем: %s",
@@ -533,6 +535,7 @@ local function resolveBattle(
 				if retreat then
 					army.path = retreat
 					army.progress = 0
+					army.travel = 0
 				end
 			end
 			army.attackTarget = 0

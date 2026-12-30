@@ -295,7 +295,7 @@ function RegionPanel:rebuildActions(info: RegionInfo)
 	end
 	for _, option in ipairs(info.recruitOptions) do
 		local kind = option.kind
-		local text = option.name .. " — " .. option.priceText .. " (" .. tostring(option.turns) .. " х.)"
+		local text = option.name .. " — " .. option.priceText .. " (~" .. tostring(option.turns) .. " с)"
 		if option.note ~= "" then
 			text ..= " · " .. option.note
 		end

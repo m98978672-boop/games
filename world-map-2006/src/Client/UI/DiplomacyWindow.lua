@@ -3,6 +3,9 @@
 -- за деньги, разрыв действующих договоров. Входящие предложения приходят
 -- тем же окном, что обычные (ShowProposal с флагом diplo).
 
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+
 local Style = require("./Style")
 
 local DiplomacyWindow = {}
@@ -39,7 +42,7 @@ function DiplomacyWindow.new(
 
 	self.hint = Style.makeLabel(
 		content,
-		"Союз: мир между вами и проход по союзным землям. Торговый договор: монеты каждый ход.",
+		"Союз: мир между вами и проход по союзным землям. Торговый договор: монеты каждый месяц.",
 		UDim2.new(1, 0, 0, 30),
 		false,
 		12
@@ -93,7 +96,8 @@ function DiplomacyWindow:refresh(gameState: any, myCountryId: number)
 			table.insert(statusParts, "СОЮЗ")
 		end
 		if rel and rel.nonAggressionUntil and rel.nonAggressionUntil >= (gameState.turn or 0) and rel.nonAggressionUntil > 0 then
-			table.insert(statusParts, "мир до хода " .. tostring(rel.nonAggressionUntil))
+			local monthsLeft = rel.nonAggressionUntil - (gameState.turn or 0)
+			table.insert(statusParts, "мир ещё ~" .. tostring(monthsLeft * Config.Realtime.MonthSeconds) .. " с")
 		end
 		if rel and rel.tradePact then
 			table.insert(statusParts, "ТОРГОВЛЯ")

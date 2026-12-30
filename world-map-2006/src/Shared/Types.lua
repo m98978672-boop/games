@@ -142,6 +142,7 @@ export type ArmyState = {
 	count: number, -- отрядов; 1 отряд пехоты = 10 бойцов
 	path: { number }, -- оставшиеся регионы маршрута (пусто = стоит на месте)
 	progress: number, -- очки хода, накопленные на текущее плечо пути (этап 3)
+	travel: number, -- realtime: доля 0..1 пройденного текущего плеча между regionId и path[1]
 	attackTarget: number, -- регион атаки по окончании маршрута (0 = обычный поход, этап 4)
 	attackFrom: number, -- откуда начали атаку (куда отступать при неудаче)
 	attackViaSea: boolean, -- последнее плечо — морское (десант x0.7, раздел 13)
@@ -214,7 +215,7 @@ export type RelationState = {
 
 export type GameState = {
 	version: number,
-	phase: string, -- lobby | orders | resolving (раздел 11)
+	phase: string, -- lobby | orders (после старта игра идёт в реальном времени) | finished
 	turn: number,
 	rngSeed: number,
 	settings: GameSettings,

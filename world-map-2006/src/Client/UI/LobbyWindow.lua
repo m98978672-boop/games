@@ -99,10 +99,8 @@ function LobbyWindow.new(playerGui: PlayerGui, callbacks: Callbacks)
 	self.difficultyValue = settingRow(3, "Сложность:", function()
 		callbacks.onSetting("difficulty", self.nextDifficulty)
 	end)
-	self.durationValue = settingRow(4, "Длительность хода:", function()
-		callbacks.onSetting("turnSeconds", self.nextTurnSeconds)
-	end)
-	self.fogValue = settingRow(5, "Туман войны:", function()
+	-- Длительности хода в лобби больше нет: игра идёт в реальном времени.
+	self.fogValue = settingRow(4, "Туман войны:", function()
 		callbacks.onSetting("fogOfWar", not self.currentFog)
 	end)
 
@@ -190,19 +188,11 @@ function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 		self.nextBotCount = 0
 	end
 	self.nextDifficulty = settings.difficulty % #Config.Lobby.Difficulties + 1
-	local durationIndex = 1
-	for i, option in ipairs(Config.Turn.DurationOptions) do
-		if option == settings.turnSeconds then
-			durationIndex = i
-		end
-	end
-	self.nextTurnSeconds = Config.Turn.DurationOptions[durationIndex % #Config.Turn.DurationOptions + 1]
 	self.currentFog = settings.fogOfWar
 
 	self.modeValue.Text = modeLabel(settings.mode)
 	self.botsValue.Text = string.format("%d (макс. %d)", settings.botCount, effectiveMaxBots)
 	self.difficultyValue.Text = Config.Lobby.Difficulties[settings.difficulty] or "?"
-	self.durationValue.Text = tostring(settings.turnSeconds) .. " с"
 	self.fogValue.Text = if settings.fogOfWar then "Вкл" else "Выкл"
 	self.hostFrame.Visible = isHost
 	self.startButton.Visible = isHost

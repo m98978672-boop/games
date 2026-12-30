@@ -1,7 +1,7 @@
 -- Клиент: сервер — источник правды (раздел 3). Карта строится из Shared-данных
 -- (раздел 22: рисует клиент), состояние партии приходит снимками StateSnapshot
 -- и дельтами StateDelta и здесь применяется к интерфейсу и карте.
--- Этапы 2–3: лобби, ходы с таймером, экономика в TopBar, приказы
+-- Этапы 2–3: лобби, игра в реальном времени (без ходов), экономика в TopBar, приказы
 -- строительства/найма/походов в панели региона, маркеры армий.
 
 local RunService = game:GetService("RunService")
@@ -284,19 +284,19 @@ local function buildRegionInfo(regionId: number): RegionPanel.RegionInfo
 	local constructionText = ""
 	if dyn.construction then
 		constructionText = string.format(
-			"Строится: %s ур.%d — осталось %d ход.",
+			"Строится: %s ур.%d — ещё ~%d с.",
 			BuildingData.name(dyn.construction.building),
 			dyn.construction.targetLevel,
-			dyn.construction.turnsLeft
+			dyn.construction.turnsLeft * Config.Realtime.MonthSeconds
 		)
 	end
 	local queueParts: { string } = {}
 	for _, job in ipairs(dyn.recruitQueue or {}) do
 		table.insert(queueParts, string.format(
-			"%s ×%d — %d ход.",
+			"%s ×%d — ~%d с.",
 			UnitData.name(job.kind),
 			job.count,
-			job.turnsLeft
+			job.turnsLeft * Config.Realtime.MonthSeconds
 		))
 	end
 	local queueText = if #queueParts > 0 then "В найме: " .. table.concat(queueParts, "; ") else ""
@@ -407,7 +407,7 @@ local function buildRegionInfo(regionId: number): RegionPanel.RegionInfo
 			kind = udef.kind,
 			name = udef.name,
 			priceText = table.concat(priceParts, " + "),
-			turns = udef.productionTurns,
+			turns = udef.productionTurns * Config.Realtime.MonthSeconds,
 			note = note,
 		})
 	end
@@ -524,6 +524,62 @@ local function refreshSelectedPanel()
 	end
 end
 
+-- Маркеры армий (реальное время): каждая армия — отдельный маркер;
+-- идущая армия получает позицию между центрами её региона и следующего,
+-- неподвижные раскладываются сеткой по региону, чтобы не слипались.
+local function refreshUnitsOnly()
+	if not (rendererReady and unitRenderer and generatedMap and gameState) then
+		return
+	end
+	local visibleRegions = fogVisibleRegions()
+	local meForFog = myCountry()
+	local armyIds: { number } = {}
+	for id in pairs(gameState.armies) do
+		table.insert(armyIds, id)
+	end
+	table.sort(armyIds)
+	local slotByRegion: { [number]: number } = {}
+	local markers: { any } = {}
+	for _, armyId in ipairs(armyIds) do
+		local army = gameState.armies[armyId]
+		if army and army.count > 0 then
+			local fogOk = visibleRegions == nil or meForFog == nil
+				or Fog.isArmyVisible(gameState, meForFog.id, army.countryId, army.regionId, visibleRegions)
+			local cent = generatedMap.regionCentroids[army.regionId]
+			if fogOk and cent then
+				local country = countryById(army.countryId)
+				local color = Color3.new(1, 1, 1)
+				if country then
+					color = COLOR_BY_INDEX[country.colorIndex] or color
+				end
+				local x, z
+				local nextId = if army.path then army.path[1] else 0
+				if nextId and nextId ~= 0 and generatedMap.regionCentroids[nextId] then
+					local c2 = generatedMap.regionCentroids[nextId]
+					local t = math.clamp(army.travel or 0, 0, 1)
+					x = cent.x + (c2.x - cent.x) * t + 9
+					z = cent.z + (c2.z - cent.z) * t + 9
+				else
+					local slot = slotByRegion[army.regionId] or 0
+					slotByRegion[army.regionId] = slot + 1
+					x = cent.x + 9 + ((slot % 3) - 1) * 10
+					z = cent.z + 9 + ((math.floor(slot / 3) % 3) - 1) * 10
+				end
+				table.insert(markers, {
+					key = "a" .. tostring(army.id),
+					regionId = army.regionId,
+					color = color,
+					total = army.count,
+					kindsPresent = 1,
+					x = x,
+					z = z,
+				})
+			end
+		end
+	end
+	unitRenderer:refresh(markers, generatedMap.regionCentroids)
+end
+
 local function refreshAll()
 	if not gameState then
 		return
@@ -553,43 +609,7 @@ local function refreshAll()
 		renderer:setRegionColors(colorByRegion)
 		renderer:setCapitals(capitals)
 		renderer:refreshCountryBorders(ownerByRegion)
-		if unitRenderer and generatedMap then
-			local byRegion: { [number]: any } = {}
-			local visibleRegions = fogVisibleRegions()
-			local meForFog = myCountry()
-			for _, army in pairs(gameState.armies) do
-				local fogOk = visibleRegions == nil or meForFog == nil
-					or Fog.isArmyVisible(gameState, meForFog.id, army.countryId, army.regionId, visibleRegions)
-				if army.count > 0 and fogOk then
-					local entry = byRegion[army.regionId]
-					if not entry then
-						local country = countryById(army.countryId)
-						local color = Color3.new(1, 1, 1)
-						if country then
-							color = COLOR_BY_INDEX[country.colorIndex] or color
-						end
-						entry = {
-							regionId = army.regionId,
-							color = color,
-							total = 0,
-							kindsPresent = 0,
-							seen = {},
-						}
-						byRegion[army.regionId] = entry
-					end
-					entry.total += army.count
-					if not entry.seen[army.kind] then
-						entry.seen[army.kind] = true
-						entry.kindsPresent += 1
-					end
-				end
-			end
-			local markers: { any } = {}
-			for _, entry in pairs(byRegion) do
-				table.insert(markers, entry)
-			end
-			unitRenderer:refresh(markers, generatedMap.regionCentroids)
-		end
+		refreshUnitsOnly()
 	end
 
 	local country = myCountry()
@@ -618,17 +638,14 @@ local function refreshAll()
 				if country.starving then " · ГОЛОД" else ""
 			))
 			topBar:setTax(country.tax)
-			topBar:setReady(country.ready)
-			topBar:setAutoReady(country.ready, gameState.phase == "orders")
+			topBar:setAutoReady(false, gameState.phase == "orders")
 		else
 			topBar:setResourcesText("Деньги — · Еда —\nМеталл — · Нефть —\nЛюди — · Довольство —")
 			topBar:setTax("medium")
-			topBar:setReady(false)
 			topBar:setAutoReady(false, false)
 		end
 		topBar:setPauseVisible(isHost and gameState.phase == "orders")
 		topBar:setPaused(isPaused)
-		topBar:setDurationVisible(isHost, gameState.settings and gameState.settings.turnSeconds)
 	end
 	refreshSelectedPanel()
 end
@@ -656,7 +673,13 @@ local function applyDelta(payload: any)
 		return
 	end
 	local changes = payload.changes or {}
+	local onlyArmies = true
+	local hasChanges = false
 	for key, value in pairs(changes) do
+		hasChanges = true
+		if key ~= "armies" then
+			onlyArmies = false
+		end
 		if key == "countries" or key == "regions" or key == "armies" then
 			for id, entry in pairs(value) do
 				gameState[key][id] = entry
@@ -665,7 +688,13 @@ local function applyDelta(payload: any)
 			gameState[key] = value
 		end
 	end
-	refreshAll()
+	if hasChanges and onlyArmies then
+		-- Частые позиции идущих армий: перекрашивать всю карту не нужно,
+		-- двигаем только маркеры (плавно, в UnitRenderer:update).
+		refreshUnitsOnly()
+	else
+		refreshAll()
+	end
 end
 
 stateSnapshotRemote.OnClientEvent:Connect(applySnapshot)
@@ -708,7 +737,8 @@ local function pressReady()
 			sendAction({ type = "lobbySetReady", ready = not entry.ready })
 		end
 	elseif gameState.phase == "orders" then
-		sendAction({ type = "readyTurn" })
+		-- Реальное время: приказы выполняются сразу, «Готово» не существует.
+		-- Пробел в игре ничего не делает.
 	end
 end
 
@@ -731,7 +761,7 @@ topBar = TopBar.new(playerGui, {
 	onReady = pressReady,
 	onAutoOrders = function()
 		sendAction({ type = "autoOrders" })
-		showHint("Автоход: ИИ отдаёт приказы за вашу страну…")
+		showHint("ИИ-приказы отданы: войска двинулись по карте.")
 	end,
 	onPause = function()
 		sendAction({ type = "setPaused", paused = not isPaused })
@@ -750,25 +780,6 @@ topBar = TopBar.new(playerGui, {
 			diplomacyRef:show(gameState, if me then me.id else 0)
 		else
 			showHint("Дипломатия доступна после начала игры.")
-		end
-	end,
-	onDurationCycle = function()
-		if not gameState or not gameState.settings then
-			return
-		end
-		local options = Config.Turn.DurationOptions
-		local current = gameState.settings.turnSeconds
-		local nextIndex = 1
-		for i, option in ipairs(options) do
-			if option == current then
-				nextIndex = i % #options + 1
-			end
-		end
-		local nextSeconds = options[nextIndex]
-		if gameState.phase == "lobby" then
-			sendAction({ type = "lobbySetSetting", key = "turnSeconds", value = nextSeconds })
-		else
-			sendAction({ type = "setTurnDuration", turnSeconds = nextSeconds })
 		end
 	end,
 })
@@ -881,9 +892,9 @@ proposalRef = ProposalWindow.new(playerGui, function(answer: string)
 	end
 	sendAction({ type = "proposalAnswer", answer = answer })
 	if answer ~= "later" then
-		showHint("Решение по предложению отправлено. Итог — в отчёте хода.")
+		showHint("Решение по предложению отправлено. Итог — в ближайший месячный тик.")
 	else
-		showHint("Предложение отложено: оно вернётся через 3 хода.")
+		showHint("Предложение отложено: оно вернётся позже.")
 	end
 end)
 helpRef = HelpWindow.new(playerGui)
@@ -1069,6 +1080,7 @@ task.spawn(function()
 		renderer:setLOD(cameraController:getHeight())
 		if unitRenderer then
 			unitRenderer:setLOD(cameraController:getHeight())
+			unitRenderer:update(dt)
 		end
 		if topBar then
 			if not gameState or gameState.phase == "lobby" then
@@ -1077,10 +1089,9 @@ task.spawn(function()
 				local w = countryById(gameState.winner)
 				topBar:setTurnText("Игра окончена. Победитель: " .. (if w then w.name else "?"))
 			elseif isPaused then
-				topBar:setTurnText("Ход " .. tostring(gameState.turn) .. " · пауза")
+				topBar:setTurnText("Пауза")
 			else
-				local remaining = math.max(0, math.ceil(turnEndsAt - workspace:GetServerTimeNow()))
-				topBar:setTurnText("Ход " .. tostring(gameState.turn) .. " · осталось " .. tostring(remaining) .. " с")
+				topBar:setTurnText("Игра в реальном времени")
 			end
 		end
 	end)

@@ -53,6 +53,7 @@ local function insertArmy(state: GameState, countryId: number, regionId: number,
 		count = count,
 		path = {},
 		progress = 0,
+		travel = 0,
 		attackTarget = 0,
 		attackFrom = 0,
 		attackViaSea = false,
@@ -182,6 +183,34 @@ local function run(): ({ string }, { string })
 	CombatService.resolveBattles(emptyState, graph)
 	check(emptyState.regions[emptyTarget].owner == emptyHost.id, "пустой регион занимается без боя")
 	stat("пустой регион: захват без боя")
+
+	-- Реальное время: армия буквально идёт по плечу маршрута (доля travel),
+	-- бой случается по прибытии; месячный тик не трогает фазу и не двигает армии.
+	local rtState, rtHost, _rtFriend = makeStartedState()
+	local rtTarget = findNeutral("Р", 1, rtState)
+	local rtStaging = landNeighbors[rtTarget][1]
+	rtState.regions[rtStaging].owner = rtHost.id
+	rtState.regions[rtTarget].neutralGarrison = 0
+	local rtArmyId = insertArmy(rtState, rtHost.id, rtStaging, "infantry", 5)
+	local okRt = ArmyService.issueAttack(rtState, graph, rtHost.id, rtStaging, rtTarget)
+	check(okRt, "realtime: приказ атаки должен приниматься")
+	local rtArmy = rtState.armies[rtArmyId]
+	if rtArmy == nil then
+		error("realtime: армия не найдена после приказа")
+	end
+	local _rtLines1, rtMoving1, rtArrived1 = ArmyService.advanceRealtime(rtState, graph, generated.regionCentroids, 0.05)
+	check(rtMoving1 and not rtArrived1, "realtime: малый шаг — армия в пути, боя ещё нет")
+	check(rtArmy.regionId == rtStaging and (rtArmy.travel or 0) > 0 and rtArmy.travel < 1,
+		"realtime: travel показывает долю пройденного плеча")
+	local _rtLines2, _rtMoving2, rtArrived2 = ArmyService.advanceRealtime(rtState, graph, generated.regionCentroids, 120)
+	check(rtArrived2, "realtime: большое dt доводит армию до цели атаки")
+	CombatService.resolveBattles(rtState, graph)
+	check(rtState.regions[rtTarget].owner == rtHost.id, "realtime: по прибытии пустой нейтрал захвачен")
+	local rtTurnBefore = rtState.turn
+	TurnService.monthTick(rtState, graph)
+	check(rtState.turn == rtTurnBefore + 1 and rtState.phase == "orders",
+		"monthTick: месяц прибавился, фаза осталась игровой (без резолюции хода)")
+	stat("реальное время: армия идёт по плечу (travel), бой по прибытии, monthTick без фаз")
 
 	-- Формулы сил: мораль, местность, танки в горах, десант (раздел 13).
 	local powState, powHost, _ = makeStartedState()

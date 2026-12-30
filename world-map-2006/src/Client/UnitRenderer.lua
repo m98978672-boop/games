@@ -1,17 +1,21 @@
 -- Маркеры армий на карте (раздел 10, графика 2006 — только Part):
--- в каждом регионе с войсками — основание цвета страны, стопка кубиков
--- по числу представленных видов войск (не больше трёх) и табличка
--- с общим числом отрядов. Армия в пути показывается в последнем
--- пройденном ею регионе; точная интерполяция появится вместе с боями.
+-- в каждом регионе с войсками — основание цвета страны, кубик отряда
+-- и табличка с числом отрядов. В реальном времени маркер идёт между
+-- центрами регионов: клиент плавно ведёт его к позиции из последнего
+-- снимка сервера (поле travel у армии), поэтому войска буквально
+-- ходят по карте, а не прыгают от региона к региону.
 
 local UnitRenderer = {}
 UnitRenderer.__index = UnitRenderer
 
 export type ArmyMarker = {
+	key: string, -- стабильный ключ (по id армии), чтобы маркер не пересоздавался
 	regionId: number,
 	color: Color3,
 	total: number,
 	kindsPresent: number,
+	x: number?, -- целевая мировая позиция (центр региона или интерполяция пути)
+	z: number?,
 }
 
 local OFFSET_X = 9
@@ -32,83 +36,133 @@ function UnitRenderer.new(parentFolder: Folder)
 	folder.Name = "Armies"
 	folder.Parent = parentFolder
 	self.folder = folder
-	self.labelGuis = {} :: { BillboardGui }
+	self.views = {} -- [key] = {plate, block, anchor, gui, label, curX, curZ, targetX, targetZ, text}
 	self.currentHeight = 6000
 	self.lodBucket = -1
 	self.labelsVisible = true
+	self.markerScale = 1
 	return self
 end
 
-function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number, z: number } })
+local function createView(self: any, marker: ArmyMarker, x: number, z: number): any
 	local folder = self.folder
-	if not folder then
-		return
-	end
-	for _, child in ipairs(folder:GetChildren()) do
-		child:Destroy()
-	end
-	self.labelGuis = {}
-	-- Новые таблички создаются обычным размером; следующий setLOD
-	-- (в RenderStepped) обязан их перенастроить под текущую высоту.
-	self.lodBucket = -1
 	local dark = BrickColor.new("Black").Color
+
+	local plate = makePart("ArmyPlate")
+	plate.Size = Vector3.new(9 * self.markerScale, 0.6, 9 * self.markerScale)
+	plate.Position = Vector3.new(x, 1.3, z)
+	plate.Color = marker.color
+	plate.TopSurface = Enum.SurfaceType.Studs
+	plate.Parent = folder
+
+	local block = makePart("ArmyBlock")
+	block.Size = Vector3.new(3.4 * self.markerScale, 1.8, 3.4 * self.markerScale)
+	block.Position = Vector3.new(x, 2.5, z)
+	block.Color = marker.color
+	block.TopSurface = Enum.SurfaceType.Smooth
+	block.Parent = folder
+
+	local anchor = makePart("ArmyLabelAnchor")
+	anchor.Size = Vector3.new(0.5, 0.5, 0.5)
+	anchor.Position = Vector3.new(x, 5.8, z)
+	anchor.Transparency = 1
+	anchor.TopSurface = Enum.SurfaceType.Smooth
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "ArmyLabel"
+	gui.Size = UDim2.new(6, 0, 2.2, 0)
+	gui.MaxDistance = 40000
+	gui.AlwaysOnTop = false
+	gui.Adornee = anchor
+	local label = Instance.new("TextLabel")
+	label.Name = "Text"
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.ArialBold
+	label.TextScaled = true
+	label.TextColor3 = marker.color:Lerp(dark, 0.45)
+	label.TextStrokeTransparency = 0.4
+	label.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
+	label.Text = tostring(marker.total)
+	label.Parent = gui
+	gui.Parent = anchor
+	anchor.Parent = folder
+
+	return {
+		plate = plate,
+		block = block,
+		anchor = anchor,
+		gui = gui,
+		label = label,
+		curX = x,
+		curZ = z,
+		targetX = x,
+		targetZ = z,
+		text = tostring(marker.total),
+	}
+end
+
+function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number, z: number } })
+	local dark = BrickColor.new("Black").Color
+	local seen: { [string]: boolean } = {}
 	for _, marker in ipairs(markers) do
 		local centroid = centroids[marker.regionId]
 		if centroid then
-			local x = centroid.x + OFFSET_X
-			local z = centroid.z + OFFSET_Z
-		local plate = makePart("ArmyPlate")
-		plate.Size = Vector3.new(9, 0.6, 9)
-		plate.Position = Vector3.new(x, 1.3, z)
-			plate.Color = marker.color
-			plate.TopSurface = Enum.SurfaceType.Studs
-			plate.Parent = folder
-
-			local blocks = math.min(marker.kindsPresent, 3)
-			for i = 1, blocks do
-			local block = makePart("ArmyBlock")
-			block.Size = Vector3.new(3.4, 1.8, 3.4)
-			block.Position = Vector3.new(x, 2.5 + (i - 1) * 1.9, z)
-				block.Color = marker.color
-				block.TopSurface = Enum.SurfaceType.Smooth
-				block.Parent = folder
+			local x = marker.x or (centroid.x + OFFSET_X)
+			local z = marker.z or (centroid.z + OFFSET_Z)
+			local key = marker.key
+			seen[key] = true
+			local view = self.views[key]
+			if not view then
+				view = createView(self, marker, x, z)
+				self.views[key] = view
+				-- Новый маркер сразу настраиваем под текущую высоту.
+				self.lodBucket = -1
 			end
+			view.targetX = x
+			view.targetZ = z
+			view.plate.Color = marker.color
+			view.block.Color = marker.color
+			local text = tostring(marker.total)
+			if view.text ~= text then
+				view.text = text
+				view.label.Text = text
+			end
+			view.label.TextColor3 = marker.color:Lerp(dark, 0.45)
+		end
+	end
+	for key, view in pairs(self.views) do
+		if not seen[key] then
+			view.plate:Destroy()
+			view.block:Destroy()
+			view.anchor:Destroy() -- унесёт gui и подпись с собой
+			self.views[key] = nil
+		end
+	end
+end
 
-			local anchor = makePart("ArmyLabelAnchor")
-			anchor.Size = Vector3.new(0.5, 0.5, 0.5)
-		anchor.Position = Vector3.new(x, 2.5 + blocks * 1.9 + 1.4, z)
-		anchor.Transparency = 1
-		anchor.TopSurface = Enum.SurfaceType.Smooth
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "ArmyLabel"
-			gui.Size = UDim2.new(6, 0, 2.2, 0)
-			gui.MaxDistance = 40000
-			gui.AlwaysOnTop = false
-			gui.Adornee = anchor
-			local label = Instance.new("TextLabel")
-			label.Name = "Text"
-			label.Size = UDim2.fromScale(1, 1)
-			label.BackgroundTransparency = 1
-			label.Font = Enum.Font.ArialBold
-			label.TextScaled = true
-			label.TextColor3 = marker.color:Lerp(dark, 0.45)
-			label.TextStrokeTransparency = 0.4
-			label.TextStrokeColor3 = Color3.fromRGB(255, 255, 255)
-			label.Text = tostring(marker.total)
-			label.Parent = gui
-			gui.Parent = anchor
-			anchor.Parent = folder
-			table.insert(self.labelGuis, gui)
+-- Плавное движение маркеров к целевым позициям (вызывается каждый кадр).
+function UnitRenderer:update(dt: number)
+	if dt <= 0 then
+		return
+	end
+	local k = 1 - math.exp(-8 * dt)
+	for _, view in pairs(self.views) do
+		local dx = view.targetX - view.curX
+		local dz = view.targetZ - view.curZ
+		if math.abs(dx) > 0.05 or math.abs(dz) > 0.05 then
+			view.curX += dx * k
+			view.curZ += dz * k
+			view.plate.Position = Vector3.new(view.curX, 1.3, view.curZ)
+			view.block.Position = Vector3.new(view.curX, 2.5, view.curZ)
+			view.anchor.Position = Vector3.new(view.curX, 5.8, view.curZ)
 		end
 	end
 end
 
 function UnitRenderer:setLOD(height: number)
 	self.currentHeight = height
-	-- Таблички с числами видны и на «Вся карта» (высота там бывает выше
-	-- прежнего порога 7600 — в узком окне Studio), но сверху увеличиваются
-	-- пропорционально высоте, иначе цифра в 6 stud нечитаема. Размеры
-	-- пересчитываем только на ступенях высоты x1.25, не каждый кадр.
+	-- Размер маркеров и табличек растёт с высотой, иначе сверху их не видно.
+	self.markerScale = math.clamp(height / 6000, 1, 2.6)
 	local labelsVisible = height < 15000
 	local bucket = math.floor(math.log(math.max(height, 1)) / math.log(1.25))
 	if bucket == self.lodBucket and labelsVisible == self.labelsVisible then
@@ -117,9 +171,11 @@ function UnitRenderer:setLOD(height: number)
 	self.lodBucket = bucket
 	self.labelsVisible = labelsVisible
 	local width = if height < 7600 then 6 else math.clamp(height * 0.006, 6, 60)
-	for _, gui in ipairs(self.labelGuis) do
-		gui.Enabled = labelsVisible
-		gui.Size = UDim2.new(width, 0, width * 0.367, 0)
+	for _, view in pairs(self.views) do
+		view.gui.Enabled = labelsVisible
+		view.gui.Size = UDim2.new(width, 0, width * 0.367, 0)
+		view.plate.Size = Vector3.new(9 * self.markerScale, 0.6, 9 * self.markerScale)
+		view.block.Size = Vector3.new(3.4 * self.markerScale, 1.8, 3.4 * self.markerScale)
 	end
 end
 
