@@ -114,3 +114,11 @@ window.GamesEngine.create({ preset: 'survival', packs: ['pack:studio'] })
 - Главная MiniForge ведёт к Studio и AI-агенту; GitHub Pages URL-пути: `/games/playverse-studio/` и `/games/playverse-studio/agent.html`.
 - Edge Function и миграция лежат в `supabase/functions/playverse-agent/` и `supabase/migrations/*playverse_agent*`. Arena API secret хранить только в Supabase Secrets.
 - Локальная проверка: `cd playverse-studio && npm ci && npm run check`.
+
+## 4. YouTube Studio (автономная генерация видео для YouTube)
+- Отдельный проект **`youtube-studio/`** (Python, не сайт Games; в `RatCore` не входит). Один запуск — панель управления и автономный конвейер: тема → сценарий → озвучка → картинки → рендер → публикация YouTube.
+- Всё бесплатно и без подписок: ИИ — локальный Ollama / OpenAI-совместимый API / офлайн-шаблоны (`templates.py`), озвучка — Piper локально или edge-tts или немой режим, картинки — Pollinations без ключа или процедурные ffmpeg-фоны, монтаж — ffmpeg, YouTube — бесплатный OAuth (`client_secret.json`, токен `data/yt_token.json`; можно подхватить `youtube-bot/data/token.json`).
+- Запуск: `cd youtube-studio && ./start.sh` (или `start.bat`, `python -m youtube_studio`); команды: `run`, `make`, `doctor`, `stop`, `status`, `token`. Демо без сети: `--demo`.
+- Панель управления с телефона: веб-панель на `0.0.0.0:8780`, доступ по секретному ключу `?k=` (`data/panel_token.txt`), QR-код в терминале и на `/qr`. Кнопки СТАРТ/СТОП/«Сделать сейчас»/полное выключение; вкладки Обзор/Лог/Видео/Настройки.
+- Длинные ролики до 360 минут: сценарий пишется частями (`script_part_XX.json`), озвучка/рендер по сценам с чекпоинтами (`scene_XXXX/scene.json`, `seg.mp4`) — продолжение после сбоя; остановка прерывает текущий ffmpeg.
+- Проверки: `cd youtube-studio && python -m unittest discover -s tests -v` (офлайн, без интернета и OAuth). Документация владельца: `youtube-studio/README_RU.md`.

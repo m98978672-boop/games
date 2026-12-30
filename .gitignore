@@ -40,3 +40,8 @@ youtube-bot/data/help-cache.json
 /kvenya/letsplay/build/
 /kvenya/letsplay/audio/*.wav
 /kvenya/letsplay/*.mp4
+
+# YouTube Studio: локальные данные, ролики и секреты (не в git)
+youtube-studio/data/
+youtube-studio/client_secret.json
+youtube-studio/.env

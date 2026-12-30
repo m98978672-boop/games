@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e14">
+<title>YouTube Studio</title>
+<style>
+:root{
+  --bg:#0b0e14; --card:#131a24; --card2:#0f151e; --line:#1f2937; --txt:#e5e7eb; --muted:#94a3b8;
+  --acc1:#8b5cf6; --acc2:#22d3ee; --ok:#34d399; --warn:#fbbf24; --err:#f87171;
+  --radius:16px; --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:15px;line-height:1.4}
+body{min-height:100vh;padding-bottom:calc(72px + var(--safe-b))}
+header{position:sticky;top:0;z-index:20;background:rgba(11,14,20,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;align-items:center;gap:10px}
+.logo{font-weight:800;font-size:17px;letter-spacing:.2px;background:linear-gradient(90deg,var(--acc1),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted);display:inline-block}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.dot.warn{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.dot.err{background:var(--err);box-shadow:0 0 8px var(--err)}
+.demo-tag{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(251,191,36,.15);color:var(--warn);border:1px solid rgba(251,191,36,.35)}
+main{padding:14px 14px 8px;max-width:760px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.status-line{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:700;margin-bottom:6px}
+.stage{color:var(--muted);font-size:13px;margin-bottom:8px}
+.progress{height:10px;border-radius:999px;background:var(--card2);overflow:hidden;border:1px solid var(--line)}
+.progress > i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--acc1),var(--acc2));transition:width .4s ease;border-radius:999px}
+.detail{color:var(--muted);font-size:13px;margin-top:8px;min-height:18px;word-break:break-word}
+.btnrow{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+button,.btn{border:1px solid var(--line);background:var(--card2);color:var(--txt);padding:10px 14px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer;transition:transform .06s ease,filter .15s ease;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:active,.btn:active{transform:scale(.97)}
+button.primary{background:linear-gradient(90deg,var(--acc1),var(--acc2));border:none;color:#fff}
+button.danger{border-color:rgba(248,113,113,.4);color:#fecaca}
+button.warnb{border-color:rgba(251,191,36,.4);color:#fde68a}
+button[disabled]{opacity:.45;pointer-events:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:6px 10px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--muted);max-width:100%}
+.chip b{color:var(--txt);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:19px}
+.stat span{font-size:11.5px;color:var(--muted)}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=number],input[type=password],select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:15px;font-family:inherit;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc2)}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:5px}
+.field .help{font-size:12px;color:#64748b;margin-top:4px}
+.log{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.45}
+.log-item{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed rgba(31,41,55,.7)}
+.log-time{color:#64748b;flex:0 0 58px}
+.log-stage{flex:0 0 84px;color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.log-msg{flex:1;word-break:break-word}
+.log-item.ok .log-msg{color:#a7f3d0}
+.log-item.warn .log-msg{color:#fde68a}
+.log-item.err .log-msg{color:#fca5a5}
+.vcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:10px}
+.vcard .vtop{display:flex;gap:10px}
+.vthumb{width:84px;height:56px;border-radius:10px;object-fit:cover;background:linear-gradient(135deg,#1e293b,#312e81);flex:0 0 84px;display:flex;align-items:center;justify-content:center;font-size:22px}
+.vtitle{font-weight:600;font-size:14.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vmeta{font-size:12px;color:var(--muted);margin-top:3px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);margin-right:4px;margin-top:4px}
+.badge.ok{color:#a7f3d0;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}
+.badge.warn{color:#fde68a;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}
+.badge.err{color:#fca5a5;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08)}
+.badge.muted{color:var(--muted)}
+.vactions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.vactions button,.vactions .btn{padding:7px 10px;font-size:13px;border-radius:9px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(15,21,30,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;padding-bottom:var(--safe-b)}
+nav button{flex:1;border:none;background:none;border-radius:0;padding:10px 4px 9px;font-size:11.5px;font-weight:600;color:var(--muted);flex-direction:column;gap:2px}
+nav button .ic{font-size:18px;line-height:1}
+nav button.active{color:var(--txt)}
+nav button.active .ic{filter:drop-shadow(0 0 6px var(--acc2))}
+.modal{position:fixed;inset:0;background:rgba(3,6,12,.88);z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px}
+.modal video{width:100%;max-width:480px;max-height:70vh;border-radius:14px;background:#000}
+.modal .qrsvg{background:#fff;border-radius:16px;padding:12px;width:min(86vw,340px)}
+.modal .qrsvg svg{width:100%;height:auto;display:block}
+.modal .url{font-size:12.5px;word-break:break-all;color:#7dd3fc;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:#1e293b;border:1px solid var(--line);color:var(--txt);padding:10px 16px;border-radius:12px;font-size:13.5px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none;max-width:88vw;text-align:center}
+.toast.show{opacity:1}
+.hint{font-size:12.5px;color:var(--muted);margin-top:8px}
+a{color:#7dd3fc}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <span class="logo">YouTube Studio</span>
+  <span class="demo-tag hidden" id="demoTag">ДЕМО</span>
+  <span class="pill"><i class="dot" id="hdrDot"></i><span id="hdrText">загрузка…</span></span>
+</header>
+<main id="view"></main>
+<nav>
+  <button data-tab="overview" class="active"><span class="ic">◉</span>Обзор</button>
+  <button data-tab="log"><span class="ic">☰</span>Лог</button>
+  <button data-tab="videos"><span class="ic">▦</span>Видео</button>
+  <button data-tab="settings"><span class="ic">⚙</span>Настройки</button>
+</nav>
+<div class="toast" id="toast"></div>
+<div id="modalRoot"></div>
+<script>
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const view = $('#view');
+let state = null, lastEventId = -1, events = [], activeTab = 'overview';
+let configMeta = null, videos = [], openVideoId = null, settingsDirty = false;
+let ytStatus = null, ytRecent = [];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDur = s => { s = Math.max(0, Math.round(+s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), sec = s%60;
+  return h ? `${h} ч ${String(m).padStart(2,'0')} мин` : m ? `${m} мин ${String(sec).padStart(2,'0')} с` : `${sec} с`; };
+const fmtTime = ts => new Date((+ts)*1000).toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const fmtDate = iso => { try { return new Date(iso).toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}); } catch(e){ return iso||''; } };
+
+async function api(path, opts={}) {
+  const r = await fetch(path, {headers: {'Content-Type':'application/json'}, ...opts});
+  if (!r.ok) { let msg = 'ошибка ' + r.status; try { const j = await r.json(); if (j && j.error) msg = j.error; } catch(e){} throw new Error(msg); }
+  return r.json();
+}
+let toastTimer = null;
+function toast(msg, ms=2600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), ms); }
+
+// ---------------------------------------------------------------- состояние
+async function poll() {
+  try {
+    const since = lastEventId < 0 ? -1 : lastEventId;
+    const data = await api('/api/state?since=' + since);
+    state = data;
+    if (data.new_events && data.new_events.length) { events = events.concat(data.new_events).slice(-300); }
+    lastEventId = Math.max(lastEventId, data.last_event_id || 0);
+    if (data.demo) $('#demoTag').classList.remove('hidden');
+    renderStatus();
+    if (activeTab === 'log') renderLog();
+    if (activeTab === 'overview') renderOverviewExtra();
+    if (activeTab === 'videos' && !openVideoId && Date.now() - lastVideosFetch > 4000) loadVideos();
+  } catch(e) { /* сеть моргнула — попробуем на следующем тике */ }
+}
+
+function statusInfo(st) {
+  const map = { idle: ['Ожидание','warn'], running: ['Работает','ok'], stopping: ['Останавливаю…','warn'], stopped: ['Остановлено','err'], error: ['Ошибка','err'] };
+  const [text, cls] = map[st] || [st, 'warn'];
+  return {text, cls};
+}
+
+function renderStatus() {
+  if (!state) return;
+  const st = state.state || {};
+  const {text, cls} = statusInfo(st.status);
+  $('#hdrDot').className = 'dot ' + cls;
+  $('#hdrText').textContent = text;
+  const el = $('#statusCard');
+  if (!el) return;
+  const p = Math.max(0, Math.min(100, +st.progress || 0));
+  el.innerHTML = `
+    <div class="status-line"><i class="dot ${cls}"></i>${esc(text)}${st.stage_label && st.status === 'running' ? ` <span style="font-size:14px;color:var(--muted);font-weight:500">· ${esc(st.stage_label)}</span>` : ''}</div>
+    <div class="progress"><i style="width:${p.toFixed(0)}%"></i></div>
+    <div class="detail">${st.detail ? esc(st.detail) : (st.current_title ? esc(st.current_title) : 'конвейер готов к запуску')}</div>
+    ${st.eta_s ? `<div class="hint">осталось примерно ${esc(fmtDur(st.eta_s))}</div>` : ''}
+    <div class="btnrow">
+      ${st.status === 'running' || st.status === 'stopping'
+        ? `<button class="danger" onclick="control('stop')">■ СТОП</button>`
+        : `<button class="primary" onclick="control('start')">▶ СТАРТ</button>`}
+      <button onclick="control('produce')">⚡ Сделать сейчас</button>
+      <button onclick="openQr()">▣ QR</button>
+    </div>
+    <div class="hint"><a href="javascript:void(0)" onclick="control('shutdown')" style="color:#fca5a5">Выключить студию полностью</a></div>`;
+}
+
+function renderOverviewExtra() {
+  const eng = state.engines || {};
+  const el = $('#enginesCard');
+  if (el) el.innerHTML = engineChips(eng);
+  const stEl = $('#statsCard');
+  if (stEl) stEl.innerHTML = statsHtml(state.stats || {});
+}
+
+function engineChips(eng) {
+  const items = [
+    ['ИИ', eng.llm], ['Голос', eng.tts], ['Картинка', eng.images], ['YouTube', eng.youtube],
+  ];
+  return `<div class="chips">${items.map(([label, e]) => {
+    const ready = e && e.ready;
+    const name = e ? e.name : '?';
+    const detail = e && e.detail ? ` title="${esc(e.detail)}"` : '';
+    return `<span class="chip"${detail}><i class="dot ${ready ? 'ok' : ''}"></i>${label}: <b>${esc(name)}</b></span>`;
+  }).join('')}</div>`;
+}
+
+function statsHtml(s) {
+  return `<div class="stats">
+    <div class="stat"><b>${s.total ?? 0}</b><span>всего роликов</span></div>
+    <div class="stat"><b>${(s.published ?? 0) + (s.scheduled ?? 0)}</b><span>на YouTube</span></div>
+    <div class="stat"><b>${(s.shorts ?? 0)} / ${(s.longs ?? 0)}</b><span>Shorts / длинные</span></div>
+    <div class="stat"><b>${s.disk_free_gb ?? '?'} ГБ</b><span>свободно (нужно ${s.disk_max_gb ?? '?'} ГБ)</span></div>
+    <div class="stat"><b>${s.upload_failed ?? 0}</b><span>ошибок загрузки</span></div>
+    <div class="stat"><b>${fmtDur(state.uptime_s || 0)}</b><span>работает</span></div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- вкладки
+function switchTab(tab) {
+  activeTab = tab;
+  $$('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  renderTab();
+}
+function renderTab() {
+  if (!state) { view.innerHTML = '<div class="card">Загрузка…</div>'; return; }
+  if (activeTab === 'overview') {
+    view.innerHTML = `
+      <div class="card" id="statusCard"></div>
+      <div class="card"><h3>Своя тема</h3>
+        <div class="row"><input type="text" id="customTopic" placeholder="например: почему небо голубое" maxlength="100"><button onclick="produceCustom()">Создать</button></div>
+        <div class="hint">ИИ напишет сценарий и сделает ролик по твоей теме (если ИИ недоступен — сработает офлайн-шаблон).</div>
+      </div>
+      <div class="card"><h3>Движки</h3><div id="enginesCard"></div></div>
+      <div class="card"><h3>Статистика</h3><div id="statsCard"></div></div>
+      <div class="card"><h3>Как это работает</h3>
+        <div class="hint">Один запуск — дальше студия сама: тема → сценарий → озвучка → рендер → публикация по расписанию.
+        Всё бесплатно: локальный ИИ (Ollama) или офлайн-шаблоны, локальная озвучка Piper, ИИ-иллюстрации Pollinations, ffmpeg.
+        Остановить или выключить можно с телефона кнопками выше или командой <code>python -m youtube_studio stop</code>.</div>
+      </div>`;
+    renderStatus(); renderOverviewExtra();
+  } else if (activeTab === 'log') {
+    view.innerHTML = `<div class="card"><h3>Живой лог</h3><div class="log" id="logList"></div></div>`;
+    renderLog();
+  } else if (activeTab === 'videos') {
+    view.innerHTML = `<div class="card"><h3>Готовые ролики</h3><div id="videoList"><div class="hint">Загрузка…</div></div></div>`;
+    loadVideos(true);
+  } else if (activeTab === 'settings') {
+    loadConfig();
+  }
+}
+
+function renderLog() {
+  const el = $('#logList');
+  if (!el) return;
+  const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  el.innerHTML = events.map(e => `
+    <div class="log-item ${esc(e.level)}">
+      <span class="log-time">${fmtTime(e.ts)}</span>
+      <span class="log-stage">${esc(e.stage)}</span>
+      <span class="log-msg">${esc(e.message)}</span>
+    </div>`).join('') || '<div class="hint">Пока пусто</div>';
+  if (nearBottom) el.scrollTop = el.scrollHeight;
+}
+
+// ---------------------------------------------------------------- видео
+let lastVideosFetch = 0;
+const STATUS_RU = { new:['новый','muted'], rendered:['готов (локально)','ok'], published:['опубликован','ok'], scheduled:['запланирован','warn'], upload_failed:['ошибка загрузки','err'], aborted:['остановлен','muted'], error:['ошибка','err'] };
+async function loadVideos(force=false) {
+  lastVideosFetch = Date.now();
+  try { const d = await api('/api/videos?limit=60'); videos = d.videos || []; } catch(e) { return; }
+  renderVideos();
+}
+function renderVideos() {
+  const el = $('#videoList');
+  if (!el) return;
+  if (!videos.length) { el.innerHTML = '<div class="hint">Пока нет роликов. Нажми «Сделать сейчас» на вкладке Обзор.</div>'; return; }
+  el.innerHTML = videos.map(v => {
+    const [stText, stCls] = STATUS_RU[v.status] || [v.status, 'muted'];
+    const kind = v.kind === 'shorts' ? 'Shorts' : 'Длинный';
+    const hasFile = !!v.path;
+    return `<div class="vcard">
+      <div class="vtop">
+        ${v.thumb ? `<img class="vthumb" src="/api/video/${v.id}/thumb" alt="">` : `<div class="vthumb">${v.kind === 'shorts' ? '📱' : '🖥'}</div>`}
+        <div style="min-width:0">
+          <div class="vtitle">${esc(v.title || 'Без названия')}</div>
+          <div class="vmeta">#${v.id} · ${kind} · ${fmtDur(v.duration_s)} · ${fmtDate(v.created)}</div>
+          <span class="badge ${stCls}">${stText}</span>
+          ${v.publish_at ? `<span class="badge warn">🕒 ${esc(fmtDate(v.publish_at))}</span>` : ''}
+        </div>
+      </div>
+      <div class="vactions">
+        ${hasFile ? `<button onclick="openVideo(${v.id})">▶ Смотреть</button>` : ''}
+        ${v.yt_url ? `<a class="btn" href="${esc(v.yt_url)}" target="_blank" rel="noopener">YouTube ↗</a>` : ''}
+        ${hasFile ? `<a class="btn" href="/api/video/${v.id}/file" download>⬇ Скачать</a>` : ''}
+        ${v.status === 'upload_failed' ? `<button class="warnb" onclick="reupload(${v.id})">↻ Повторить</button>` : ''}
+        <button class="danger" onclick="removeVideo(${v.id})">🗑</button>
+      </div>
+      ${v.error ? `<div class="hint" style="color:#fca5a5">${esc(v.error)}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+function openVideo(id) {
+  openVideoId = id;
+  $('#modalRoot').innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()">
+    <video src="/api/video/${id}/file" controls autoplay playsinline></video>
+    <button onclick="closeModal()">Закрыть</button></div>`;
+}
+async function removeVideo(id) {
+  if (!confirm('Удалить ролик #' + id + ' и его файлы?')) return;
+  try { await api('/api/videos/' + id + '/delete', {method:'POST'}); toast('Удалено'); lastVideosFetch = 0; loadVideos(true); } catch(e) { toast(e.message); }
+}
+async function reupload(id) {
+  try { const r = await api('/api/videos/' + id + '/reupload', {method:'POST'}); toast(r.ok ? 'Загружено на YouTube' : 'Не удалось: проверь подключение YouTube'); lastVideosFetch = 0; loadVideos(true); } catch(e) { toast(e.message); }
+}
+function closeModal() { openVideoId = null; $('#modalRoot').innerHTML = ''; }
+
+// ---------------------------------------------------------------- QR
+async function openQr() {
+  try {
+    const d = await api('/api/qr');
+    $('#modalRoot').innerHTML = `<div class="modal" onclick="if(event.target===this)closeModal()">
+      <div class="qrsvg">${d.svg}</div>
+      <div class="url">${esc(d.url)}</div>
+      <div class="row"><button onclick="copyUrl('${esc(d.url)}')">Копировать ссылку</button><button onclick="closeModal()">Закрыть</button></div>
+      <div class="hint">Телефон в той же Wi-Fi сети. Либо открой: <a href="/qr" target="_blank">/qr</a></div>
+    </div>`;
+  } catch(e) { toast(e.message); }
+}
+function copyUrl(u) { navigator.clipboard?.writeText(u).then(()=>toast('Ссылка скопирована')); }
+
+// ---------------------------------------------------------------- настройки
+async function loadConfig() {
+  view.innerHTML = `<div class="card"><h3>Настройки</h3><div class="hint">Загрузка…</div></div>`;
+  try {
+    const d = await api('/api/config');
+    configMeta = d; ytStatus = d.youtube;
+    const fieldsHtml = d.fields.map(f => fieldHtml(f)).join('');
+    view.innerHTML = `
+      <div class="card"><h3>YouTube</h3><div id="ytCard">${ytCardHtml(d.youtube)}</div></div>
+      <div class="card"><h3>Настройки студии</h3>
+        <form id="cfgForm" onsubmit="return saveConfig(event)">${fieldsHtml}
+          <button class="primary" type="submit" style="width:100%;justify-content:center">💾 Сохранить настройки</button>
+        </form>
+      </div>`;
+  } catch(e) { view.innerHTML = `<div class="card">Ошибка загрузки настроек: ${esc(e.message)}</div>`; }
+}
+function ytCardHtml(yt) {
+  const connected = yt && yt.connected;
+  return `<div class="hint" style="margin-bottom:8px">${connected
+      ? `✅ ${esc(yt.detail || 'подключен')}`
+      : `⚪ ${esc(yt.detail || 'не подключен')}`}</div>
+    <div class="btnrow">
+      ${connected
+        ? `<button class="danger" onclick="ytAction('disconnect')">Отключить</button>`
+        : `<button class="primary" onclick="ytConnect()">🔗 Подключить YouTube</button>
+           <button onclick="ytAction('borrow')">Подхватить токен youtube-bot</button>`}
+    </div>
+    ${!connected ? `<div class="hint">Нужен бесплатный OAuth-клиент Google (Web application) → файл <code>youtube-studio/client_secret.json</code>.
+      Redirect URI: <code>http://localhost:${esc(state.server.port)}/oauth2callback</code>. Подключать удобнее с компьютера (браузер откроется сам).</div>` : ''}`;
+}
+function fieldHtml(f) {
+  const v = f.value ?? '';
+  const id = 'f_' + f.key;
+  let input = '';
+  if (f.type === 'select') {
+    input = `<select id="${id}" data-key="${f.key}">${(f.options||[]).map(o => `<option value="${esc(o.value)}" ${String(o.value)===String(v)?'selected':''}>${esc(o.label)}</option>`).join('')}</select>`;
+  } else if (f.type === 'bool') {
+    input = `<select id="${id}" data-key="${f.key}"><option value="true" ${v?'selected':''}>Включено</option><option value="false" ${!v?'selected':''}>Выключено</option></select>`;
+  } else if (f.type === 'int' || f.type === 'float') {
+    input = `<input id="${id}" data-key="${f.key}" type="number" value="${esc(v)}" ${f.min!=null?`min="${f.min}"`:''} ${f.max!=null?`max="${f.max}"`:''} step="${f.type==='float'?'0.01':'1'}">`;
+  } else if (f.type === 'password') {
+    input = `<input id="${id}" data-key="${f.key}" type="password" value="${esc(v)}" placeholder="${v?'•••••• (задан)':'не задан'}" autocomplete="off">`;
+  } else if (f.type === 'text') {
+    input = `<textarea id="${id}" data-key="${f.key}" rows="2">${esc(v)}</textarea>`;
+  } else {
+    input = `<input id="${id}" data-key="${f.key}" type="text" value="${esc(v)}">`;
+  }
+  return `<div class="field"><label for="${id}">${esc(f.label)}</label>${input}${f.help?`<div class="help">${esc(f.help)}</div>`:''}</div>`;
+}
+async function saveConfig(ev) {
+  ev.preventDefault();
+  const payload = {};
+  $$('#cfgForm [data-key]').forEach(el => {
+    let v = el.value;
+    if (v === '***') return; // замаскированный секрет не трогаем
+    payload[el.dataset.key] = v;
+  });
+  try {
+    const d = await api('/api/config', {method:'POST', body: JSON.stringify(payload)});
+    toast('Сохранено' + (d.changed && d.changed.length ? ': ' + d.changed.join(', ') : ''));
+    loadConfig(); poll();
+  } catch(e) { toast('Ошибка: ' + e.message); }
+  return false;
+}
+async function ytConnect() {
+  try {
+    const d = await api('/api/youtube/connect', {method:'POST'});
+    if (d.url) window.open(d.url, '_blank');
+    toast('Открыл окно Google — войди и разреши доступ');
+  } catch(e) { toast('Не удалось: ' + e.message); }
+}
+async function ytAction(act) {
+  try {
+    const d = await api('/api/youtube/' + act, {method:'POST'});
+    toast(act === 'borrow' ? (d.ok ? 'Токен подхвачен' : 'Токен youtube-bot не найден') : (act === 'disconnect' ? 'Отключено' : 'Готово'));
+    loadConfig(); poll();
+  } catch(e) { toast(e.message); }
+}
+
+// ---------------------------------------------------------------- действия
+async function control(action, extra={}) {
+  try {
+    await api('/api/control', {method:'POST', body: JSON.stringify({action, ...extra})});
+    if (action === 'shutdown') { toast('Выключаюсь…'); setTimeout(()=>{ document.body.innerHTML = '<div style="padding:40px;text-align:center;color:#94a3b8">Студия выключена. Запустить снова: <code>python -m youtube_studio</code></div>'; }, 1300); }
+    else if (action === 'produce') toast('Запускаю ролик…');
+    else if (action === 'start') toast('Старт');
+    else if (action === 'stop') toast('Останавливаю…');
+    poll();
+  } catch(e) { toast(e.message); }
+}
+function produceCustom() {
+  const el = $('#customTopic');
+  const title = (el?.value || '').trim();
+  if (!title) { toast('Введи тему'); return; }
+  control('produce', {title});
+  if (el) el.value = '';
+}
+
+// ---------------------------------------------------------------- запуск
+$$('nav button').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+poll(); setInterval(poll, 2000);
+// если вернулись из OAuth
+const qp = new URLSearchParams(location.search);
+if (qp.get('yt') === 'ok') toast('YouTube подключен ✅');
+if (qp.get('yt') === 'err') toast('Не удалось подключить YouTube — попробуй ещё раз');
+</script>
+</body>
+</html>
