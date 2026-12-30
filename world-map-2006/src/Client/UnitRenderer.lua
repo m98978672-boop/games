@@ -51,18 +51,18 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 		if centroid then
 			local x = centroid.x + OFFSET_X
 			local z = centroid.z + OFFSET_Z
-			local plate = makePart("ArmyPlate")
-			plate.Size = Vector3.new(7, 0.6, 7)
-			plate.Position = Vector3.new(x, 1.3, z)
+		local plate = makePart("ArmyPlate")
+		plate.Size = Vector3.new(9, 0.6, 9)
+		plate.Position = Vector3.new(x, 1.3, z)
 			plate.Color = marker.color
 			plate.TopSurface = Enum.SurfaceType.Studs
 			plate.Parent = folder
 
 			local blocks = math.min(marker.kindsPresent, 3)
 			for i = 1, blocks do
-				local block = makePart("ArmyBlock")
-				block.Size = Vector3.new(2.6, 1.6, 2.6)
-				block.Position = Vector3.new(x, 2.4 + (i - 1) * 1.7, z)
+			local block = makePart("ArmyBlock")
+			block.Size = Vector3.new(3.4, 1.8, 3.4)
+			block.Position = Vector3.new(x, 2.5 + (i - 1) * 1.9, z)
 				block.Color = marker.color
 				block.TopSurface = Enum.SurfaceType.Smooth
 				block.Parent = folder
@@ -70,12 +70,12 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 
 			local anchor = makePart("ArmyLabelAnchor")
 			anchor.Size = Vector3.new(0.5, 0.5, 0.5)
-			anchor.Position = Vector3.new(x, 2.4 + blocks * 1.7 + 1.2, z)
-			anchor.Transparency = 1
-			anchor.TopSurface = Enum.SurfaceType.Smooth
-			local gui = Instance.new("BillboardGui")
-			gui.Name = "ArmyLabel"
-			gui.Size = UDim2.new(5, 0, 1.8, 0)
+		anchor.Position = Vector3.new(x, 2.5 + blocks * 1.9 + 1.4, z)
+		anchor.Transparency = 1
+		anchor.TopSurface = Enum.SurfaceType.Smooth
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "ArmyLabel"
+		gui.Size = UDim2.new(6, 0, 2.2, 0)
 			gui.MaxDistance = 12000
 			gui.AlwaysOnTop = false
 			gui.Adornee = anchor
@@ -98,7 +98,7 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 end
 
 function UnitRenderer:setLOD(height: number)
-	local labelsVisible = height < 3400
+	local labelsVisible = height < 7600
 	for _, gui in ipairs(self.labelGuis) do
 		gui.Enabled = labelsVisible
 	end

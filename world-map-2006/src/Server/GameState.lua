@@ -468,7 +468,7 @@ function GameStateModule.startMatch(state: GameState, neighbors: { { number } })
 		applyCapital(state, country, entry.regionId)
 	end
 	-- Ботов не может быть больше, чем осталось свободных цветов стран:
-	-- в соло входит 11 ботов, при двух людях — 10, при четырёх — 8.
+	-- в соло входит 19 ботов, при двух людях — 18, при четырёх — 16.
 	local botTotal = math.max(
 		0,
 		math.min(state.settings.botCount, Config.Countries.MaxBots, #Config.Countries.Colors - #humans)

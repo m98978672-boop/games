@@ -137,6 +137,16 @@ local function modeLabel(key: string): string
 	return key
 end
 
+local function colorOfIndex(colorIndex: number): Color3
+	local item = Config.Countries.Colors[colorIndex]
+	if item and item.hue ~= nil then
+		return Color3.fromHSV(item.hue, 0.72, 0.96)
+	elseif item and item.brick then
+		return BrickColor.new(item.brick).Color
+	end
+	return BrickColor.new("Bright red").Color
+end
+
 -- Обновление по снимку состояния (серверная таблица GameState).
 function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 	if not gameState then
@@ -228,7 +238,7 @@ function LobbyWindow:update(gameState: any, isHost: boolean, yourUserId: number)
 	if myEntry then
 		self.myColorIndex = myEntry.colorIndex
 		self.myReady = myEntry.ready
-		self.swatch.BackgroundColor3 = BrickColor.new(Config.Countries.Colors[myEntry.colorIndex].brick).Color
+		self.swatch.BackgroundColor3 = colorOfIndex(myEntry.colorIndex)
 		self.colorNameLabel.Text = Config.Countries.Colors[myEntry.colorIndex].name
 		self.readyButton.Text = if myEntry.ready then "Готов! (отменить)" else "Я готов"
 		self.readyButton.BackgroundColor3 = if myEntry.ready

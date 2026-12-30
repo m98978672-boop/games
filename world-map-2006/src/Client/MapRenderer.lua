@@ -262,23 +262,23 @@ function MapRenderer:setCapitals(capitals: { [number]: Color3 })
 	for regionId, color in pairs(capitals) do
 		local centroid = self.map.regionCentroids[regionId]
 		if centroid then
-			local pole = makePart("CapitalPole")
-			pole.Size = Vector3.new(0.6, 14, 0.6)
-			pole.Position = Vector3.new(centroid.x, 7, centroid.z)
-			pole.BrickColor = BrickColor.new("Medium stone grey")
-			pole.TopSurface = Enum.SurfaceType.Smooth
-			pole.Parent = folder
+		local pole = makePart("CapitalPole")
+		pole.Size = Vector3.new(0.9, 20, 0.9)
+		pole.Position = Vector3.new(centroid.x, 10, centroid.z)
+		pole.BrickColor = BrickColor.new("Medium stone grey")
+		pole.TopSurface = Enum.SurfaceType.Smooth
+		pole.Parent = folder
 
-			local base = makePart("CapitalBase")
-			base.Size = Vector3.new(5, 1, 5)
-			base.Position = Vector3.new(centroid.x, 0.5, centroid.z)
-			base.Color = color
-			base.TopSurface = Enum.SurfaceType.Studs
-			base.Parent = folder
+		local base = makePart("CapitalBase")
+		base.Size = Vector3.new(8, 1, 8)
+		base.Position = Vector3.new(centroid.x, 0.5, centroid.z)
+		base.Color = color
+		base.TopSurface = Enum.SurfaceType.Studs
+		base.Parent = folder
 
-			local flag = makePart("CapitalFlag")
-			flag.Size = Vector3.new(5.5, 2.8, 0.3)
-			flag.Position = Vector3.new(centroid.x + 3, 12.2, centroid.z)
+		local flag = makePart("CapitalFlag")
+		flag.Size = Vector3.new(9, 4, 0.4)
+		flag.Position = Vector3.new(centroid.x + 4.5, 17.5, centroid.z)
 			flag.Color = color
 			flag.TopSurface = Enum.SurfaceType.Smooth
 			flag.Parent = folder

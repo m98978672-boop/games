@@ -49,7 +49,11 @@ local notifyRemote = getRemote("Notify")
 
 local COLOR_BY_INDEX: { Color3 } = {}
 for i, item in ipairs(Config.Countries.Colors) do
-	COLOR_BY_INDEX[i] = BrickColor.new(item.brick).Color
+	if item.hue ~= nil then
+		COLOR_BY_INDEX[i] = Color3.fromHSV(item.hue, 0.72, 0.96)
+	else
+		COLOR_BY_INDEX[i] = BrickColor.new(item.brick).Color
+	end
 end
 
 -- Состояние с сервера.
@@ -59,7 +63,7 @@ local isHost = false
 local isPaused = false
 local turnEndsAt = 0
 
-local cameraController: any = CameraController.new(camera)
+local cameraController: any = nil
 local renderer = MapRenderer.new()
 local rendererReady = false
 local generatedMap: any = nil
@@ -897,7 +901,12 @@ task.spawn(function()
 	unitRenderer = UnitRenderer.new(folder)
 
 	cameraController = cameraController or CameraController.new(camera)
-	cameraController:fitView()
+	local fitOk, fitErr = pcall(function()
+		cameraController:fitView()
+	end)
+	if not fitOk then
+		warn("[Карта мира 2006] Не удалось выполнить «Вся карта»: " .. tostring(fitErr))
+	end
 	print(string.format("[Карта мира 2006] Клиент: карта готова за %.2f с", os.clock() - startedAt))
 	refreshAll()
 

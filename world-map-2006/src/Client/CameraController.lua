@@ -28,7 +28,6 @@ function CameraController.new(camera: Camera)
 	self.lastTouchDist = 0
 	self.connections = {}
 	self:bindInput()
-	self:fitView()
 	return self
 end
 

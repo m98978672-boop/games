@@ -60,9 +60,18 @@ Config.Countries = {
 		{ brick = "Medium stone grey", name = "Серый" },
 		{ brick = "Black", name = "Чёрный" },
 		{ brick = "White", name = "Белый" },
+		-- Дополнительные цвета не из BrickColor: клиент строит их по hue (0..1).
+		{ brick = "White", hue = 0.78, name = "Фиолетовый" },
+		{ brick = "White", hue = 0.48, name = "Бирюзовый" },
+		{ brick = "White", hue = 0.07, name = "Коричневый" },
+		{ brick = "White", hue = 0.85, name = "Сиреневый" },
+		{ brick = "White", hue = 0.22, name = "Оливковый" },
+		{ brick = "White", hue = 0.56, name = "Морской" },
+		{ brick = "White", hue = 0.11, name = "Песочный" },
+		{ brick = "White", hue = 0.97, name = "Бордовый" },
 	},
 	MaxHumans = 4, -- до 4 людей (раздел 19)
-	MaxBots = 11, -- ботов от 0 до 11; при нескольких людях старт ограничивается свободными цветами
+	MaxBots = 19, -- ботов от 0 до 19; при нескольких людях старт ограничивается свободными цветами
 	StartingHappiness = 50, -- в ТЗ не задано: середина шкалы
 	StartingResources = { money = 500, food = 200, metal = 120, oil = 60 }, -- 8.6
 	CapitalTemplate = {
@@ -86,7 +95,7 @@ Config.Lobby = {
 	Difficulties = { "Лёгкий", "Средний", "Сильный" },
 	DefaultSettings = {
 		mode = "versus",
-		botCount = 11,
+		botCount = 19,
 		difficulty = 2,
 		turnSeconds = 45,
 		fogOfWar = true,
