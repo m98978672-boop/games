@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-29T23:25:00.596Z",
+  "updatedAt": "2026-12-30T05:57:31.396Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-29T23:25:00.596Z",
+    "lastRunAt": "2026-12-30T05:57:31.396Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 87,
+    "totalRuns": 88,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,874 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-535b6cb4ef",
+      "code": "W-351",
+      "category": "world",
+      "title": "Раскрыта реакция Маска на связанную с Россией просьбу Зеленского",
+      "summary": "Раскрыта реакция Маска на связанную с Россией просьбу Зеленского",
+      "body": [
+        "Раскрыта реакция Маска на связанную с Россией просьбу Зеленского. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/30/raskryta-reaktsiya-maska-na-svyazannuyu-s-rossiey-prosbu-zelenskogo/",
+      "publishedAt": "2026-12-30T05:50:19.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/30/raskryta-reaktsiya-maska-na-svyazannuyu-s-rossiey-prosbu-zelenskogo/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-351.svg",
+      "imageCaption": "Обложка рубрики: Раскрыта реакция Маска на связанную с Россией просьбу Зеленского",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-ed5bacda98",
+      "code": "W-352",
+      "category": "world",
+      "title": "Ким Чен Ын описал чувства к Трампу после ударов США по Кубе",
+      "summary": "Ким Чен Ын описал чувства к Трампу после ударов США по Кубе",
+      "body": [
+        "Ким Чен Ын описал чувства к Трампу после ударов США по Кубе. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/30/kim-chen-yn-opisal-svoi-chuvstva-po-otnosheniyu-k-trampu-posle-udarov-po-kube/",
+      "publishedAt": "2026-12-30T05:50:02.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/30/kim-chen-yn-opisal-svoi-chuvstva-po-otnosheniyu-k-trampu-posle-udarov-po-kube/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-352.svg",
+      "imageCaption": "Обложка рубрики: Ким Чен Ын описал чувства к Трампу после ударов США по Кубе",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-ixbt-games-f2b3c85956",
+      "code": "G-296",
+      "category": "games",
+      "title": "Бывший глава PlayStation назвал главную легенду Nintendo примером для всей игровой индустрии",
+      "summary": "Для первого лауреата награды, которую собираются вручать лишь раз в десять лет, Шон Лейден не видит достойных соперников.",
+      "body": [
+        "Для первого лауреата награды, которую собираются вручать лишь раз в десять лет, Шон Лейден не видит достойных соперников.",
+        "Бывший глава PlayStation Шон Лейден назвал создателя Mario и Zelda Сигэру Миямото главным ориентиром для игровой индустрии и высоко оценил его подход к разработке игр. Поводом стала вручённая японскому геймдизайнеру премия D.I.C.E. Legend Award.",
+        "Академия интерактивных искусств и наук объявила о награде в ноябре, приурочив её к 30-й церемонии D.I.C.E. Премию планируют вручать раз в десять лет, а первым лауреатом стал Миямото. В подкасте Kit & Krysta Лейден заявил:",
+        "Кого ещё вы могли бы поставить перед Миямото? Нужно начать с него, чтобы впоследствии остальные из нас тоже могли претендовать на признание."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/30/byvsii-glava-playstation-nazval-glavnuiu-legendu-nintendo-primerom-dlia-vsei-igrovoi-industrii.html",
+      "publishedAt": "2026-12-30T05:49:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/30/byvsii-glava-playstation-nazval-glavnuiu-legendu-nintendo-primerom-dlia-vsei-igrovoi-industrii.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-296.svg",
+      "imageCaption": "Обложка рубрики: Бывший глава PlayStation назвал главную легенду Nintendo примером для ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-49ff662ca0",
+      "code": "W-353",
+      "category": "world",
+      "title": "Названы худшие гаджеты года",
+      "summary": "Названы худшие гаджеты года",
+      "body": [
+        "Названы худшие гаджеты года. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Наука и техника"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/30/gadgets/",
+      "publishedAt": "2026-12-30T05:47:19.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/30/gadgets/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-353.svg",
+      "imageCaption": "Обложка рубрики: Названы худшие гаджеты года",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-eb6c3fd1eb",
+      "code": "T-373",
+      "category": "tech",
+      "title": "Даже если ИИ будет белым, пушистым и послушным, нам все равно песец. И вот почему",
+      "summary": "Представьте идеальную картину. ИИ становится по-настоящему умным, но при этом не превращается в Скайнет, не создает смертельный вирус и не берет власть в свои роборуки. Он остается милым Джарвисом под полным контролем лю",
+      "body": [
+        "Представьте идеальную картину. ИИ становится по-настоящему умным, но при этом не превращается в Скайнет, не создает смертельный вирус и не берет власть в свои роборуки. Он остается милым Джарвисом под полным контролем людей, и даже при этих невозможных условиях мы получим будущее, которое ни вас, ни меня не обрадует.",
+        "Сразу оговорюсь. Никто не знает, каким будет будущее, но спекулировать на эту тему крайне занятно, так что присоединяйтесь. Во-первых, это интересно. Во-вторых, конец года, надо подводить итоги человеческой цивилизации и елку наряжать, а не вот это всё."
+      ],
+      "tags": [
+        "будущее",
+        "илон маск",
+        "ии",
+        "роботы"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1126876/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126876",
+      "publishedAt": "2026-12-30T05:42:19.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1126876/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126876"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-373.svg",
+      "imageCaption": "Обложка рубрики: Даже если ИИ будет белым, пушистым и послушным, нам все равно песец. И",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-4691bc11b0",
+      "code": "C-206",
+      "category": "security",
+      "title": "Мест почти нет. «Белый список» подошёл к техническому пределу, а в нём до сих пор числятся закрытые сервисы",
+      "summary": "Исследователи собрали крупнейший, по их оценке, перечень сайтов и приложений, доступных в режиме ограничений.",
+      "body": [
+        "Исследователи собрали крупнейший, по их оценке, перечень сайтов и приложений, доступных в режиме ограничений."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586043.php",
+      "publishedAt": "2026-12-30T05:34:49.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586043.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-206.svg",
+      "imageCaption": "Обложка рубрики: Мест почти нет. «Белый список» подошёл к техническому пределу, а в нём",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-d341c9d674",
+      "code": "T-374",
+      "category": "tech",
+      "title": "Redis и Valkey в Kubernetes: отказоустойчивость Sentinel, кластерного режима",
+      "summary": "Четыре варианта развёртывания Redis и Valkey работали одновременно на одних узлах Managed Kubernetes в Yandex Cloud и прошли одинаковые проверки: отказ мастера, узла и зоны, сетевой разрыв, деградацию сети, drain и прове",
+      "body": [
+        "Четыре варианта развёртывания Redis и Valkey работали одновременно на одних узлах Managed Kubernetes в Yandex Cloud и прошли одинаковые проверки: отказ мастера, узла и зоны, сетевой разрыв, деградацию сети, drain и проверку производительности. В прогонах с подтверждением записи всеми репликами подтверждённые записи сохранились. Но даже writes_lost: 0 не означает, что варианты взаимозаменяемы: различаются время переключения, поведение при потере зоны, зависимость от DNS и суммарная пропускная способность."
+      ],
+      "tags": [
+        "redis",
+        "valkey",
+        "kubernetes"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1126872/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126872",
+      "publishedAt": "2026-12-30T05:32:00.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1126872/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126872"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-374.svg",
+      "imageCaption": "Обложка рубрики: Redis и Valkey в Kubernetes: отказоустойчивость Sentinel, кластерного ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-cee61cdda5",
+      "code": "C-210",
+      "category": "security",
+      "title": "CISA Flags 4 Actively Exploited Flaws in GLPI, CAREL and Nu.Validator Behind W3C Breach",
+      "summary": "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) on Tuesday placed four vulnerabilities affecting Teclib GLPI, pluginsGLPI, CAREL boss supervisors, and Nu.Validator to its Known Exploited Vulnerabilities ",
+      "body": [
+        "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) on Tuesday placed four vulnerabilities affecting Teclib GLPI, pluginsGLPI, CAREL boss supervisors, and Nu.Validator to its Known Exploited Vulnerabilities (KEV) catalog, citing evidence of active exploitation.",
+        "Details of the flaws are below -",
+        "CVE-2020-15175 (CVSS score: 7.4) - A files or directories accessible to external"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/cisa-flags-4-actively-exploited-flaws.html",
+      "publishedAt": "2026-12-30T05:18:45.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/cisa-flags-4-actively-exploited-flaws.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-210.svg",
+      "imageCaption": "Обложка рубрики: CISA Flags 4 Actively Exploited Flaws in GLPI, CAREL and Nu.Validator ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-974d016027",
+      "code": "T-375",
+      "category": "tech",
+      "title": "Qwen4 написала Sega, но чтобы эмулятор нормально заработал, мне пришлось вспомнить ассемблер",
+      "summary": "Сейчас мне для игры в Соника нужно открыть в Chrome локальный index.html и выбрать картридж. Но чтобы дойти до этого состояния, ушло несколько дней работы, два интерпретатора процессоров и изрядное количество сообщений \"",
+      "body": [
+        "Сейчас мне для игры в Соника нужно открыть в Chrome локальный index.html и выбрать картридж. Но чтобы дойти до этого состояния, ушло несколько дней работы, два интерпретатора процессоров и изрядное количество сообщений \"Продолжай\" в OpenCode.",
+        "Ещё мне пришлось объяснять локальной Qwen4-35B-A3B, как работает Sega.",
+        "Самое занятное в этой истории выяснилось позже. Модель собрала довольно толковую диагностику. В её же отчёте было число, по которому за несколько секунд на калькуляторе можно было понять, что эмулятор делает в разы больше работы, чем ему положено.",
+        "Qwen привела это число в подтверждение того, что процессор работает."
+      ],
+      "tags": [
+        "Сезон Back to Basics",
+        "Sega Mega Drive",
+        "эмуляция",
+        "Sonic the Hedgehog"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1126870/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126870",
+      "publishedAt": "2026-12-30T05:17:17.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1126870/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126870"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-375.svg",
+      "imageCaption": "Обложка рубрики: Qwen4 написала Sega, но чтобы эмулятор нормально заработал, мне пришло",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-b19a271e54",
+      "code": "C-207",
+      "category": "security",
+      "title": "Метод Ферма из XVII века вскрыл ключи 20 сертификатов для биометрических паспортов Китая",
+      "summary": "Две ошибки в генерации ключей поставили под удар защиту паспортных чипов.",
+      "body": [
+        "Две ошибки в генерации ключей поставили под удар защиту паспортных чипов."
+      ],
+      "tags": [
+        "Уязвимости нулевого дня/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586013.php",
+      "publishedAt": "2026-12-30T05:11:01.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586013.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-207.svg",
+      "imageCaption": "Обложка рубрики: Метод Ферма из XVII века вскрыл ключи 20 сертификатов для биометрическ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-c8f58ec6ef",
+      "code": "T-376",
+      "category": "tech",
+      "title": "У нового человекоподобного робота AGIBOT только на голову приходится 29 степеней свободы",
+      "summary": "Китайская компания AGIBOT представила NORA — человекоподобного робота, предназначенного для выступлений на сцене и общения с посетителями.",
+      "body": [
+        "Китайская компания AGIBOT представила NORA — человекоподобного робота, предназначенного для выступлений на сцене и общения с посетителями."
+      ],
+      "tags": [
+        "роботы",
+        "робототехника",
+        "agibot"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1126868/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126868",
+      "publishedAt": "2026-12-30T05:09:29.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1126868/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126868"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-376.svg",
+      "imageCaption": "Обложка рубрики: У нового человекоподобного робота AGIBOT только на голову приходится 2",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-84bb3d230f",
+      "code": "G-297",
+      "category": "games",
+      "title": "Xbox отделят от Microsoft? Инсайдер раскрыл планы корпорации",
+      "summary": "Оставаясь частью Microsoft, Xbox может получить больше самостоятельности в деньгах и стратегии.",
+      "body": [
+        "Оставаясь частью Microsoft, Xbox может получить больше самостоятельности в деньгах и стратегии.",
+        "Microsoft не собирается продавать Xbox, однако игровое подразделение может получить статус отдельной дочерней компании. Об этом сообщил журналист Windows Central Джез Корден, ссылаясь на информацию от руководства корпорации.",
+        "По его данным, Xbox может перейти на модель, похожую на LinkedIn и GitHub. Подразделение получит больше самостоятельности, собственные доходы, расходы и стратегию развития. При этом доступ к финансовым ресурсам Microsoft станет ограниченным. Официального подтверждения этой информации пока нет.",
+        "Корден также поделился подробностями Project Helix, следующей консоли Xbox, анонсированной главой игрового направления Ашей Шармой в марте. Устройство позволит запускать игры для Xbox и ПК. Пока остаются открытыми вопросы о формате системы, поддержке Steam и будущей политике эксклюзивов."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/30/xbox-otdeliat-ot-microsoft-insaider-raskryl-plany-korporacii.html",
+      "publishedAt": "2026-12-30T05:08:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/30/xbox-otdeliat-ot-microsoft-insaider-raskryl-plany-korporacii.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-297.svg",
+      "imageCaption": "Обложка рубрики: Xbox отделят от Microsoft? Инсайдер раскрыл планы корпорации",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-7673e822dc",
+      "code": "S-083",
+      "category": "science",
+      "title": "Противомоскитные лампы убили всего по 2,5 кровососущих комара за ночь",
+      "summary": "Электрические противомоскитные лампы малоэффективны против кровососущих комаров, но в большом количестве уничтожают нецелевых насекомых. К такому выводу пришли энтомологи на основании полевого эксперимента, проведенного ",
+      "body": [
+        "Электрические противомоскитные лампы малоэффективны против кровососущих комаров, но в большом количестве уничтожают нецелевых насекомых. К такому выводу пришли энтомологи на основании полевого эксперимента, проведенного на севере Израиля. Оказалось, что противомоскитные лампы, установленные в садах, убивают в среднем всего по 2,5 кровососущих комара за ночь. В то же время их жертвами становятся другие насекомые из 13 отрядов и около 200 семейств, включая полезных для людей, например, опылителей. Результаты исследования опубликованы в журнале Global Ecolo"
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/news/2026/12/30/electrical-bug-zappers",
+      "publishedAt": "2026-12-30T04:50:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/news/2026/12/30/electrical-bug-zappers"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-083.svg",
+      "imageCaption": "Обложка рубрики: Противомоскитные лампы убили всего по 2,5 кровососущих комара за ночь",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-72b8217c5c",
+      "code": "T-377",
+      "category": "tech",
+      "title": "Бесплатный апгрейд вернулся — владельцы GeForce RTX 40 научились активировать скрытые ядра CUDA",
+      "summary": "Энтузиасты нашли способ активировать отключённые производителем вычислительные блоки в графических процессорах Nvidia поколения Ada Lovelace. Причём для этого не требуется ни физически модифицировать видеокарту, ни переп",
+      "body": [
+        "Энтузиасты нашли способ активировать отключённые производителем вычислительные блоки в графических процессорах Nvidia поколения Ada Lovelace. Причём для этого не требуется ни физически модифицировать видеокарту, ни перепрошивать её BIOS. Об успешной разблокировке дополнительных ядер CUDA уже сообщили владельцы нескольких моделей видеокарт — от GeForce RTX 4060 Ti до RTX 4080. Производители видеокарт нередко используют один и тот же кристалл GPU для выпуска нескольких моделей с разным уровнем производительности. Часть функциональных блоков при этом отключ"
+      ],
+      "tags": [
+        "- видеокарты"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153258/besplatniy-apgreyd-vernulsya-vladeltsi-geforce-rtx-40-nauchilis-aktivirovat-skritie-yadra-cuda",
+      "publishedAt": "2026-12-30T04:45:21.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153258/besplatniy-apgreyd-vernulsya-vladeltsi-geforce-rtx-40-nauchilis-aktivirovat-skritie-yadra-cuda"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-377.svg",
+      "imageCaption": "Обложка рубрики: Бесплатный апгрейд вернулся — владельцы GeForce RTX 40 научились актив",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-efdd12b4c3",
+      "code": "C-208",
+      "category": "security",
+      "title": "Не пользуетесь VPN? Это не алиби. От платы за зарубежный трафик может спасти только «белый список» сайтов",
+      "summary": "Отдельный перечень исключений может понадобиться при введении лимитов международного трафика.",
+      "body": [
+        "Отдельный перечень исключений может понадобиться при введении лимитов международного трафика."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586042.php",
+      "publishedAt": "2026-12-30T04:25:51.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586042.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-208.svg",
+      "imageCaption": "Обложка рубрики: Не пользуетесь VPN? Это не алиби. От платы за зарубежный трафик может ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-831ca04e5b",
+      "code": "G-298",
+      "category": "games",
+      "title": "Геймеры научились разблокировать скрытые возможности RTX 4080 и получили дополнительные вычислительные блоки",
+      "summary": "Бесплатная прибавка к производительности RTX 40 оказалась возможной без перепрошивки видеокарты.",
+      "body": [
+        "Бесплатная прибавка к производительности RTX 40 оказалась возможной без перепрошивки видеокарты.",
+        "Энтузиасты нашли способ разблокировать дополнительные вычислительные блоки в видеокартах Nvidia RTX 40. Первые эксперименты с RTX 4080 показали прирост вычислительной мощности на 2,6%, а аналогичный метод уже проверили на RTX 4070 Ti Super.",
+        "Пользователь Reddit под ником itscrsss воспользовался открытой утилитой nv-uefi-unlocker, чтобы активировать два отключённых потоковых мультипроцессора (SM) в RTX 4080. Для этого не требуется прошивать модифицированный VBIOS: программа меняет регистры GPU во время запуска UEFI и инициализации драйвера.",
+        "Количество активных блоков SM увеличилось с 76 до 78, а ядер CUDA – с 9728 до 9984. В тестах FP32 производительность выросла с 39,3 до 40,4 терафлопса. Игровые испытания пока не проводились."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/30/geimery-naucilis-razblokirovat-skrytye-vozmoznosti-rtx-4080-i-polucili-dopolnitelnye-vycislitelnye-bloki.html",
+      "publishedAt": "2026-12-30T04:23:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/30/geimery-naucilis-razblokirovat-skrytye-vozmoznosti-rtx-4080-i-polucili-dopolnitelnye-vycislitelnye-bloki.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-298.svg",
+      "imageCaption": "Обложка рубрики: Геймеры научились разблокировать скрытые возможности RTX 4080 и получи",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-112cfa0870",
+      "code": "G-299",
+      "category": "games",
+      "title": "Дженсен Хуанг объявил о новом направлении NVIDIA. Игровые видеокарты отходят на второй план?",
+      "summary": "Делая ставку на собственные нейросети, NVIDIA рискует стать соперником крупнейших покупателей своих чипов. Геймерам пока остаётся гадать, когда ждать видеокарты RTX 60.",
+      "body": [
+        "Делая ставку на собственные нейросети, NVIDIA рискует стать соперником крупнейших покупателей своих чипов. Геймерам пока остаётся гадать, когда ждать видеокарты RTX 60.",
+        "NVIDIA намерена превратиться в разработчика передовых моделей искусственного интеллекта, выходя на рынок, где сейчас доминируют OpenAI, Google и Anthropic. Об этом заявил глава компании Дженсен Хуанг, рассказавший о новой стратегии компании в подкасте No Priors, опубликованном 22 декабря 2026 года.",
+        "По словам Хуанга, компания собирается стать «разработчиком передовых моделей ИИ». Среди потенциальных конкурентов Nvidia окажутся крупнейшие заказчики её ускорителей, включая OpenAI, Anthropic, Google Gemini и xAI.",
+        "Ставки особенно высоки из-за финансовых отношений с этими компаниями. SpaceX, в состав которой входит xAI, планирует приобрести у NVIDIA чипы примерно на $250 млрд в 2027 году. Это около трети прогнозируемой годовой выручки производителя. NVIDIA также вложила около $20 млрд в Anthropic за 2026 год."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2026/12/30/dzensen-xuang-obieiavil-o-novom-napravlenii-nvidia-igrovye-videokarty-otxodiat-na-vtoroi-plan.html",
+      "publishedAt": "2026-12-30T04:12:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2026/12/30/dzensen-xuang-obieiavil-o-novom-napravlenii-nvidia-igrovye-videokarty-otxodiat-na-vtoroi-plan.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-299.svg",
+      "imageCaption": "Обложка рубрики: Дженсен Хуанг объявил о новом направлении NVIDIA. Игровые видеокарты о",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-lenta-top-89904e0905",
+      "code": "W-350",
+      "category": "world",
+      "title": "«Город не останется без присмотра». Системы жизнеобеспечения замерзающей Дудинки передали крупному бизнесу",
+      "summary": "«Город не останется без присмотра». Системы жизнеобеспечения замерзающей Дудинки передали крупному бизнесу",
+      "body": [
+        "«Город не останется без присмотра». Системы жизнеобеспечения замерзающей Дудинки передали крупному бизнесу. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2026/12/30/long-dudinka/",
+      "publishedAt": "2026-12-30T04:09:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2026/12/30/long-dudinka/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-350.svg",
+      "imageCaption": "Обложка рубрики: «Город не останется без присмотра». Системы жизнеобеспечения замерзающ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-05b4319ead",
+      "code": "W-355",
+      "category": "world",
+      "title": "Google says cutting-edge AI code stolen in Christmas hack",
+      "summary": "The breach adds to a wave of cyber-attacks that have been linked to the rise of advanced new AI systems.",
+      "body": [
+        "The breach adds to a wave of cyber-attacks that have been linked to the rise of advanced new AI systems."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cw3dd82971jgo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-30T03:43:45.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cw3dd82971jgo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-355.svg",
+      "imageCaption": "Обложка рубрики: Google says cutting-edge AI code stolen in Christmas hack",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-d3e1681521",
+      "code": "C-209",
+      "category": "security",
+      "title": "VPN против РКН: ставка сделана на домашние IP. Рисковать ими придётся самим пользователям",
+      "summary": "За бесплатный доступ приходится расплачиваться собственным каналом связи.",
+      "body": [
+        "За бесплатный доступ приходится расплачиваться собственным каналом связи."
+      ],
+      "tags": [
+        "SecurityLab"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586041.php",
+      "publishedAt": "2026-12-30T03:37:59.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586041.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-209.svg",
+      "imageCaption": "Обложка рубрики: VPN против РКН: ставка сделана на домашние IP. Рисковать ими придётся ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-hackernews-sec-81e41cc2e9",
+      "code": "C-211",
+      "category": "security",
+      "title": "Apache Software Foundation Breached via Public Syncope Demo, Exposing Backups and Credentials",
+      "summary": "An intruder gained access to some of the Apache Software Foundation's internal systems, backups, and the credentials stored there, the foundation said in a security notice posted last week.",
+      "body": [
+        "An intruder gained access to some of the Apache Software Foundation's internal systems, backups, and the credentials stored there, the foundation said in a security notice posted last week.",
+        "The way in was a public demo of Apache Syncope, the foundation's own identity management software, and the intrusion was identified on December 8.",
+        "The demo gave visitors administrator credentials for"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2026/12/apache-software-foundation-breached-via.html",
+      "publishedAt": "2026-12-30T02:38:42.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2026/12/apache-software-foundation-breached-via.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-211.svg",
+      "imageCaption": "Обложка рубрики: Apache Software Foundation Breached via Public Syncope Demo, Exposing ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-7bd5420993",
+      "code": "W-354",
+      "category": "world",
+      "title": "Cuba backlash puts distance between US and European allies",
+      "summary": "The BBC's Tom Bateman explains how the emergency UN meeting seemed to put distance between US and its European allies.",
+      "body": [
+        "The BBC's Tom Bateman explains how the emergency UN meeting seemed to put distance between US and its European allies."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/videos/cvgll0pk1pzzo?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2026-12-30T01:33:11.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/videos/cvgll0pk1pzzo?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-354.svg",
+      "imageCaption": "Обложка рубрики: Cuba backlash puts distance between US and European allies",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-stopgame-bd3641ddd1",
+      "code": "G-291",
+      "category": "games",
+      "title": "Warhammer 40,000: Dark Heresy переехала на февраль",
+      "summary": "Коллектив Owlcat Games передаёт, что Warhammer 40,000: Dark Heresy немного задерживается — RPG выйдет не 28 января, а 25 февраля.… […]",
+      "body": [
+        "Коллектив Owlcat Games передаёт, что Warhammer 40,000: Dark Heresy немного задерживается — RPG выйдет не 28 января, а 25 февраля.… […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/74032/warhammer_40_000_dark_heresy_pereehala_na_fevral",
+      "publishedAt": "2026-12-30T01:05:15.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/74032/warhammer_40_000_dark_heresy_pereehala_na_fevral"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2026-12-30",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-291.svg",
+      "imageCaption": "Обложка рубрики: Warhammer 40,000: Dark Heresy переехала на февраль",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-habr-news-a788561e15",
       "code": "T-367",
       "category": "tech",
@@ -3181,391 +4049,27 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
-      "id": "auto-securitylab-8c83898e07",
-      "code": "C-199",
-      "category": "security",
-      "title": "Codex помог разработчику собрать SSH-клиент мечты. Потом программу сравнили с PuTTY",
-      "summary": "Одинаковая работа, а аппетиты к памяти различаются в десятки раз.",
-      "body": [
-        "Одинаковая работа, а аппетиты к памяти различаются в десятки раз."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586024.php",
-      "publishedAt": "2026-12-29T18:15:00.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586024.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-199.svg",
-      "imageCaption": "Обложка рубрики: Codex помог разработчику собрать SSH-клиент мечты. Потом программу сра",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-257e5e058b",
-      "code": "C-200",
-      "category": "security",
-      "title": "Двухфакторная аутентификация выходит в физический мир – секретный пароль спрятали в голограмме",
-      "summary": "160 тысяч невидимых столбиков стерегут один пароль.",
-      "body": [
-        "160 тысяч невидимых столбиков стерегут один пароль."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586029.php",
-      "publishedAt": "2026-12-29T17:37:02.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586029.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-200.svg",
-      "imageCaption": "Обложка рубрики: Двухфакторная аутентификация выходит в физический мир – секретный паро",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-8764e8e28b",
-      "code": "C-201",
-      "category": "security",
-      "title": "Секреты дорогих радиочастотных приборов раскрыли с помощью реверса",
-      "summary": "Самодельный блок принял за свой даже анализатор с шестизначной ценой.",
-      "body": [
-        "Самодельный блок принял за свой даже анализатор с шестизначной ценой."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586023.php",
-      "publishedAt": "2026-12-29T17:15:00.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586023.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-201.svg",
-      "imageCaption": "Обложка рубрики: Секреты дорогих радиочастотных приборов раскрыли с помощью реверса",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-be9b8c2590",
-      "code": "G-285",
-      "category": "games",
-      "title": "EA Sports FC 27 опередила Elden Ring в распродажном чарте Steam",
-      "summary": "Большая зимняя распродажа в Steam продолжается, что находит отражение в еженедельном чарте Steam. Даже очаровательной аниме-тян не справиться с современной классикой, которую отдают по приятным ценам, — Drunken Goddess R",
-      "body": [
-        "Большая зимняя распродажа в Steam продолжается, что находит отражение в еженедельном чарте Steam. Даже очаровательной аниме-тян не справиться с современной классикой, которую отдают по приятным ценам, — Drunken Goddess Reflux смыло из первой десятки. Кто в топ-10 среди платных продуктов вернулся, так это Escape from Tarkov и Forza Horizon 6 — всё благодаря скидкам, конечно.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/74030/ea_sports_fc_27_operedila_elden_ring_v_rasprodazhnom_charte_steam",
-      "publishedAt": "2026-12-29T16:55:50.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/74030/ea_sports_fc_27_operedila_elden_ring_v_rasprodazhnom_charte_steam"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-285.svg",
-      "imageCaption": "Обложка рубрики: EA Sports FC 27 опередила Elden Ring в распродажном чарте Steam",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-stopgame-e5435aab1e",
-      "code": "G-290",
-      "category": "games",
-      "title": "Лучшие моды 2026-го: выбор редакции ModDB и пользователей",
-      "summary": "Редакция сайта ModDB подвела итоги года и назвала лучшие пользовательские проекты за последние 12 месяцев. Также уже доступен список модификаций из 2026-го, которые больше всего приглянулись сообществу ModDB.… […]",
-      "body": [
-        "Редакция сайта ModDB подвела итоги года и назвала лучшие пользовательские проекты за последние 12 месяцев. Также уже доступен список модификаций из 2026-го, которые больше всего приглянулись сообществу ModDB.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/74029/luchshie_mody_2026_go_vybor_redakcii_moddb_i_polzovateley",
-      "publishedAt": "2026-12-29T16:31:16.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/74029/luchshie_mody_2026_go_vybor_redakcii_moddb_i_polzovateley"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-290.svg",
-      "imageCaption": "Обложка рубрики: Лучшие моды 2026-го: выбор редакции ModDB и пользователей",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-7c3ea02951",
-      "code": "S-079",
-      "category": "science",
-      "title": "Наука плавного сцепления",
-      "summary": "Представьте крутой поворот на трассе под ливнем или заснеженный подъем в горах. У машины с автоматически подключаемым полным приводом в обычном режиме работает в основном передняя ось. Но на мокром покрытии, при потере с",
-      "body": [
-        "Представьте крутой поворот на трассе под ливнем или заснеженный подъем в горах. У машины с автоматически подключаемым полным приводом в обычном режиме работает в основном передняя ось. Но на мокром покрытии, при потере сцепления и пробуксовке передних колес, электроника сама подключает заднюю. Ключевой механизм в этой цепочке — муфта с фрикционным пакетом дисков."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/material/2026/12/29/gear-oil",
-      "publishedAt": "2026-12-29T16:20:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/material/2026/12/29/gear-oil"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-079.svg",
-      "imageCaption": "Обложка рубрики: Наука плавного сцепления",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-d5db8003cf",
-      "code": "C-202",
-      "category": "security",
-      "title": "Google Confirms Hackers Stole Gemini 4 AI Model Code in Christmas Cyberattack",
-      "summary": "Google on Tuesday disclosed that an unknown attacker exploited a flaw involving an employee credential to breach a testing environment and steal copies of Gemini 4 Hydrogen and Carbon code.",
-      "body": [
-        "Google on Tuesday disclosed that an unknown attacker exploited a flaw involving an employee credential to breach a testing environment and steal copies of Gemini 4 Hydrogen and Carbon code.",
-        "The cyber intrusion, which took place on December 24 and 25, 2026, targeted a standalone cloud testing environment hosting Gemini models.",
-        "\"The attacker exploited a vulnerability involving an employee"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/google-confirms-hackers-stole-gemini-4.html",
-      "publishedAt": "2026-12-29T16:11:48.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/google-confirms-hackers-stole-gemini-4.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-202.svg",
-      "imageCaption": "Обложка рубрики: Google Confirms Hackers Stole Gemini 4 AI Model Code in Christmas Cybe",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-e9dd84df2d",
-      "code": "C-203",
-      "category": "security",
-      "title": "Anthropic Removes Hidden Claude Desktop Fingerprinting Module, Disables Similar Android and iOS Code",
-      "summary": "Anthropic on Tuesday said it has removed an \"intrusive module\" that was quietly slipped into the Claude Desktop app, and that it plans to remove similar code from its Android and iOS apps.",
-      "body": [
-        "Anthropic on Tuesday said it has removed an \"intrusive module\" that was quietly slipped into the Claude Desktop app, and that it plans to remove similar code from its Android and iOS apps.",
-        "In a statement posted today, the artificial intelligence (AI) company said it discontinued what it described as a \"fraud prevention test\" that was run on less than 10% of Free, Pro, Max, and Ultra accounts."
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/anthropic-removes-hidden-claude-desktop.html",
-      "publishedAt": "2026-12-29T16:11:45.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/anthropic-removes-hidden-claude-desktop.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-203.svg",
-      "imageCaption": "Обложка рубрики: Anthropic Removes Hidden Claude Desktop Fingerprinting Module, Disable",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-5b04d56abe",
-      "code": "C-204",
-      "category": "security",
-      "title": "QEMU VM Escape Flaw Forces VPS Power Cycles as Hosting Provider Warns Reboots Aren't Enough",
-      "summary": "Customers of the German hosting provider netcup must switch their virtual servers off and back on to apply a fix for a high-severity flaw in QEMU, the virtualization software running underneath them.",
-      "body": [
-        "Customers of the German hosting provider netcup must switch their virtual servers off and back on to apply a fix for a high-severity flaw in QEMU, the virtualization software running underneath them.",
-        "The flaw can allow an attacker with admin rights inside a virtual machine to run code on the host machine itself. A reboot from inside the server does not count, and the provider says it will"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/qemu-vm-escape-flaw-forces-vps-power.html",
-      "publishedAt": "2026-12-29T16:07:53.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/qemu-vm-escape-flaw-forces-vps-power.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-204.svg",
-      "imageCaption": "Обложка рубрики: QEMU VM Escape Flaw Forces VPS Power Cycles as Hosting Provider Warns ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-d4e0cbbe2b",
-      "code": "S-080",
-      "category": "science",
-      "title": "Китайский андроид освоил ходьбу на шаре",
-      "summary": "Китайская робототехническая компания AgiBot показала, как ее человекоподобный робот X2 выполняет один из классических элементов цирковой эквилибристики — ходьбу на шаре. В опубликованном на YouTube видео андроид стоит на",
-      "body": [
-        "Китайская робототехническая компания AgiBot показала, как ее человекоподобный робот X2 выполняет один из классических элементов цирковой эквилибристики — ходьбу на шаре. В опубликованном на YouTube видео андроид стоит на большом шаре и, перебирая ногами, перекатывает его вперед и назад. При этом робот удерживает равновесие, используя туловище и руки. В конце демонстрации он спрыгивает на пол и возвращает шар на исходное место возле рампы, перекатывая его руками. Затем андроид поднимается по ступенькам на платформу, чтобы с нее снова встать на шар."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2026/12/29/agibot-ball-walk",
-      "publishedAt": "2026-12-29T16:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2026/12/29/agibot-ball-walk"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-080.svg",
-      "imageCaption": "Обложка рубрики: Китайский андроид освоил ходьбу на шаре",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-ed3641de14",
-      "code": "T-371",
+      "id": "auto-3dnews-529cb4fb01",
+      "code": "T-378",
       "category": "tech",
-      "title": "Китай запретит производство, продажу и хранение майнингового оборудования",
-      "summary": "Китай намерен расширить запрет на майнинг криптовалют, распространив его на производство, распространение и даже хранение оборудования, которое предназначено для этих целей. Крупнейшие производители такого оборудования в",
+      "title": "Ubisoft пригласила фанатов на новое тестирование ремейка «Героев Меча и Магии III» и раскрыла системные требования для игры с апскейлерами",
+      "summary": "Издатель Ubisoft с разработчиками из Ubisoft Chengdu и Shanghai пригласил игроков вновь опробовать Heroes of Might & Magic III Remake — ремейк легендарной пошаговой стратегии «Герои Меча и Магии III» образца 1999 года. И",
       "body": [
-        "Китай намерен расширить запрет на майнинг криптовалют, распространив его на производство, распространение и даже хранение оборудования, которое предназначено для этих целей. Крупнейшие производители такого оборудования в лице Bitmain, Canaan и MicroBT будут вынуждены перенести значительную часть своих мощностей за пределы КНР. Источник изображения: Michael F&ouml;rtsch / unsplash.com"
+        "Издатель Ubisoft с разработчиками из Ubisoft Chengdu и Shanghai пригласил игроков вновь опробовать Heroes of Might & Magic III Remake — ремейк легендарной пошаговой стратегии «Герои Меча и Магии III» образца 1999 года. Источник изображений: Ubisoft"
       ],
       "tags": [
-        "3DNews"
+        "- игры"
       ],
       "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153237/kitay-zapretit-proizvodstvo-prodagu-i-hranenie-mayningovogo-oborudovaniya",
-      "publishedAt": "2026-12-29T15:46:37.000Z",
+      "sourceUrl": "https://3dnews.ru/1153247/ubisoft-priglasila-fanatov-na-novoe-testirovanie-remeyka-geroev-mecha-i-magii-iii-i-raskrila-sistemnie-trebovaniya-dlya-igri-s-apskeylerami",
+      "publishedAt": "2026-12-29T19:00:00.000Z",
       "readMin": 1,
       "icon": "💻",
       "accent": "cyan",
       "proofs": [
         {
           "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153237/kitay-zapretit-proizvodstvo-prodagu-i-hranenie-mayningovogo-oborudovaniya"
+          "url": "https://3dnews.ru/1153247/ubisoft-priglasila-fanatov-na-novoe-testirovanie-remeyka-geroev-mecha-i-magii-iii-i-raskrila-sistemnie-trebovaniya-dlya-igri-s-apskeylerami"
         }
       ],
       "factCheck": {
@@ -3576,509 +4080,9 @@
       "comments": [],
       "pinned": false,
       "autoPosted": true,
-      "image": "site/assets/news/t-371.svg",
-      "imageCaption": "Обложка рубрики: Китай запретит производство, продажу и хранение майнингового оборудова",
+      "image": "site/assets/news/t-378.svg",
+      "imageCaption": "Обложка рубрики: Ubisoft пригласила фанатов на новое тестирование ремейка «Героев Меча ",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-2940d483b8",
-      "code": "T-372",
-      "category": "tech",
-      "title": "В Китае представили человекоподобного робота, созданного быть звездой — ей дали имя Нора",
-      "summary": "Китайская компания AgiBot анонсировала разработку человекоподобного робота, которого представила как первого в мире «воплощённого цифрового идола» (embodied idol). Модель разработана для коммерческого применения в индуст",
-      "body": [
-        "Китайская компания AgiBot анонсировала разработку человекоподобного робота, которого представила как первого в мире «воплощённого цифрового идола» (embodied idol). Модель разработана для коммерческого применения в индустрии развлечений и розничной торговле. Первый экземпляр изготовлен в женском обличье и получил имя Нора (Nora). Источник изображения: AgiBot"
-      ],
-      "tags": [
-        "- мир роботехники"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153236/v-kitae-predstavili-chelovekopodobnogo-robota-sozdannogo-bit-zvezdoy-ey-dali-imya-nora",
-      "publishedAt": "2026-12-29T15:44:49.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153236/v-kitae-predstavili-chelovekopodobnogo-robota-sozdannogo-bit-zvezdoy-ey-dali-imya-nora"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-372.svg",
-      "imageCaption": "Обложка рубрики: В Китае представили человекоподобного робота, созданного быть звездой ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-498418b8f5",
-      "code": "S-082",
-      "category": "science",
-      "title": "Dramatic, Colorful Scene in Orion A",
-      "summary": "Orion A is a star-forming region that resembles icicles.",
-      "body": [
-        "Orion A is a star-forming region that resembles icicles.",
-        "X-ray: (Chandra) NASA/CXC/SAO, (XMM) ESA/XMM-Newton; Infrared: ESA/Webb/NASA/CSA/T. Megeath, M. Zamani; Image Processing: NASA/CXC/SAO/L. Frattare",
-        "Orion A, a giant cloud of interstellar gas and dust, is featured in this image released on Dec. 16, 2026. Clouds like this are ideal locations for star formation. X-rays from the  Chandra X-ray Observatory and ESA’s (European Space Agency) XMM-Newton (pink and purple) reveal young stars that send bursts of X-rays and strong winds out into the cloud complex. NASA’s James Webb Space Telescope (red, green, cyan, and blue) shows the spectacular structure of the gas that serves as the raw material for future generations of stars.",
-        "See more winter-themed photos from Chandra."
-      ],
-      "tags": [
-        "Chandra X-Ray Observatory"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://www.nasa.gov/image-article/dramatic-colorful-scene-in-orion-a/",
-      "publishedAt": "2026-12-29T15:23:02.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://www.nasa.gov/image-article/dramatic-colorful-scene-in-orion-a/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-082.svg",
-      "imageCaption": "Обложка рубрики: Dramatic, Colorful Scene in Orion A",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-12a4f57e5a",
-      "code": "G-286",
-      "category": "games",
-      "title": "Создатель Devil May Cry и Dragon's Dogma надеется представить свою новую игру в 2027 году",
-      "summary": "По словам Хидэаки Ицуно, работа над проектом продвигается хорошо.",
-      "body": [
-        "По словам Хидэаки Ицуно, работа над проектом продвигается хорошо.",
-        "Хидэаки Ицуно, известный по работе над сериями Devil May Cry и Dragon's Dogma, рассчитывает представить свою новую игру в 2027 году. По словам разработчика, команда уже добилась заметного прогресса, а персонажи будущей игры постепенно обретают форму.",
-        "Разработка нашего нового экшена продвигается хорошо. Персонажи начинают оживать!",
-        "— Хидэаки Ицуно,&nbsp;LightSpeed Japan Studio Он также выразил желание как можно скорее поделиться подробностями проекта с игроками. Разработчик подчеркнул, что с момента основания студии прошло уже более двух лет, поэтому он хотел бы наконец представить публике что-то более конкретное."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/29/sozdatel-devil-may-cry-i-dragons-dogma-nadeetsia-predstavit-svoiu-novuiu-igru-v-2027-godu.html",
-      "publishedAt": "2026-12-29T14:49:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/29/sozdatel-devil-may-cry-i-dragons-dogma-nadeetsia-predstavit-svoiu-novuiu-igru-v-2027-godu.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-286.svg",
-      "imageCaption": "Обложка рубрики: Создатель Devil May Cry и Dragon's Dogma надеется представить свою нов",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-daa25e32be",
-      "code": "G-287",
-      "category": "games",
-      "title": "На Netflix вышла расширенная версия «Человека-паука: Новый день» с двумя новыми сценами после титров",
-      "summary": "Дополнительные сцены связывают картину с «Мстителями: Доктор Дум» и перезапуском «Людей Икс».",
-      "body": [
-        "Дополнительные сцены связывают картину с «Мстителями: Доктор Дум» и перезапуском «Людей Икс».",
-        "29 декабря на Netflix вышла расширенная версия фильма «Человек-паук: Новый день», которая на десять минут длиннее оригинала. В картину вернули вырезанный эпизод с медсестрой Клэр Темпл из «Сорвиголовы», расширили сцены сражений Человека-паука с Халком и ниндзя клана «Рука», а также добавили новые диалоги Питера с Еленой Беловой и эпизод, в котором герой Тома Холланда испытывает органическую паутину.",
-        "Кроме того, в расширенной версии появились две новые сцены после титров, которые напрямую связаны с «Мстителями: Доктор Дум» и грядущим перезапуском «Людей Икс» Джейка Шрейера.",
-        "Напомним, в мировом прокате «Человек-паук: Новый день» заработал $2,54 млрд и занял третью строчку в списке самых кассовых фильмов в истории кинематографа, уступив лишь «Мстителям: Финал» и «Аватару»."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/29/na-netflix-vysla-rassirennaia-versiia-celoveka-pauka-novyi-den-s-dvumia-novymi-scenami-posle-titrov.html",
-      "publishedAt": "2026-12-29T14:48:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/29/na-netflix-vysla-rassirennaia-versiia-celoveka-pauka-novyi-den-s-dvumia-novymi-scenami-posle-titrov.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-287.svg",
-      "imageCaption": "Обложка рубрики: На Netflix вышла расширенная версия «Человека-паука: Новый день» с дву",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-7dfee94d32",
-      "code": "W-338",
-      "category": "world",
-      "title": "Раскрыты масштабные последствия удара ВСУ по школам, вузу и предприятию в регионе России",
-      "summary": "Раскрыты масштабные последствия удара ВСУ по школам, вузу и предприятию в регионе России",
-      "body": [
-        "Раскрыты масштабные последствия удара ВСУ по школам, вузу и предприятию в регионе России. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Россия"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/29/raskryty-masshtabnye-posledstviya-udara-vsu-po-shkolam-vuzu-i-predpriyatiyu-v-regione-rossii/",
-      "publishedAt": "2026-12-29T14:47:47.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/29/raskryty-masshtabnye-posledstviya-udara-vsu-po-shkolam-vuzu-i-predpriyatiyu-v-regione-rossii/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-338.svg",
-      "imageCaption": "Обложка рубрики: Раскрыты масштабные последствия удара ВСУ по школам, вузу и предприяти",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-11e62f057e",
-      "code": "W-339",
-      "category": "world",
-      "title": "Банк России повысил курс доллара",
-      "summary": "Банк России повысил курс доллара",
-      "body": [
-        "Банк России повысил курс доллара. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Экономика"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/29/bank-rossii-povysil-kurs-dollara/",
-      "publishedAt": "2026-12-29T14:44:25.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/29/bank-rossii-povysil-kurs-dollara/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-339.svg",
-      "imageCaption": "Обложка рубрики: Банк России повысил курс доллара",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-f6c68e9ee9",
-      "code": "W-340",
-      "category": "world",
-      "title": "На улицах Гаваны заметили МОГ",
-      "summary": "На улицах Гаваны заметили МОГ",
-      "body": [
-        "На улицах Гаваны заметили МОГ. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Наука и техника"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/29/na-ulitsah-gavany-zametili-mog/",
-      "publishedAt": "2026-12-29T14:44:16.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/29/na-ulitsah-gavany-zametili-mog/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-340.svg",
-      "imageCaption": "Обложка рубрики: На улицах Гаваны заметили МОГ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-9d02a048fe",
-      "code": "W-337",
-      "category": "world",
-      "title": "Путин поговорил с президентом Кубы",
-      "summary": "Путин поговорил с президентом Кубы",
-      "body": [
-        "Путин поговорил с президентом Кубы. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/29/putin-pogovoril-s-prezidentom-kuby/",
-      "publishedAt": "2026-12-29T14:44:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/29/putin-pogovoril-s-prezidentom-kuby/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-337.svg",
-      "imageCaption": "Обложка рубрики: Путин поговорил с президентом Кубы",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-e13658ec0c",
-      "code": "T-359",
-      "category": "tech",
-      "title": "Смерть инди-геймдева (+видеоверсия статьи)",
-      "summary": "Что является главным фактором того, что разрабатываемая тобою игра станет успешной или, хотя бы, оправдает вложенные в неё силы и средства? Не секрет, что уже довольно давно качество твоей игры имеет вторичное значение. ",
-      "body": [
-        "Что является главным фактором того, что разрабатываемая тобою игра станет успешной или, хотя бы, оправдает вложенные в неё силы и средства? Не секрет, что уже довольно давно качество твоей игры имеет вторичное значение. Какой бы хорошей ни была твоя игра, но если о ней никто не знает, то это равносильно тому, что игры вообще нет. Нравится тебе это или нет, но ситуация такова – без хорошего маркетинга шанс на то, что твоя игра хотя бы отобьет вложения в неё, крайне мал.",
-        "Взрывной рост разработки инди-игр из-за развития нейросетей предсказать было несложно. Об этом, естественно, писали почти все, кто имеет отношение к инди-геймдеву. И последний Steam Next Fest, а также отмененный февральский Next Fest в 2027 году, только подтвердили эти предположения. Рынок заполонили тысячи и тысячи нейрослопов, которые клепаются за считанные дни. И далее ситуация будет только хуже, так как всё более и более развиваются фабрики выпуска нейросетевых поделок, которые клепают новые игры просто нон-стопом.",
-        "Какое-то время я считал, что для инди-геймдева массовый нейрослоп игр не станет непреодолимым препятствием для успешного выпуска своей игры, поскольку никуда не денется главное требование для успешности игры – хорошо проведенный маркетинг . Но очень скоро мне пришло понимание, что моё предположение в корне неверно. Ведь если ты уже наладил свою фабрику выпуска инди-игрулек, то почему бы параллельно еще не наладить и фабрику маркетинга игры? И это началось!",
-        "Если удобнее смотреть и слушать, то вот видео версия статьи на YouTube , RuTube и VKвидео ."
-      ],
-      "tags": [
-        "ККИ",
-        "Карточная игра",
-        "Unity",
-        "Карточный рогалик"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1126742/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126742",
-      "publishedAt": "2026-12-29T14:42:02.000Z",
-      "readMin": 2,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1126742/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126742"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-359.svg",
-      "imageCaption": "Обложка рубрики: Смерть инди-геймдева (+видеоверсия статьи)",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-ixbt-games-2f0b8c82c7",
-      "code": "G-288",
-      "category": "games",
-      "title": "Marvel пошла на крайние меры? Студия начала спойлерить «Мстителей: Доктор Дум» на фоне рекордного падения сборов",
-      "summary": "Студия открыто показывает, чем закончился новый блокбастер братьев Руссо.",
-      "body": [
-        "Студия открыто показывает, чем закончился новый блокбастер братьев Руссо.",
-        "На фоне рекордного для серии падения сборов «Мстителей: Доктор Дум» Marvel Studios изменила подход к продвижению картины. В рекламных материалах блокбастера братьев Руссо всё чаще появляются спойлеры, причём дело дошло уже до демонстрации развязки.",
-        "Осторожно, далее следуют спойлеры к фильму «Мстители: Доктор Дум».",
-        "26 декабря Marvel опубликовала тизер, в котором впервые официально показала Дэдпула (Райан Рейнольдс) и Росомаху (Хью Джекман). Оба появляются в самом начале фильма, где вступают в схватку с Человеком-пауком в исполнении Тоби Магуайра."
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2026/12/29/marvel-posla-na-krainie-mery-studiia-nacala-spoilerit-mstitelei-doktor-dum-na-fone-rekordnogo-padeniia-sborov.html",
-      "publishedAt": "2026-12-29T14:38:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2026/12/29/marvel-posla-na-krainie-mery-studiia-nacala-spoilerit-mstitelei-doktor-dum-na-fone-rekordnogo-padeniia-sborov.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-288.svg",
-      "imageCaption": "Обложка рубрики: Marvel пошла на крайние меры? Студия начала спойлерить «Мстителей: Док",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-641b7c6e60",
-      "code": "T-360",
-      "category": "tech",
-      "title": "Я купила проводные наушники и теперь хочу вернуть кнопки",
-      "summary": "Купила проводные наушники за тысячу рублей, соскучилась по физическим кнопкам и обнаружила ряд недостатков в собственных инженерных решениях.",
-      "body": [
-        "Купила проводные наушники за тысячу рублей, соскучилась по физическим кнопкам и обнаружила ряд недостатков в собственных инженерных решениях.",
-        "Немного о деградации интерфейсов, коммерческом потенциале ностальгии и маленькой роскоши обладания вещами, которые умеют делать ровно одно дело."
-      ],
-      "tags": [
-        "интерфейсы",
-        "кнопки",
-        "ностальгия",
-        "ностальгии пост"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1126740/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126740",
-      "publishedAt": "2026-12-29T14:32:45.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1126740/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126740"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-360.svg",
-      "imageCaption": "Обложка рубрики: Я купила проводные наушники и теперь хочу вернуть кнопки",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-bb16d9ca8d",
-      "code": "W-349",
-      "category": "world",
-      "title": "One dead and five injured after California Sikh temple shooting",
-      "summary": "Police say Sunday's incident appears to have been isolated and there is currently nothing to indicate the Sikh community was intentionally targeted.",
-      "body": [
-        "Police say Sunday's incident appears to have been isolated and there is currently nothing to indicate the Sikh community was intentionally targeted."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c63ee4ne5k4wo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-29T14:27:41.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c63ee4ne5k4wo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-349.svg",
-      "imageCaption": "Обложка рубрики: One dead and five injured after California Sikh temple shooting",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-2cfee56d91",
-      "code": "C-190",
-      "category": "security",
-      "title": "Хакеры VantaCore открыли службу поддержки жертв. Российскому бизнесу предлагают самому назначить выкуп",
-      "summary": "Сначала шифруют серверы, потом учат защищаться.",
-      "body": [
-        "Сначала шифруют серверы, потом учат защищаться."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586032.php",
-      "publishedAt": "2026-12-29T14:23:19.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586032.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-29",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-190.svg",
-      "imageCaption": "Обложка рубрики: Хакеры VantaCore открыли службу поддержки жертв. Российскому бизнесу п",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
