@@ -111,6 +111,10 @@ def baked_map_xml() -> str:
 
 
 shared = item("Folder", "Shared", folder_from_dir(ROOT / "src" / "Shared"))
+# Серверные модули требуют ../Shared/... — относительный require в Studio
+# резолвится по DataModel, поэтому копия Shared нужна и под
+# ServerScriptService (как в default.project.json).
+shared_for_server = item("Folder", "Shared", folder_from_dir(ROOT / "src" / "Shared"))
 server = item("Folder", "Server", folder_from_dir(ROOT / "src" / "Server"))
 client = item("Folder", "Client", folder_from_dir(ROOT / "src" / "Client"))
 starter_scripts = item("StarterPlayerScripts", "StarterPlayerScripts", client)
@@ -121,7 +125,7 @@ services = "".join(
         item("Workspace", "Workspace", baked_map_xml()),
         item("Lighting", "Lighting"),
         item("ReplicatedStorage", "ReplicatedStorage", shared),
-        item("ServerScriptService", "ServerScriptService", server),
+        item("ServerScriptService", "ServerScriptService", server + shared_for_server),
         starter_player,
     ]
 )
