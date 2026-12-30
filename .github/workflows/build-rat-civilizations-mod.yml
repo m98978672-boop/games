@@ -37,8 +37,27 @@ jobs:
       - name: Build mod jar
         working-directory: rat-civilizations-mod
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew build --stacktrace --console=plain
+          ./gradlew build --stacktrace --console=plain 2>&1 | tee build.log
+
+      - name: Report build errors
+        if: failure()
+        working-directory: rat-civilizations-mod
+        run: |
+          {
+            grep -n -A 8 -m 3 "What went wrong" build.log || true
+            grep -n -m 30 -E "error:" build.log || true
+            tail -n 40 build.log || true
+          } | while IFS= read -r line; do echo "::error::${line}"; done
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: rat-civilizations-mod/build.log
+          if-no-files-found: ignore
 
       - name: List built jars
         working-directory: rat-civilizations-mod
