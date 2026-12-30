@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Запуск YouTube Studio одной командой: ./start.sh
-# Скрипт сам создаст .venv, поставит недостающие Python-пакеты (один раз),
-# запустит панель и покажет QR-код для управления с телефона.
+# YouTube Studio — запуск одной командой: ./start.sh
+# Открывает окно установки (если в Python есть tkinter) или ставит всё в консоли,
+# затем запускает студию и показывает ссылки панели.
 set -e
 cd "$(dirname "$0")"
 
@@ -14,16 +14,4 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
-# Виртуальное окружение проекта (чтобы pip работал даже на Ubuntu/Debian с PEP 668)
-if [ ! -x ".venv/bin/python" ]; then
-  echo "Создаю виртуальное окружение .venv (один раз)…"
-  "$PY" -m venv .venv 2>/dev/null || true
-fi
-if [ -x ".venv/bin/python" ]; then
-  PY=".venv/bin/python"
-fi
-
-# Сначала показываем, что и куда установлено (один раз), потом запускаем студию
-"$PY" -m youtube_studio install --data-dir "${STUDIO_DATA_DIR:-data}" || true
-
-exec "$PY" -m youtube_studio run "$@"
+exec "$PY" -m youtube_studio gui "$@"

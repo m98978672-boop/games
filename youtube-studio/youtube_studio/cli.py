@@ -180,8 +180,26 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
 
 
 # ---------------------------------------------------------------- команды
+def cmd_gui(args: argparse.Namespace) -> int:
+    """Открывает окно установки и запуска (как обычное ПО): шаги, прогресс, лог, отчёт."""
+    from . import gui
+
+    return gui.run_gui(
+        data_dir=args.data_dir, port=int(getattr(args, "port", 8780) or 8780), demo=bool(getattr(args, "demo", False)),
+        force=bool(getattr(args, "force", False)), no_launch=bool(getattr(args, "no_launch", False)),
+    )
+
+
 def cmd_install(args: argparse.Namespace) -> int:
     """Ставит всё нужное и показывает отчёт «что, сколько, куда» (без запуска панели)."""
+    if getattr(args, "events", False):
+        # JSON-события для окна установки: без человекочитаемого текста, чтобы строка = один JSON
+        from .gui import cmd_install_light
+
+        argv = ["--data-dir", str(args.data_dir)]
+        if getattr(args, "force", False):
+            argv.append("--force")
+        return cmd_install_light(argv)
     from . import bootstrap
 
     print("YouTube Studio — установка")
@@ -495,7 +513,14 @@ def main(argv: list[str] | None = None) -> int:
 
     p_inst = sub.add_parser("install", parents=[common], help="поставить всё нужное и показать отчёт «что/сколько/куда»")
     p_inst.add_argument("--force", action="store_true", help="пересобрать отчёт (заново проверить установку)")
-    p_inst.set_defaults(func=cmd_install, force=False)
+    p_inst.add_argument("--events", action="store_true", help="печатать события JSON (для окна установки)")
+    p_inst.set_defaults(func=cmd_install, force=False, events=False)
+
+    p_gui = sub.add_parser("gui", parents=[common], help="окно установки и запуска (как обычное ПО: шаги, прогресс, лог)")
+    p_gui.add_argument("--port", type=int, default=0)
+    p_gui.add_argument("--no-launch", action="store_true", help="только установить, не запускать студию")
+    p_gui.add_argument("--force", action="store_true", help="пересобрать отчёт установки заново")
+    p_gui.set_defaults(func=cmd_gui, port=0, no_launch=False, force=False)
 
     p_stop = sub.add_parser("stop", parents=[common], help="остановить запущенную студию")
     p_stop.set_defaults(func=cmd_stop)
