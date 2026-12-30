@@ -3,6 +3,7 @@ package com.ratcivilization.block;
 import com.ratcivilization.entity.CivilizationAnimalEntity;
 import com.ratcivilization.entity.Clan;
 import com.ratcivilization.entity.Role;
+import com.ratcivilization.logic.ResourceAmounts;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
