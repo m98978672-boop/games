@@ -1,0 +1,53 @@
+name: Build world-map-2006 rbxlx
+
+on:
+  push:
+    branches: [arena/d28e9d40-games]
+    paths:
+      - "world-map-2006/**"
+      - ".github/workflows/build-world-map-rbxlx.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать Rojo
+        run: |
+          curl -sL -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip
+          unzip -o rojo.zip
+          chmod +x rojo
+          ./rojo --version
+
+      - name: Собрать game.rbxlx настоящим Rojo
+        run: |
+          cd world-map-2006
+          ../rojo build default.project.json -o game.rbxlx
+          ls -lh game.rbxlx
+
+      - name: Релизный файл для скачивания
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "rbxlx-${{ github.run_id }}" world-map-2006/game.rbxlx \
+            --title "game.rbxlx (собран Rojo)" \
+            --notes "Файл игры, собранный настоящим Rojo из world-map-2006/default.project.json (GitHub Actions)." \
+            --target "${{ github.sha }}"
+
+      - name: Вернуть rbxlx коммитом в ветку
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp world-map-2006/game.rbxlx ./game.rbxlx
+          git add -f game.rbxlx
+          if git diff --cached --quiet; then
+            echo "Изменений нет, коммит не нужен"
+            exit 0
+          fi
+          git commit -m "game.rbxlx, собранный Rojo (GitHub Actions)"
+          git push
