@@ -148,6 +148,23 @@ local function run(): ({ string }, { string })
 	check(actHost.resources.money == hostMoneyBefore, "ИИ не должен трогать ресурсы стран людей")
 	stat(string.format("первый ход ИИ: строк приказов %d, люди не тронуты", #lines))
 
+	-- Автоход игрока: тот же планировщик может вести страну человека.
+	local autoState, autoHost, _af3, _ab = makeStartedState()
+	local autoMoneyBefore = autoHost.resources.money
+	local autoLines = AIService.planCountryTurn(autoState, graph, autoHost.id)
+	local autoSpent = autoHost.resources.money < autoMoneyBefore
+	for _, region in pairs(autoState.regions) do
+		if region.owner == autoHost.id and (region.construction ~= nil or #region.recruitQueue > 0) then
+			autoSpent = true
+		end
+	end
+	check(#autoLines >= 1, "автоход игрока должен отдать хотя бы один приказ")
+	check(autoSpent, "автоход игрока должен тратить ресурсы на стройки или найм")
+	check(autoHost.resources.money >= 0 and autoHost.resources.food >= 0
+		and autoHost.resources.metal >= 0 and autoHost.resources.oil >= 0,
+		"автоход игрока не должен уводить ресурсы в минус")
+	stat(string.format("автоход игрока: строк приказов %d", #autoLines))
+
 	-- Сильный бот атакует слабый нейтрал (средняя сложность, порог 1.5x).
 	local atkState, _ah, _af2, atkBots = makeStartedState()
 	local atkBot = atkBots[1]

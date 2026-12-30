@@ -59,7 +59,7 @@ local isHost = false
 local isPaused = false
 local turnEndsAt = 0
 
-local cameraController: any = nil
+local cameraController: any = CameraController.new(camera)
 local renderer = MapRenderer.new()
 local rendererReady = false
 local generatedMap: any = nil
@@ -227,6 +227,7 @@ local function emptyRegionInfo(neighborCount: number): RegionPanel.RegionInfo
 		attackButtonText = "Атаковать цель…",
 		forecastActive = false,
 		forecastButtonText = "Прогноз боя…",
+		attackOptions = {},
 		buildOptions = {},
 		roadOptions = {},
 		recruitOptions = {},
@@ -393,6 +394,66 @@ local function buildRegionInfo(regionId: number): RegionPanel.RegionInfo
 		})
 	end
 
+	-- Кандидаты для быстрой атаки: соседние чужие/нейтральные регионы.
+	-- Союзников и страны с мирным договором не предлагаем.
+	local attackOptions: { RegionPanel.AttackOption } = {}
+	if canControl and hasMyArmy and me and generatedMap and gameState then
+		local hasShipOrPlane = false
+		for _, army in pairs(gameState.armies) do
+			if army.countryId == me.id and army.regionId == regionId and army.count > 0
+				and (army.kind == "ship" or army.kind == "plane") then
+				hasShipOrPlane = true
+				break
+			end
+		end
+		local candidateSet: { [number]: boolean } = {}
+		for _, targetId in ipairs(generatedMap.landNeighbors[regionId] or {}) do
+			candidateSet[targetId] = true
+		end
+		for _, pair in ipairs(generatedMap.manualLinks or {}) do
+			local defA = MapData.RegionByName[pair.a]
+			local defB = MapData.RegionByName[pair.b]
+			if defA and defB then
+				if defA.id == regionId then
+					candidateSet[defB.id] = true
+				elseif defB.id == regionId then
+					candidateSet[defA.id] = true
+				end
+			end
+		end
+		if hasShipOrPlane then
+			for _, targetId in ipairs(generatedMap.neighbors[regionId] or {}) do
+				candidateSet[targetId] = true
+			end
+		end
+		local candidateIds: { number } = {}
+		for targetId in pairs(candidateSet) do
+			table.insert(candidateIds, targetId)
+		end
+		table.sort(candidateIds)
+		for _, targetId in ipairs(candidateIds) do
+			local targetDyn = gameState.regions[targetId]
+			local targetDef = MapData.Regions[targetId]
+			if targetDyn and targetDef and targetDyn.owner ~= me.id then
+				local blockedByTreaty = false
+				if targetDyn.owner > 0 then
+					local rel = (gameState.relations or {})[edgeKey(me.id, targetDyn.owner)]
+					if rel and (rel.alliance or (rel.nonAggressionUntil or 0) >= gameState.turn) then
+						blockedByTreaty = true
+					end
+				end
+				if not blockedByTreaty then
+					local targetCountry = countryById(targetDyn.owner)
+					table.insert(attackOptions, {
+						targetId = targetId,
+						name = targetDef.name,
+						ownerName = if targetCountry then targetCountry.name else "нейтралы",
+					})
+				end
+			end
+		end
+	end
+
 	local moveActive = moveFromRegionId == regionId
 	return {
 		ownerName = if owner then owner.name else "нейтральный регион",
@@ -421,6 +482,7 @@ local function buildRegionInfo(regionId: number): RegionPanel.RegionInfo
 		forecastButtonText = if forecastFromRegionId == regionId
 			then "Кликните регион цели прогноза…"
 			else "Прогноз боя…",
+		attackOptions = attackOptions,
 		buildOptions = buildOptions,
 		roadOptions = roadOptions,
 		recruitOptions = recruitOptions,
@@ -539,10 +601,12 @@ local function refreshAll()
 			))
 			topBar:setTax(country.tax)
 			topBar:setReady(country.ready)
+			topBar:setAutoReady(country.ready, gameState.phase == "orders")
 		else
 			topBar:setResourcesText("Деньги — · Еда —\nМеталл — · Нефть —\nЛюди — · Довольство —")
 			topBar:setTax("medium")
 			topBar:setReady(false)
+			topBar:setAutoReady(false, false)
 		end
 		topBar:setPauseVisible(isHost and gameState.phase == "orders")
 		topBar:setPaused(isPaused)
@@ -647,6 +711,10 @@ topBar = TopBar.new(playerGui, {
 		end
 	end,
 	onReady = pressReady,
+	onAutoOrders = function()
+		sendAction({ type = "autoOrders" })
+		showHint("Автоход: ИИ отдаёт приказы за вашу страну…")
+	end,
 	onPause = function()
 		sendAction({ type = "setPaused", paused = not isPaused })
 	end,
@@ -754,6 +822,20 @@ end, {
 		end
 		refreshSelectedPanel()
 	end,
+	onQuickAttack = function(targetId: number)
+		if not selectedRegionId then
+			return
+		end
+		local targetDef = MapData.Regions[targetId]
+		sendAction({
+			type = "attack",
+			fromRegionId = selectedRegionId,
+			targetRegionId = targetId,
+		})
+		if targetDef then
+			showHint("Быстрая атака «" .. targetDef.name .. "» приказана.")
+		end
+	end,
 })
 
 lobbyRef = LobbyWindow.new(playerGui, {
@@ -814,7 +896,7 @@ task.spawn(function()
 	rendererReady = true
 	unitRenderer = UnitRenderer.new(folder)
 
-	cameraController = CameraController.new(camera)
+	cameraController = cameraController or CameraController.new(camera)
 	cameraController:fitView()
 	print(string.format("[Карта мира 2006] Клиент: карта готова за %.2f с", os.clock() - startedAt))
 	refreshAll()
@@ -823,6 +905,69 @@ task.spawn(function()
 		onSelect = function(regionId: number)
 			local region = MapData.Regions[regionId]
 			if region then
+				-- Быстрая атака прямым кликом: если своим регионом уже выбраны
+				-- войска, клик по соседнему чужому региону сразу отдаёт приказ.
+				local meDirect = myCountry()
+				if forecastFromRegionId == nil and attackFromRegionId == nil and moveFromRegionId == nil
+					and selectedRegionId ~= nil and selectedRegionId ~= regionId
+					and gameState and gameState.phase == "orders" and meDirect and generatedMap then
+					local sourceDyn = gameState.regions[selectedRegionId]
+					local targetDyn = gameState.regions[regionId]
+					if sourceDyn and targetDyn and sourceDyn.owner == meDirect.id and targetDyn.owner ~= meDirect.id then
+						local rel = if targetDyn.owner > 0
+							then (gameState.relations or {})[edgeKey(meDirect.id, targetDyn.owner)]
+							else nil
+						local blockedByTreaty = rel ~= nil
+							and (rel.alliance or (rel.nonAggressionUntil or 0) >= gameState.turn)
+						local hasArmy = false
+						local hasShipOrPlane = false
+						for _, army in pairs(gameState.armies) do
+							if army.countryId == meDirect.id and army.regionId == selectedRegionId and army.count > 0 then
+								hasArmy = true
+								if army.kind == "ship" or army.kind == "plane" then
+									hasShipOrPlane = true
+								end
+							end
+						end
+						local adjacent = false
+						for _, neighborId in ipairs(generatedMap.landNeighbors[selectedRegionId] or {}) do
+							if neighborId == regionId then
+								adjacent = true
+								break
+							end
+						end
+						if not adjacent then
+							for _, pair in ipairs(generatedMap.manualLinks or {}) do
+								local defA = MapData.RegionByName[pair.a]
+								local defB = MapData.RegionByName[pair.b]
+								if defA and defB
+									and ((defA.id == selectedRegionId and defB.id == regionId)
+										or (defB.id == selectedRegionId and defA.id == regionId)) then
+									adjacent = true
+									break
+								end
+							end
+						end
+						if not adjacent and hasShipOrPlane then
+							for _, neighborId in ipairs(generatedMap.neighbors[selectedRegionId] or {}) do
+								if neighborId == regionId then
+									adjacent = true
+									break
+								end
+							end
+						end
+						if adjacent and hasArmy and not blockedByTreaty then
+							sendAction({
+								type = "attack",
+								fromRegionId = selectedRegionId,
+								targetRegionId = regionId,
+							})
+							showHint("Быстрая атака «" .. region.name .. "» приказана.")
+							refreshSelectedPanel()
+							return
+						end
+					end
+				end
 				-- Режим прогноза: клик по цели спрашивает сервер расчёт боя.
 				if forecastFromRegionId ~= nil and forecastFromRegionId ~= regionId
 					and gameState and gameState.phase == "orders" then

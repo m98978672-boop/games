@@ -336,6 +336,20 @@ local function applyAction(player: Player, action: any)
 			country.ready = true
 			broadcastDelta({ countries = { [country.id] = GameStateModule.deepCopy(country) } })
 		end
+	elseif kind == "autoOrders" then
+		local country = state.countries[action.countryId]
+		if country then
+			local lines = AIService.planCountryTurn(state, graph, country.id)
+			for _, line in ipairs(lines) do
+				print("[ИИ] " .. line)
+			end
+			country.ready = true
+			notify(player, string.format(
+				"Авто-приказы готовы: действий — %d. Страна отмечена как готовая.",
+				#lines
+			))
+			broadcastDelta(fullChanges())
+		end
 	elseif kind == "setPaused" then
 		local now = workspace:GetServerTimeNow()
 		if action.paused and not paused then

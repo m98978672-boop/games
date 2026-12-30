@@ -28,6 +28,7 @@ function CameraController.new(camera: Camera)
 	self.lastTouchDist = 0
 	self.connections = {}
 	self:bindInput()
+	self:fitView()
 	return self
 end
 
@@ -59,15 +60,26 @@ function CameraController:panByWorld(dx: number, dz: number)
 	self:clampTarget()
 end
 
--- «Вся карта»: вписать мир целиком с небольшим запасом.
-function CameraController:fitView()
-	local halfFovRad = math.rad(Config.Camera.FieldOfView) / 2
-	local fitHeight = (Config.Map.HeightStuds * 1.18) / (2 * math.tan(halfFovRad))
+-- Высота камеры, при которой вся карта целиком помещается в текущем окне.
+-- Запас по высоте специально больше: верх карты не должен уезжать под
+-- край экрана, когда окно Studio уже/выше обычного.
+function CameraController:requiredFitHeight(): number
+	local fov = self.camera.FieldOfView
+	if fov <= 0 or fov >= 179 then
+		fov = Config.Camera.FieldOfView
+	end
+	local halfFovRad = math.rad(fov) / 2
 	local viewport = self.camera.ViewportSize
 	local aspect = if viewport.Y > 0 then viewport.X / viewport.Y else 16 / 9
-	local fitWidth = (Config.Map.WidthStuds * 1.08) / (2 * math.tan(halfFovRad) * aspect)
+	local fitHeight = (Config.Map.HeightStuds * 1.24) / (2 * math.tan(halfFovRad))
+	local fitWidth = (Config.Map.WidthStuds * 1.10) / (2 * math.tan(halfFovRad) * aspect)
+	return math.max(fitHeight, fitWidth)
+end
+
+-- «Вся карта»: вписать мир целиком с небольшим запасом.
+function CameraController:fitView()
 	self.targetX, self.targetZ = 0, 0
-	self.targetHeight = math.max(fitHeight, fitWidth)
+	self.targetHeight = self:requiredFitHeight()
 	self:clampTarget()
 	-- Сразу применяем, чтобы первый кадр был уже с правильной камерой.
 	self.centerX, self.centerZ = self.targetX, self.targetZ
@@ -83,12 +95,22 @@ end
 
 function CameraController:bindInput()
 	local uis = UserInputService
+	-- Если окно стало уже, а камера всё ещё в режиме «вся карта» у центра,
+	-- сразу поднимаем её до новой высоты, чтобы края карты не обрезались.
+	table.insert(self.connections, self.camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		local required = self:requiredFitHeight()
+		if self.targetHeight < required and math.abs(self.targetX) < 1 and math.abs(self.targetZ) < 1 then
+			self.targetHeight = required
+			self.height = math.max(self.height, required)
+			self:apply()
+		end
+	end))
 	table.insert(self.connections, uis.InputBegan:Connect(function(input, gameProcessed)
 		if input.UserInputType == Enum.UserInputType.MouseButton2 and not gameProcessed then
 			self.draggingRightMouse = true
 			self.lastMouseX = input.Position.X
 			self.lastMouseY = input.Position.Y
-		elseif input.UserInputType == Enum.UserInputType.Touch then
+		elseif input.UserInputType == Enum.UserInputType.Touch and not gameProcessed then
 			self.touches[input] = input.Position
 			self:resetTouchGesture()
 		end
@@ -96,9 +118,9 @@ function CameraController:bindInput()
 	table.insert(self.connections, uis.InputChanged:Connect(function(input, _gameProcessed)
 		if input.UserInputType == Enum.UserInputType.MouseWheel then
 			if input.Position.Z > 0 then
-				self:zoomBy(0.88)
+				self:zoomBy(0.82)
 			elseif input.Position.Z < 0 then
-				self:zoomBy(1 / 0.88)
+				self:zoomBy(1 / 0.82)
 			end
 		elseif self.draggingRightMouse and input.UserInputType == Enum.UserInputType.MouseMovement then
 			local dx = input.Position.X - self.lastMouseX

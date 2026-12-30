@@ -28,6 +28,12 @@ export type RoadOption = {
 	workTurns: number, -- 0 = не строится
 }
 
+export type AttackOption = {
+	targetId: number,
+	name: string,
+	ownerName: string,
+}
+
 export type RecruitOption = {
 	kind: string,
 	name: string,
@@ -59,6 +65,7 @@ export type RegionInfo = {
 	attackButtonText: string,
 	forecastActive: boolean, -- сейчас выбирается цель прогноза
 	forecastButtonText: string,
+	attackOptions: { AttackOption },
 	buildOptions: { BuildOption },
 	roadOptions: { RoadOption },
 	recruitOptions: { RecruitOption },
@@ -71,6 +78,7 @@ export type Callbacks = {
 	onMoveToggle: () -> (),
 	onAttackToggle: () -> (),
 	onForecastToggle: () -> (),
+	onQuickAttack: (targetId: number) -> (),
 }
 
 local GREY_DARK = BrickColor.new("Dark stone grey").Color
@@ -185,6 +193,18 @@ function RegionPanel:rebuildActions(info: RegionInfo)
 		)
 		hint.LayoutOrder = 0
 		return
+	end
+
+	-- Быстрая атака: один клик по кнопке сразу приказывает атаку соседнего
+	-- региона. Сервер всё равно перепроверит путь, союз и войска.
+	if info.attackOptions and #info.attackOptions > 0 then
+		sectionTitle(holder, "Быстрая атака:")
+		for _, option in ipairs(info.attackOptions) do
+			local targetId = option.targetId
+			actionButton(holder, "Атака → " .. option.name .. " (" .. option.ownerName .. ")", 314, true, function()
+				self.callbacks.onQuickAttack(targetId)
+			end)
+		end
 	end
 
 	-- Строительство (раздел 9): сетка 2 колонки по 5 построек.

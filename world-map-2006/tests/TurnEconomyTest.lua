@@ -190,6 +190,12 @@ local function run(): ({ string }, { string })
 	TurnService.beginTurn(flowState)
 	check(flowState.turn == 1 and flowState.phase == "orders", "beginTurn: ожидался ход 1, фаза orders")
 	check(not TurnService.allReady(flowState), "allReady: люди ещё не готовы")
+	local autoHostCountry = GameStateModule.countryOfUser(flowState, 101)
+	local autoOk, _autoErr, autoAction = Validator.validate(flowState, 101, { type = "autoOrders" }, neighbors)
+	check(autoOk and autoHostCountry ~= nil and autoAction.countryId == autoHostCountry.id,
+		"валидатор: автоход своей страны в фазе приказов должен проходить")
+	local autoGuestOk = Validator.validate(flowState, 999, { type = "autoOrders" }, neighbors)
+	check(not autoGuestOk, "валидатор: автоход без страны должен отклоняться")
 	flowFriend.ready = true
 	local flowHost = GameStateModule.countryOfUser(flowState, 101)
 	if flowHost then

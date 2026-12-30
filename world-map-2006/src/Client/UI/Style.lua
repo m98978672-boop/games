@@ -3,6 +3,8 @@
 -- левая грани, тёмные нижняя и правая), шрифты Arial/ArialBold.
 -- Никаких скруглений, градиентов и полупрозрачности.
 
+local UserInputService = game:GetService("UserInputService")
+
 local Style = {}
 
 local GREY = BrickColor.new("Medium stone grey").Color
@@ -77,6 +79,113 @@ function Style.makeLabel(
 	return label
 end
 
+-- Перетаскивание окна за синий заголовок, как в Windows. Работает для
+-- мыши и сенсорного ввода; кнопка закрытия при этом не запускает Drag.
+-- Позиция меняется только через Offset (Scale сохраняется), поэтому
+-- окна с разным AnchorPoint (центр/низ/верх) двигаются одинаково удобно.
+-- Заголовок нельзя утащить полностью за край экрана.
+local function makeWindowDraggable(
+	window: Frame,
+	titleBar: Frame,
+	titleLabel: TextLabel,
+	closeButton: TextButton?
+)
+	titleBar.Active = true
+	titleLabel.Active = true
+
+	local dragging = false
+	local activeInput: InputObject? = nil
+	local startPointer = Vector2.zero
+	local startOffset = Vector2.zero
+
+	local function parentInfo(): (Vector2, Vector2)
+		local parent = window.Parent
+		if parent and parent:IsA("GuiObject") then
+			return parent.AbsolutePosition, parent.AbsoluteSize
+		end
+		if parent and parent:IsA("ScreenGui") then
+			return Vector2.zero, parent.AbsoluteSize
+		end
+		return Vector2.zero, Vector2.new(1920, 1080)
+	end
+
+	local function clampedOffset(desired: Vector2): Vector2
+		local parentPos, parentSize = parentInfo()
+		local size = window.AbsoluteSize
+		local anchor = window.AnchorPoint
+		local scale = window.Position
+		local baseX = parentPos.X + scale.X.Scale * parentSize.X
+		local baseY = parentPos.Y + scale.Y.Scale * parentSize.Y
+		local minLeft = -size.X + 90
+		local maxLeft = math.max(minLeft, parentSize.X - 60)
+		local minTop = 0
+		local maxTop = math.max(minTop, parentSize.Y - 28)
+		local left = math.clamp(baseX + desired.X - anchor.X * size.X, minLeft, maxLeft)
+		local top = math.clamp(baseY + desired.Y - anchor.Y * size.Y, minTop, maxTop)
+		return Vector2.new(left - baseX + anchor.X * size.X, top - baseY + anchor.Y * size.Y)
+	end
+
+	local function isOverCloseButton(input: InputObject): boolean
+		if closeButton == nil then
+			return false
+		end
+		local pos = input.Position
+		local buttonPos = closeButton.AbsolutePosition
+		local buttonSize = closeButton.AbsoluteSize
+		return pos.X >= buttonPos.X
+			and pos.X <= buttonPos.X + buttonSize.X
+			and pos.Y >= buttonPos.Y
+			and pos.Y <= buttonPos.Y + buttonSize.Y
+	end
+
+	local function beginDrag(input: InputObject)
+		if dragging then
+			return
+		end
+		if input.UserInputType ~= Enum.UserInputType.MouseButton1
+			and input.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		if isOverCloseButton(input) then
+			return
+		end
+		dragging = true
+		activeInput = input
+		startPointer = Vector2.new(input.Position.X, input.Position.Y)
+		startOffset = window.Position.Offset
+	end
+
+	local function moveDrag(input: InputObject)
+		if not dragging then
+			return
+		end
+		local isMouseMove = input.UserInputType == Enum.UserInputType.MouseMovement
+		local isActiveTouch = input == activeInput and input.UserInputType == Enum.UserInputType.Touch
+		if not isMouseMove and not isActiveTouch then
+			return
+		end
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - startPointer
+		local offset = clampedOffset(startOffset + delta)
+		window.Position = UDim2.new(window.Position.X.Scale, offset.X, window.Position.Y.Scale, offset.Y)
+	end
+
+	local function endDrag(input: InputObject)
+		if not dragging then
+			return
+		end
+		if input == activeInput or input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+			activeInput = nil
+		end
+	end
+
+	titleBar.InputBegan:Connect(beginDrag)
+	titleLabel.InputBegan:Connect(beginDrag)
+	UserInputService.InputChanged:Connect(moveDrag)
+	UserInputService.InputEnded:Connect(endDrag)
+end
+
 -- Окно в стиле 2006: серая рамка, синий заголовок, кнопка закрытия «X»
 -- (если передан onClose). Возвращает (окно, содержимое).
 function Style.makeWindow(
@@ -112,11 +221,14 @@ function Style.makeWindow(
 	titleLabel.Text = title
 	titleLabel.Parent = titleBar
 
+	local closeButton: TextButton? = nil
 	if onClose then
 		local close = Style.makeButton(titleBar, "X", UDim2.new(0, 26, 0, 22), onClose)
 		close.Name = "CloseButton"
 		close.Position = UDim2.new(1, -28, 0, 2)
+		closeButton = close
 	end
+	makeWindowDraggable(window, titleBar, titleLabel, closeButton)
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"

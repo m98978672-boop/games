@@ -33,7 +33,9 @@ function MapRenderer.new()
 	self.seaDotParts = {} :: { BasePart }
 	self.labelGuis = {} :: { BillboardGui }
 	self.selectedRegionId = nil :: number?
-	self.lodLevel = -1
+	self.lodSignature = ""
+	self.labelsVisible = false
+	self.bordersVisible = false
 	return self
 end
 
@@ -67,14 +69,8 @@ local function fillBorders(rendererSelf: any, folder: Folder, segments: { Types.
 		part.Parent = folder
 		table.insert(rendererSelf.borderParts, part)
 	end
-	if rendererSelf.lodLevel >= 2 then
-		for _, part in ipairs(rendererSelf.borderParts) do
-			part.Transparency = 0
-		end
-	elseif rendererSelf.lodLevel == 0 or rendererSelf.lodLevel == 1 then
-		for _, part in ipairs(rendererSelf.borderParts) do
-			part.Transparency = 1
-		end
+	for _, part in ipairs(rendererSelf.borderParts) do
+		part.Transparency = if rendererSelf.bordersVisible then 0 else 1
 	end
 end
 
@@ -235,7 +231,7 @@ function MapRenderer:render(map: GeneratedMap)
 			maybeYield()
 		end
 	end
-	self.lodLevel = -1
+	self.lodSignature = ""
 	self:setLOD(6000, true)
 	return folder
 end
@@ -341,26 +337,23 @@ function MapRenderer:setSelected(regionId: number?)
 	end
 end
 
--- Уровни детализации по высоте камеры (раздел 5):
--- 0 — далеко: только цвета стран и пунктир путей (без названий и границ);
--- 1 — средне: + названия регионов;
--- 2 — близко: + границы регионов.
+-- Детализация по высоте камеры (раздел 5): названия включаются ближе,
+-- а границы — намного раньше. Пороги специально подняты: при обычном
+-- «Вся карта» границы уже видны, и не нужно сильно приближаться,
+-- чтобы верх карты выглядел полностью отрисованным.
 function MapRenderer:setLOD(height: number, force: boolean?)
-	local level = 0
-	if height < 1600 then
-		level = 2
-	elseif height < 3400 then
-		level = 1
-	end
-	if not force and level == self.lodLevel then
+	local labelsVisible = height < 4800
+	local bordersVisible = height < 9200
+	local signature = (if labelsVisible then "L" else "-") .. (if bordersVisible then "B" else "-")
+	if not force and signature == self.lodSignature then
 		return
 	end
-	self.lodLevel = level
-	local labelsVisible = level >= 1
+	self.lodSignature = signature
+	self.labelsVisible = labelsVisible
+	self.bordersVisible = bordersVisible
 	for _, gui in ipairs(self.labelGuis) do
 		gui.Enabled = labelsVisible
 	end
-	local bordersVisible = level >= 2
 	for _, part in ipairs(self.borderParts) do
 		part.Transparency = if bordersVisible then 0 else 1
 	end

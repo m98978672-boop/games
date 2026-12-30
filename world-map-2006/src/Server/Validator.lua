@@ -217,6 +217,22 @@ function Validator.validate(
 		end
 		return true, "", { type = kind, countryId = country.id }
 
+	elseif kind == "autoOrders" then
+		if state.phase ~= "orders" then
+			return false, "Авто-приказы доступны только во время фазы приказов.", nil
+		end
+		local country = GameStateModule.countryOfUser(state, userId)
+		if not country then
+			return false, "У вас нет страны в этой партии.", nil
+		end
+		if not country.alive then
+			return false, "Страна выбыла из игры.", nil
+		end
+		if country.ready then
+			return false, "Вы уже готовы: авто-приказы в этом ходу не нужны.", nil
+		end
+		return true, "", { type = kind, countryId = country.id }
+
 	elseif kind == "proposalAnswer" then
 		-- Ответ можно дать и во время разрешения: сервер не ждёт,
 		-- но ответ до конца фазы разрешения ещё успеет в этот ход.

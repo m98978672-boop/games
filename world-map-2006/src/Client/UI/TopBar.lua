@@ -11,6 +11,7 @@ export type Callbacks = {
 	onZoomIn: () -> (),
 	onZoomOut: () -> (),
 	onReady: () -> (),
+	onAutoOrders: () -> (),
 	onPause: () -> (),
 	onTax: (level: string) -> (),
 	onDurationCycle: () -> (),
@@ -29,7 +30,7 @@ function TopBar.new(playerGui: PlayerGui, callbacks: Callbacks)
 	gui.Parent = playerGui
 	self.gui = gui
 
-	local panel, content = Style.makeWindow(gui, "КАРТА МИРА 2006", UDim2.new(0, 360, 0, 262), nil)
+	local panel, content = Style.makeWindow(gui, "КАРТА МИРА 2006", UDim2.new(0, 360, 0, 286), nil)
 	panel.AnchorPoint = Vector2.new(0, 0)
 	panel.Position = UDim2.new(0, 8, 0, 8)
 	self.panel = panel
@@ -79,14 +80,20 @@ function TopBar.new(playerGui: PlayerGui, callbacks: Callbacks)
 	self.durationButton.Position = UDim2.new(0, 0, 0, 146)
 	self.durationButton.Visible = false
 
+	-- Автономный ход: серверный ИИ сам отдаёт приказы за вашу страну
+	-- на этот ход и сразу отмечает страну готовой.
+	self.autoButton = Style.makeButton(content, "Автоход", UDim2.new(0, 118, 0, 30), callbacks.onAutoOrders)
+	self.autoButton.Position = UDim2.new(0, 140, 0, 146)
+	self.autoButton.Visible = false
+
 	-- Дипломатия и торговля (этап 7).
 	self.diplomacyButton = Style.makeButton(content, "Дипломатия", UDim2.new(0, 132, 0, 30), callbacks.onDiplomacy)
 	self.diplomacyButton.Position = UDim2.new(0, 0, 0, 182)
 	self.helpButton = Style.makeButton(content, "Помощь", UDim2.new(0, 104, 0, 30), callbacks.onHelp)
 	self.helpButton.Position = UDim2.new(0, 136, 0, 182)
 
-	self.hint = Style.makeLabel(content, "", UDim2.new(1, -140, 0, 30), false, 12)
-	self.hint.Position = UDim2.new(0, 140, 0, 146)
+	self.hint = Style.makeLabel(content, "", UDim2.new(1, 0, 0, 28), false, 12)
+	self.hint.Position = UDim2.new(0, 0, 0, 216)
 	return self
 end
 
@@ -112,6 +119,12 @@ end
 function TopBar:setReady(ready: boolean)
 	self.readyButton.Text = if ready then "Готово!" else "Готово"
 	self.readyButton.BackgroundColor3 = if ready then ACTIVE_TAX_COLOR else GREY_BUTTON
+end
+
+function TopBar:setAutoReady(ready: boolean, visible: boolean)
+	self.autoButton.Visible = visible
+	self.autoButton.Text = if ready then "Автоход: готово" else "Автоход"
+	self.autoButton.BackgroundColor3 = if ready then ACTIVE_TAX_COLOR else GREY_BUTTON
 end
 
 function TopBar:setPauseVisible(visible: boolean)

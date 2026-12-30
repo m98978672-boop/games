@@ -578,9 +578,14 @@ local function planDefenses(state: GameState, graph: MapGraph, country: CountryS
 	return lines
 end
 
-local function planCountry(state: GameState, graph: MapGraph, country: CountryState): { string }
+local function planCountry(
+	state: GameState,
+	graph: MapGraph,
+	country: CountryState,
+	forceOrders: boolean?
+): { string }
 	local params = paramsOf(country)
-	if GameStateModule.rand(state) < params.idleChance then
+	if not forceOrders and GameStateModule.rand(state) < params.idleChance then
 		return {}
 	end
 	local lines: { string } = {}
@@ -601,6 +606,16 @@ local function planCountry(state: GameState, graph: MapGraph, country: CountrySt
 	append(planDefenses(state, graph, country))
 	append(planAttacks(state, graph, country, params))
 	return lines
+end
+
+-- Авто-приказы указанной страны (кнопка «Автоход» у игрока): тот же ИИ,
+-- но без случайного пропуска хода — игрок нажал кнопку именно для этого.
+function AIService.planCountryTurn(state: GameState, graph: MapGraph, countryId: number): { string }
+	local country = state.countries[countryId]
+	if not country or not country.alive then
+		return {}
+	end
+	return planCountry(state, graph, country, true)
 end
 
 -- Приказы всех ботов на новый ход (вызывается сервером после beginTurn).
