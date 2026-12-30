@@ -206,6 +206,16 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
     async def api_logs(limit: int = 120):
         return {"events": ctx.store.recent_events(limit)}
 
+    @app.get("/api/selfcheck")
+    async def api_selfcheck():
+        """«Проверить всё»: самопроверка студии (окружение, голос, ffmpeg, каталоги, настройки…)."""
+        import anyio
+
+        from . import selfcheck
+
+        report = await anyio.to_thread.run_sync(lambda: selfcheck.run_checks(ctx))
+        return report
+
     @app.get("/api/install")
     async def api_install():
         from . import bootstrap
@@ -221,7 +231,10 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         from . import bootstrap
 
         root = Path(__file__).resolve().parent.parent
-        report = await anyio.to_thread.run_sync(lambda: bootstrap.ensure_ready(root, cfg.data_dir, quiet=True, force=True))
+        # короткий таймаут на голоса Piper: кнопка в панели не должна «висеть» по 10 минут
+        report = await anyio.to_thread.run_sync(
+            lambda: bootstrap.ensure_ready(root, cfg.data_dir, quiet=True, force=True, piper_timeout=90.0)
+        )
         return {"ok": True, "report": report}
 
     @app.get("/api/money")

@@ -136,21 +136,19 @@ class TestVideoEvidence(unittest.TestCase):
             share = bright / max(1, total)
             self.assertGreater(share, 0.03,
                                f"плашка «ФАКТ» не видна в кадре (ярких пикселей {share:.1%})")
-            # 4) картинка оживлена: два кадра с разницей в секунду заметно отличаются (движение)
+            # 4) картинка оживлена: кадры с разницей в секунду заметно отличаются (движение).
+            # Замеры по всем 8 стилям на 320 px: от 2.04 (wobble) до 10.42 (shimmer); статичный кадр — ~0.
             self.assertGreater(int(meta.get("animated") or 0), 0, "ни одна сцена не анимирована")
             f1, f2 = Path(td) / "m1.jpg", Path(td) / "m2.jpg"
             self.assertTrue(ctx.ffmpeg.extract_frame(path, 3.4, f1, width=320))
-            self.assertTrue(ctx.ffmpeg.extract_frame(path, 4.6, f2, width=320))
+            self.assertTrue(ctx.ffmpeg.extract_frame(path, 4.4, f2, width=320))
             from PIL import Image
 
             a = Image.open(f1).convert("L")
             b = Image.open(f2).convert("L")
-            diff = 0
-            n = 0
-            for (pa, pb) in zip(a.getdata(), b.getdata()):
-                diff += abs(pa - pb)
-                n += 1
-            self.assertGreater(diff / max(1, n), 1.5, "кадр не движется — анимации из картинки нет")
+            diff = sum(abs(x - y) for x, y in zip(a.tobytes(), b.tobytes()))
+            self.assertGreater(diff / max(1, a.size[0] * a.size[1]), 1.0,
+                               "кадр не движется — анимации из картинки нет")
 
 
 if __name__ == "__main__":

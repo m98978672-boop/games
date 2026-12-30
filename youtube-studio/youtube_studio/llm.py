@@ -10,6 +10,8 @@ OpenAI-совместимый API или офлайн-шаблоны. Никак
 """
 from __future__ import annotations
 
+import zlib
+
 import json
 import os
 import re
@@ -448,7 +450,7 @@ class LLM:
             preset = "calm"
         return {
             "kind": kind,
-            "topic_key": templates.rng_for(title).choice(["llm-" + str(abs(hash(title)) % 9973)]),
+            "topic_key": templates.rng_for(title).choice(["llm-" + str(zlib.crc32(title.encode("utf-8")) % 9973)]),
             "title": title,
             "description": desc,
             "tags": tags,

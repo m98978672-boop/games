@@ -723,7 +723,9 @@ class Pipeline:
                 image_path = img_path
                 badge = True  # плашки «ФАКТ N» и «Источник» рисуются поверх скриншота
                 self.bus.info("картинка", f"сцена {idx + 1}: кадр из Steam «{src.name}» ({source_label})")
-        seed = abs(hash(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")) % 100000
+        # zlib.crc32 вместо hash(): hash() рандомизируется от запуска к запуску (PYTHONHASHSEED),
+        # из-за чего стиль анимации/тема карточки менялись бы между попытками
+        seed = self._stable_seed(f"{plan.get('title')}|{idx}|{scene['text'][:40]}")
         if image_path is None:
             use_image = visual_mode in ("images", "auto") and self.images.enabled
             if use_image:
@@ -790,6 +792,13 @@ class Pipeline:
         }
         atomic_write_json(sdir / "scene.json", meta)
         return meta
+
+    @staticmethod
+    def _stable_seed(key: str) -> int:
+        """Стабильный seed из строки (не зависит от PYTHONHASHSEED)."""
+        import zlib
+
+        return int(zlib.crc32(str(key).encode("utf-8")) % 100000)
 
     @staticmethod
     def _source_label(plan: dict[str, Any]) -> str:

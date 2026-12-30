@@ -160,22 +160,35 @@ class TTS:
 
     @staticmethod
     def _edge_reachable(voice: str, timeout: float = 6.0) -> bool:
-        """Короткая проверка связи с сервисом edge-tts (список голосов)."""
-        try:
-            import asyncio
+        """Короткая проверка связи с сервисом edge-tts (список голосов).
 
-            import edge_tts  # type: ignore
-        except Exception:
-            return False
+        Запускается в отдельном потоке: detect() может вызываться из FastAPI-обработчика,
+        где asyncio.run() запрещён (RuntimeError: asyncio.run() cannot be called from a running event loop).
+        """
+        import concurrent.futures
+        import threading
 
-        async def _probe() -> bool:
-            voices = await asyncio.wait_for(edge_tts.list_voices(), timeout)
-            return any(v.get("ShortName") == voice for v in voices) or bool(voices)
+        def _probe() -> bool:
+            try:
+                import asyncio
 
-        try:
-            return bool(asyncio.run(_probe()))
-        except Exception:  # noqa: BLE001 — нет сети/таймаут → движок недоступен
-            return False
+                import edge_tts  # type: ignore
+
+                async def _inner() -> bool:
+                    voices = await asyncio.wait_for(edge_tts.list_voices(), timeout)
+                    return any(v.get("ShortName") == voice for v in voices) or bool(voices)
+
+                return bool(asyncio.run(_inner()))
+            except Exception:  # noqa: BLE001 — нет сети/таймаут → движок недоступен
+                return False
+
+        # поток с демоном: если сеть висит, мы всё равно не блокируем панель дольше timeout
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="edge-probe") as ex:
+            fut = ex.submit(_probe)
+            try:
+                return bool(fut.result(timeout=timeout + 2.0))
+            except Exception:  # noqa: BLE001
+                return False
 
     # ------------------------------------------------------------ espeak-ng (офлайн, робот, русский)
     def _detect_espeak(self) -> bool:

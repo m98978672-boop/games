@@ -40,10 +40,10 @@ def _dust_png(path: Path, w: int = 480, h: int = 270, seed: int = 0) -> bool:
         rng = random.Random(int(seed) * 977 + 5)
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        for _ in range(int(70 + 40 * rng.random())):
+        for _ in range(int(120 + 60 * rng.random())):
             x, y = rng.uniform(0, w), rng.uniform(0, h)
-            r = rng.uniform(0.8, 3.4)
-            a = rng.randint(50, 150)
+            r = rng.uniform(1.2, 5.0)
+            a = rng.randint(70, 190)
             d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, a))
         img = img.filter(ImageFilter.GaussianBlur(0.8))
         tmp = path.with_suffix(path.suffix + ".tmp")
@@ -158,8 +158,10 @@ def render(
                 style = "zoom_pan"
         if style == "dust":
             inputs += ["-loop", "1", "-t", f"{dur:.3f}", "-i", str(dpath)]
-            graph.append(f"[0:v]{base}," + _zoom("1.08", "(iw-iw/zoom)/2", "(ih-ih/zoom)/2") + "[bg0]")
-            graph.append(f"[1:v]scale={w}:{h},format=rgba,colorchannelmixer=aa=0.55[dust]")
+            graph.append(f"[0:v]{base}," + _zoom(
+                "min(1.0+0.00040*on,1.14)", f"(iw-iw/zoom)*{int(seed) % 2}*on/{frames}", "(ih-ih/zoom)/2"
+            ) + "[bg0]")
+            graph.append(f"[1:v]scale={w}:{h},format=rgba,colorchannelmixer=aa=0.7[dust]")
             graph.append(f"[bg0][dust]overlay=x=0:y='H-H*t/{dur:.3f}':shortest=1,format=yuv420p[bg]")
         else:
             graph.append(f"[0:v]{base}," + _zoom(

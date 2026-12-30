@@ -145,6 +145,8 @@ const fmtTime = ts => new Date((+ts)*1000).toLocaleTimeString('ru-RU', {hour:'2-
 const fmtDate = iso => { try { return new Date(iso).toLocaleString('ru-RU', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}); } catch(e){ return iso||''; } };
 
 async function api(path, opts={}) {
+  // защита от частой ошибки: body должен быть строкой (fetch не принимает объект)
+  if (opts.body && typeof opts.body !== 'string') opts = {...opts, body: JSON.stringify(opts.body)};
   const r = await fetch(path, {headers: {'Content-Type':'application/json'}, ...opts});
   if (!r.ok) { let msg = 'ошибка ' + r.status; try { const j = await r.json(); if (j && j.error) msg = j.error; } catch(e){} throw new Error(msg); }
   return r.json();
@@ -403,6 +405,8 @@ async function loadConfig() {
     view.innerHTML = `
       <div class="card"><h3>YouTube</h3><div id="ytCard">${ytCardHtml(d.youtube)}</div></div>
       <div class="sep"></div>
+      <div class="card"><h3>Проверка на баги</h3><div id="checkCard"><div class="hint" style="margin-bottom:8px">Студия сама проверит окружение, голос, ffmpeg, каталоги, настройки и декодирование ролика.</div><div class="btnrow"><button class="primary" onclick="selfCheck()">Проверить всё</button></div></div></div>
+      <div class="sep"></div>
       <div class="card"><h3>Деньги: заработок и вывод</h3><div id="moneyCard"><div class="hint">Загрузка…</div></div></div>
       <div class="sep"></div>
       <div class="card"><h3>Установка: что · сколько · куда</h3><div id="installCard"><div class="hint">Загрузка…</div></div></div>
@@ -415,6 +419,20 @@ async function loadConfig() {
     loadInstall();
     loadMoney();
   } catch(e) { view.innerHTML = `<div class="card">Ошибка загрузки настроек: ${esc(e.message)}</div>`; }
+}
+async function selfCheck() {
+  const el = $('#checkCard'); if (!el) return;
+  el.innerHTML = '<div class="hint">Проверяю… это несколько секунд (пробный синтез голоса и декодирование ролика)</div>';
+  try {
+    const d = await api('/api/selfcheck');
+    const rows = (d.checks || []).map(c => `<tr>
+        <td style="padding:3px 6px 3px 0;white-space:nowrap;font-weight:700;color:${c.ok ? 'var(--ok)' : 'var(--err)'}">${c.ok ? 'OK' : '!!'}</td>
+        <td style="padding:3px 6px 3px 0;white-space:nowrap">${esc(c.name)}</td>
+        <td style="padding:3px 0 3px 6px;font-size:12px;color:var(--muted)">${esc(c.detail)}</td></tr>`).join('');
+    el.innerHTML = `<div class="hint" style="margin-bottom:8px"><b>${d.ok ? '✅ всё в порядке' : '⚠️ есть замечания'}</b> · ${esc(d.at || '')}</div>
+      <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tbody>${rows}</tbody></table></div>
+      <div class="btnrow"><button onclick="selfCheck()">Проверить ещё раз</button></div>`;
+  } catch(e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
 }
 async function loadMoney() {
   const el = $('#moneyCard'); if (!el) return;
@@ -448,7 +466,7 @@ async function loadMoney() {
 async function addMoney() {
   const a = Number(($('#moneyAmt') || {}).value || 0), n = ($('#moneyNote') || {}).value || '';
   if (!(a > 0)) { toast('Введите сумму больше нуля'); return; }
-  try { await api('/api/money', {method:'POST', body:{amount:a, note:n}}); toast('Доход отмечен'); loadMoney(); }
+  try { await api('/api/money', {method:'POST', body: JSON.stringify({amount:a, note:n})}); toast('Доход отмечен'); loadMoney(); }
   catch(e) { toast(e.message); }
 }
 async function loadInstall() {
@@ -473,7 +491,7 @@ function installHtml(r) {
 }
 async function installCheck() {
   const el = $('#installCard'); if (el) el.innerHTML = '<div class="hint">Проверяю установку… это один раз, может занять минуту</div>';
-  try { const d = await api('/api/install/check', {method:'POST', body:{}}); el.innerHTML = installHtml(d.report); toast('Установка проверена'); }
+  try { const d = await api('/api/install/check', {method:'POST', body: JSON.stringify({})}); el.innerHTML = installHtml(d.report); toast('Установка проверена'); }
   catch(e) { toast(e.message); }
 }
 function ytCardHtml(yt) {

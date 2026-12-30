@@ -166,7 +166,8 @@ def _download(url: str, dest: Path, timeout: float = 600.0) -> int:
     return dest.stat().st_size
 
 
-def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: bool = True) -> list[dict[str, Any]]:
+def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: bool = True,
+                 timeout: float = 600.0) -> list[dict[str, Any]]:
     """Скачивает русские голоса Piper (если есть сеть) или отмечает уже готовые. Возвращает отчёт по каждому."""
     tts_dir = Path(data_dir) / "tts"
     tts_dir.mkdir(parents=True, exist_ok=True)
@@ -191,8 +192,8 @@ def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: b
         base = f"{PIPER_BASE}/{lang_code}/{speaker}/{size_part}/{voice}"
         try:
             t0 = time.time()
-            _download(f"{base}.onnx", model)
-            _download(f"{base}.onnx.json", conf)
+            _download(f"{base}.onnx", model, timeout=timeout)
+            _download(f"{base}.onnx.json", conf, timeout=timeout)
             item["size"] = model.stat().st_size + conf.stat().st_size
             item["status"] = f"скачан за {time.time() - t0:.0f} с"
         except Exception as exc:  # noqa: BLE001
@@ -206,7 +207,8 @@ def _component(name: str, version: str, size: int, where: str, status: str = "г
     return {"name": name, "version": version, "size": int(size), "size_h": human_size(size), "where": str(where), "status": status}
 
 
-def build_report(project_root: Path, data_dir: Path, *, network: bool = True, piper: bool = True) -> dict[str, Any]:
+def build_report(project_root: Path, data_dir: Path, *, network: bool = True, piper: bool = True,
+                 piper_timeout: float = 600.0, piper_want: tuple[str, ...] | None = None) -> dict[str, Any]:
     """Собирает отчёт «что установлено, сколько места, куда»."""
     report: dict[str, Any] = {"ok": True, "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"), "python": sys.version.split()[0],
                               "python_exe": sys.executable, "venv": _in_venv(), "project": str(project_root),
@@ -257,7 +259,7 @@ def build_report(project_root: Path, data_dir: Path, *, network: bool = True, pi
 
     # 4) голоса Piper
     if piper:
-        voices = piper_voices(data_dir, network=network)
+        voices = piper_voices(data_dir, want=piper_want, network=network, timeout=piper_timeout)
         for v in voices:
             comps.append(_component(f"голос Piper {v['voice']}", "", v["size"], v["model"], v["status"]))
 
@@ -319,14 +321,26 @@ def load_report(data_dir: str | os.PathLike) -> dict[str, Any]:
     return {}
 
 
+def _voices_missing(data_dir: Path, want: tuple[str, ...] | None = None) -> list[str]:
+    """Какие русские голоса Piper ещё не установлены (проверка по файлам, без сети)."""
+    tts_dir = Path(data_dir) / "tts"
+    return [v for v in (want or PIPER_VOICES)
+            if not ((tts_dir / f"{v}.onnx").is_file() and (tts_dir / f"{v}.onnx.json").is_file())]
+
+
 def ensure_ready(project_root: str | os.PathLike, data_dir: str | os.PathLike, *, network: bool = True,
-                 piper: bool = True, quiet: bool = False, force: bool = False) -> dict[str, Any]:
+                 piper: bool = True, quiet: bool = False, force: bool = False,
+                 piper_timeout: float = 60.0, piper_want: tuple[str, ...] | None = None) -> dict[str, Any]:
     """Главная функция: всё проверить/поставить и вернуть отчёт. Вызывается из cli.run и start.sh."""
     project_root = Path(project_root).resolve()
     data_dir = Path(data_dir).resolve()
     data_dir.mkdir(parents=True, exist_ok=True)
     saved = load_report(data_dir)
-    if saved and not force and saved.get("python_exe") == sys.executable and saved.get("venv") == _in_venv():
+    same_env = bool(saved) and saved.get("python_exe") == sys.executable and saved.get("venv") == _in_venv()
+    # если голоса Piper ещё не скачаны и есть сеть — пробуем снова (а не отдаём старый отчёт навсегда)
+    want = piper_want or PIPER_VOICES
+    need_retry = piper and network and bool(_voices_missing(data_dir, want)) and bool(saved)
+    if saved and not force and same_env and not need_retry:
         if not quiet:
             print(f"  Установка уже проверена ({saved.get('generated_at', '?')}) — отчёт: data/install_report.json")
         return saved
@@ -344,7 +358,8 @@ def ensure_ready(project_root: str | os.PathLike, data_dir: str | os.PathLike, *
             print(f"  ! pip завершился с ошибкой: {out[-300:]}")
 
     # 2) отчёт
-    report = build_report(project_root, data_dir, network=network, piper=piper)
+    report = build_report(project_root, data_dir, network=network, piper=piper, piper_timeout=piper_timeout,
+                          piper_want=piper_want)
     save_report(report, data_dir)
     if not quiet:
         print_report(report)

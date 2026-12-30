@@ -45,14 +45,19 @@ OPTIONAL_MODULES = {
 }
 
 
-def _bootstrap(auto: bool = True, quiet: bool = False) -> None:
+def _bootstrap(auto: bool = True, quiet: bool = False, data_dir: str | os.PathLike | None = None) -> None:
     """Самоустановка: venv → pip → ffmpeg → голоса Piper → отчёт «что/сколько/куда»."""
     if not auto or os.getenv("STUDIO_NO_INSTALL", "").lower() in ("1", "true", "yes"):
         return
     try:
         from . import bootstrap  # импорт позже: модуль только stdlib
 
-        bootstrap.ensure_ready(PROJECT_ROOT, DEFAULT_DATA_DIR, quiet=quiet)
+        # при обычном запуске пробуем скачать только основной русский голос и с коротким таймаутом,
+        # чтобы старт не зависал; все четыре голоса — по команде `install`
+        bootstrap.ensure_ready(
+            PROJECT_ROOT, Path(data_dir or DEFAULT_DATA_DIR).resolve(), quiet=quiet,
+            piper_want=("ru_RU-irina-medium",), piper_timeout=60.0,
+        )
     except Exception as exc:  # noqa: BLE001 — установка не должна ронять запуск
         print(f"  ! самоустановка не удалась ({exc.__class__.__name__}: {exc}) — пробую запуститься как есть")
 
@@ -180,14 +185,17 @@ def cmd_install(args: argparse.Namespace) -> int:
     from . import bootstrap
 
     print("YouTube Studio — установка")
-    report = bootstrap.ensure_ready(PROJECT_ROOT, Path(args.data_dir).resolve(), quiet=False, force=bool(getattr(args, "force", False)))
+    report = bootstrap.ensure_ready(
+        PROJECT_ROOT, Path(args.data_dir).resolve(), quiet=False, force=bool(getattr(args, "force", False)),
+        piper_want=None, piper_timeout=600.0,
+    )
     print(f"  Отчёт сохранён: {Path(args.data_dir) / 'install_report.json'}")
     return 0 if report.get("ok") else 1
 
 
 def cmd_run(args: argparse.Namespace) -> int:
     if not args.no_install:
-        _bootstrap(auto=True)
+        _bootstrap(auto=True, data_dir=args.data_dir)
     _ensure_dependencies(args.no_install)
     ctx = build_context(args.data_dir, demo=args.demo)
     cfg: Config = ctx.cfg
@@ -338,10 +346,16 @@ def cmd_connect(args: argparse.Namespace) -> int:
 
 def cmd_doctor(args: argparse.Namespace) -> int:
     _ensure_dependencies(args.no_install)
+    ctx = build_context(args.data_dir, demo=args.demo)
+    try:
+        from . import selfcheck
+
+        print(selfcheck.format_text(selfcheck.run_checks(ctx)))
+    except Exception as exc:  # noqa: BLE001
+        print(f"самопроверка не удалась ({exc.__class__.__name__}: {exc}) — печатаю окружение вручную")
     print("=" * 62)
     print("  YouTube Studio — проверка окружения")
     print("=" * 62)
-    ctx = build_context(args.data_dir, demo=args.demo)
     ok = True
     print(f"  Python           : {sys.version.split()[0]}")
     try:
@@ -444,8 +458,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         from . import bootstrap
 
-        if not any(a in (argv if argv is not None else sys.argv[1:]) for a in ("install",)) or True:
-            bootstrap.reexec_in_venv(PROJECT_ROOT)
+        bootstrap.reexec_in_venv(PROJECT_ROOT)
     except Exception:  # noqa: BLE001
         pass
     common = argparse.ArgumentParser(add_help=False)
