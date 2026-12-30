@@ -951,7 +951,7 @@ public class RatDenBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------ NBT
     @Override
-    public NbtCompound writeNbt(NbtCompound nbt) {
+    public void writeNbt(NbtCompound nbt) {
         super.writeNbt(nbt);
         nbt.putString("Clan", clan.name());
         nbt.putString("Species", speciesId);
@@ -969,7 +969,6 @@ public class RatDenBlockEntity extends BlockEntity {
             list.add(NbtString.of(entry));
         }
         nbt.put("Construction", list);
-        return nbt;
     }
 
     @Override
