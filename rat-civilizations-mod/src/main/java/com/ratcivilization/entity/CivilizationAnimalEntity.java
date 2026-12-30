@@ -387,7 +387,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         this.goalSelector.add(8, new RestGoal(this));
         this.goalSelector.add(9, new StayNearHomeGoal(this));
         this.goalSelector.add(10, new WanderAroundFarGoal(this, 1.0, 0.001F));
-        this.goalSelector.add(11, new LookAtEntityGoal<>(this, PlayerEntity.class, 6.0F));
+        this.goalSelector.add(11, new LookAtEntityGoal(this, PlayerEntity.class, 6.0F));
         this.goalSelector.add(12, new LookAroundGoal(this));
     }
 
@@ -447,7 +447,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     }
 
     @Override
-    public boolean canBreedWith(PassiveEntity other) {
+    public boolean canBreedWith(AnimalEntity other) {
         if (!super.canBreedWith(other)) {
             return false;
         }
