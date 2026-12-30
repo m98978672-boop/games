@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:wheat"
+    },
+    {
+      "item": "minecraft:sweet_berries"
+    },
+    {
+      "item": "ratcivilization:cheese_wedge"
+    }
+  ],
+  "result": {
+    "item": "ratcivilization:mouse_feed",
+    "count": 2
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "###",
+    "#c#",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "minecraft:stick"
+    },
+    "c": {
+      "item": "ratcivilization:cheese_wedge"
+    }
+  },
+  "result": {
+    "item": "ratcivilization:rat_den",
+    "count": 1
+  }
+}

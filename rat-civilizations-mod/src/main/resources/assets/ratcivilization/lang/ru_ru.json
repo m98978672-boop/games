@@ -1,0 +1,16 @@
+{
+  "itemGroup.ratcivilization.general": "Rat Civilizations — цивилизации грызунов",
+  "block.ratcivilization.rat_den": "Крысиная нора",
+  "entity.ratcivilization.rat": "Крыса",
+  "entity.ratcivilization.mouse": "Мышь",
+  "entity.ratcivilization.wild_cat": "Дикий кот",
+  "item.ratcivilization.cheese_wedge": "Клин сыра",
+  "item.ratcivilization.cheese_block": "Сырная голова",
+  "item.ratcivilization.golden_cheese": "Золотой сыр",
+  "item.ratcivilization.rat_feed": "Крысиный корм",
+  "item.ratcivilization.mouse_feed": "Мышиный корм",
+  "item.ratcivilization.cat_food": "Кошачий корм",
+  "item.ratcivilization.rat_spawn_egg": "Яйцо призыва: крыса",
+  "item.ratcivilization.mouse_spawn_egg": "Яйцо призыва: мышь",
+  "item.ratcivilization.wild_cat_spawn_egg": "Яйцо призыва: дикий кот"
+}

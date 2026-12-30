@@ -1,0 +1,11 @@
+# Сборка и рантайм Minecraft/Fabric
+.gradle/
+build/
+run/
+logs/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/

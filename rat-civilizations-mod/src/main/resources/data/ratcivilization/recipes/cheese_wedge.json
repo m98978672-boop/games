@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WYW",
+    "YMY",
+    "WYW"
+  ],
+  "key": {
+    "W": {
+      "item": "minecraft:wheat"
+    },
+    "Y": {
+      "item": "minecraft:yellow_dye"
+    },
+    "M": {
+      "item": "minecraft:milk_bucket"
+    }
+  },
+  "result": {
+    "item": "ratcivilization:cheese_wedge",
+    "count": 2
+  }
+}

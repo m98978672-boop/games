@@ -1,0 +1,16 @@
+{
+  "itemGroup.ratcivilization.general": "Rat Civilizations",
+  "block.ratcivilization.rat_den": "Rat Den",
+  "entity.ratcivilization.rat": "Rat",
+  "entity.ratcivilization.mouse": "Mouse",
+  "entity.ratcivilization.wild_cat": "Wild Cat",
+  "item.ratcivilization.cheese_wedge": "Cheese Wedge",
+  "item.ratcivilization.cheese_block": "Cheese Wheel",
+  "item.ratcivilization.golden_cheese": "Golden Cheese",
+  "item.ratcivilization.rat_feed": "Rat Feed",
+  "item.ratcivilization.mouse_feed": "Mouse Feed",
+  "item.ratcivilization.cat_food": "Cat Food",
+  "item.ratcivilization.rat_spawn_egg": "Rat Spawn Egg",
+  "item.ratcivilization.mouse_spawn_egg": "Mouse Spawn Egg",
+  "item.ratcivilization.wild_cat_spawn_egg": "Wild Cat Spawn Egg"
+}

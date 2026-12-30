@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "ratcivilization:block/rat_den",
+    "particle": "ratcivilization:block/rat_den"
+  }
+}

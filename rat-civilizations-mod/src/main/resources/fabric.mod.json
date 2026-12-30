@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "ratcivilization",
+  "version": "${version}",
+  "name": "Rat Civilizations",
+  "description": "Крысы и мыши эволюционируют, строят поселения и цивилизации, воюют кланами друг с другом и с котами — а на всё нужны ресурсы: еда, дерево, камень и золото.",
+  "authors": [
+    "m98978672-boop"
+  ],
+  "contact": {
+    "sources": "https://github.com/m98978672-boop/games"
+  },
+  "license": "MIT",
+  "icon": "assets/ratcivilization/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.ratcivilization.RatCivilizationsMod"
+    ],
+    "client": [
+      "com.ratcivilization.client.RatCivilizationsClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "~1.20.1",
+    "java": ">=17"
+  }
+}

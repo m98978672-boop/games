@@ -10,5 +10,15 @@
     "modelsInside": "no .glb/.fbx/.obj files; animals and items are procedural voxel code in src/three/",
     "check": "npm ci OK; vite build OK (dist/index.html 1.11 MB single-file); tsc --noEmit OK",
     "report": "develop-rat-civilizations-mod/README.md"
+  },
+  {
+    "id": "rat-civilizations-fabric-mod",
+    "title": "Rat Civilizations — мод для Minecraft 1.20.1 (Fabric): цивилизации грызунов",
+    "receivedAt": "2026-12-30",
+    "path": "../rat-civilizations-mod/",
+    "kind": "minecraft-fabric-mod",
+    "features": "rats and mice with clans, roles and evolution; resource economy (food/wood/stone/gold); autonomous settlements building houses/farms/walls/towers/palace; clan wars and raids; wild cat predator",
+    "check": "Java syntax OK (25 files); all Minecraft/Fabric API names verified against Yarn 1.20.1 mappings and Fabric API 1.20.1 sources; full gradle build not run in sandbox (no JDK, Fabric Maven unreachable) — run ./gradlew build locally",
+    "report": "../rat-civilizations-mod/README.md"
   }
 ]
