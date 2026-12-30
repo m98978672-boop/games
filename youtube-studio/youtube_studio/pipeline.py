@@ -327,6 +327,8 @@ class Pipeline:
             self.bus.ok("pipeline", f"ролик #{video_id} готов за {human_duration(elapsed)}: {plan['title']}")
             self.runtime.update_pipeline(current_video_id=None, last_finished_video_id=video_id, updated_at=time.time())
             self.store.prune(int(self.cfg.get("keep_last_n") or 12))
+            # Готовый ролик уже скопирован в data/videos — рабочую папку с сегментами убираем (экономим диск)
+            shutil.rmtree(work, ignore_errors=True)
             return video_id
         except _Cancelled:
             self.bus.warn("pipeline", f"ролик #{video_id} остановлен пользователем")
