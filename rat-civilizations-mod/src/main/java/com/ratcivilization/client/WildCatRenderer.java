@@ -7,6 +7,7 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.LivingEntityRenderer;
 import net.minecraft.client.render.entity.model.EntityModel;
 import net.minecraft.client.model.ModelPart;
+import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
@@ -45,7 +46,7 @@ public class WildCatRenderer extends LivingEntityRenderer<WildCatEntity, WildCat
         private final ModelPart earRight;
 
         CatModel(ModelPart root) {
-            super(root);
+            super(layer -> RenderLayer.getEntityCutoutNoCull(layer));
             this.root = root;
             this.head = root.getChild("head");
             this.earLeft = this.head.getChild("ear_left");

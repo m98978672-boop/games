@@ -38,7 +38,7 @@ public class WildCatEntity extends PathAwareEntity {
         this.targetSelector.add(1, new ActiveTargetGoal<>(this, CivilizationAnimalEntity.class, true));
         this.goalSelector.add(1, new MeleeAttackGoal(this, 1.15F, true));
         this.goalSelector.add(5, new WanderAroundFarGoal(this, 0.8, 0.001F));
-        this.goalSelector.add(6, new LookAtEntityGoal<>(this, CivilizationAnimalEntity.class, 16.0F));
+        this.goalSelector.add(6, new LookAtEntityGoal(this, CivilizationAnimalEntity.class, 16.0F));
         this.goalSelector.add(7, new LookAroundGoal(this));
     }
 
