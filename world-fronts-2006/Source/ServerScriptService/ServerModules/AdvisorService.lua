@@ -57,7 +57,10 @@ function AdvisorService.recommend(nation: any, proposal: any): any
 		if fx.defense ~= nil then score += fx.defense * 4 end
 		-- Контекст: слабая армия + война -> оборона/переговоры
 		if eval.threats > 0 and eval.armyCount < 5 then
-			if string.find(choice.text:lower(), "defen") or string.find(choice.text:lower(), "negot") or string.find(choice.text:lower(), "peace") then
+			local lowText = choice.text:lower()
+			local defensive = string.find(lowText, "defen") or string.find(lowText, "negot") or string.find(lowText, "peace")
+				or string.find(lowText, "оборон") or string.find(lowText, "переговор") or string.find(lowText, "мир")
+			if defensive then
 				score += 25
 				reason = "слабая армия при внешней угрозе"
 			end

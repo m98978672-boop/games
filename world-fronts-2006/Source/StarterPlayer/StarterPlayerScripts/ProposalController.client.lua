@@ -30,7 +30,7 @@ local function effectText(choice: any): string
 end
 
 local function costText(choice: any): string
-	local cost = choice.costs or {}
+	local cost = choice.cost or choice.costs or {}
 	if next(cost) == nil then return "без затрат" end
 	return Formatters.resourceLine(cost)
 end
