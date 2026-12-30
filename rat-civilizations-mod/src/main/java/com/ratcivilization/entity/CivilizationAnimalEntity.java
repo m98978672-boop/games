@@ -27,6 +27,9 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * Базовый житель цивилизации: крыса или мышь.
  * Живёт при норе, эволюционирует от опыта (сбор, строительство, войны),
@@ -51,6 +54,8 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     protected int xp;
     protected int attackCooldown;
     protected int taskTimer;
+    private RatDenBlockEntity cachedDen;
+    private int denCacheAge = -1000;
 
     private final ResourceAmounts carried = new ResourceAmounts();
     private int carriedUnits;
@@ -143,7 +148,26 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     }
 
     public void setHomePos(@Nullable BlockPos pos) {
-        this.homePos = pos == null ? null : pos.toImmutable();
+        BlockPos newPos = pos == null ? null : pos.toImmutable();
+        boolean unchanged = newPos == null ? homePos == null : newPos.equals(homePos);
+        if (!unchanged) {
+            cachedDen = null;
+            denCacheAge = -1000;
+        }
+        this.homePos = newPos;
+    }
+
+    /**
+     * Тратит ли этот тик на дорогое сканирование окрестностей.
+     * Offset по id сущности размазывает сканы разных жителей по времени,
+     * чтобы 30 жителей не сканировали мир в один и тот же тик.
+     */
+    public boolean isGoalScanTick(int period) {
+        if (period <= 1) {
+            return true;
+        }
+        int offset = getId() & 1023;
+        return (age + offset) % period == 0;
     }
 
     public @Nullable BlockPos getWarTargetDen() {
@@ -158,10 +182,16 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         if (homePos == null || getWorld().isClient) {
             return null;
         }
-        if (getWorld().getBlockEntity(homePos) instanceof RatDenBlockEntity den) {
-            return den;
+        // Кеш на 5 секунд: getBlockEntity на каждый вызов из ИИ целей — дорого,
+        // а нора за это время не переезжает. Сломанную нору отсекает isRemoved().
+        if (cachedDen != null && !cachedDen.isRemoved()
+                && homePos.equals(cachedDen.getPos()) && age - denCacheAge < 100) {
+            return cachedDen;
         }
-        return null;
+        RatDenBlockEntity found = getWorld().getBlockEntity(homePos) instanceof RatDenBlockEntity den ? den : null;
+        cachedDen = found;
+        denCacheAge = age;
+        return found;
     }
 
     /** Ищет ближайшую нору любого клана в радиусе — для сбора и войны. */
@@ -169,22 +199,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         if (getWorld().isClient) {
             return null;
         }
-        RatDenBlockEntity best = null;
-        double bestDist = Double.MAX_VALUE;
-        BlockPos origin = getBlockPos();
-        for (int x = -radius; x <= radius; x += 4) {
-            for (int z = -radius; z <= radius; z += 4) {
-                BlockPos pos = origin.add(x, 0, z);
-                if (getWorld().getBlockEntity(pos) instanceof RatDenBlockEntity den) {
-                    double d = den.getPos().getSquaredDistance(origin);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        best = den;
-                    }
-                }
-            }
-        }
-        return best;
+        return RatDenBlockEntity.findNearestDen(getWorld(), getBlockPos(), radius);
     }
 
     // ------------------------------------------------------------ переносимые ресурсы
@@ -268,6 +283,11 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
 
     // ------------------------------------------------------------ вражда
     public boolean isHostileTo(CivilizationAnimalEntity other) {
+        return isHostileTo(other, getDen(), other == null ? null : other.getDen());
+    }
+
+    boolean isHostileTo(CivilizationAnimalEntity other, @Nullable RatDenBlockEntity myDen,
+                        @Nullable RatDenBlockEntity theirDen) {
         if (other == null || !other.isAlive() || other.isBaby()) {
             return false;
         }
@@ -276,12 +296,10 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         if (!mine.isHostileTo(theirs)) {
             return false;
         }
-        RatDenBlockEntity myDen = getDen();
         if (myDen != null && myDen.getEnemyDenPos() != null
                 && myDen.getEnemyDenPos().equals(other.getHomePos())) {
             return true;
         }
-        RatDenBlockEntity theirDen = other.getDen();
         if (theirDen != null && theirDen.getEnemyDenPos() != null
                 && theirDen.getEnemyDenPos().equals(getHomePos())) {
             return true;
@@ -294,17 +312,37 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
         if (getWorld().isClient) {
             return null;
         }
+        // Своя нора резолвится один раз на скан, чужие — по одной записи на нору-кандидата,
+        // а не по getBlockEntity на каждого встречного жителя.
+        RatDenBlockEntity myDen = getDen();
+        Map<BlockPos, RatDenBlockEntity> denCache = new HashMap<>();
         CivilizationAnimalEntity best = null;
         double bestDistSq = (double) range * range;
         for (CivilizationAnimalEntity candidate : getWorld().getEntitiesByClass(CivilizationAnimalEntity.class,
-                getBoundingBox().expand(range), other -> other != this && isHostileTo(other))) {
-            double d = squaredDistanceTo(candidate);
-            if (d < bestDistSq) {
-                bestDistSq = d;
+                getBoundingBox().expand(range), other -> other != this)) {
+            RatDenBlockEntity theirDen = denFor(candidate, denCache);
+            if (!isHostileTo(candidate, myDen, theirDen)) {
+                continue;
+            }
+            double distSq = squaredDistanceTo(candidate);
+            if (distSq < bestDistSq) {
+                bestDistSq = distSq;
                 best = candidate;
             }
         }
         return best;
+    }
+
+    private @Nullable RatDenBlockEntity denFor(CivilizationAnimalEntity other,
+                                                Map<BlockPos, RatDenBlockEntity> denCache) {
+        BlockPos home = other.getHomePos();
+        if (home == null) {
+            return null;
+        }
+        if (!denCache.containsKey(home)) {
+            denCache.put(home, other.getDen());
+        }
+        return denCache.get(home);
     }
 
     // ------------------------------------------------------------ ИИ

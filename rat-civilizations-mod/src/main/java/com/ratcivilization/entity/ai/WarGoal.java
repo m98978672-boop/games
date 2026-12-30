@@ -30,8 +30,13 @@ public class WarGoal extends Goal {
             return false;
         }
         boolean soldier = mob.getRole() == Role.SOLDIER;
-        boolean kingOnDefense = mob.getRole() == Role.KING && isHomeUnderAttack();
-        if (!soldier && !kingOnDefense) {
+        boolean king = mob.getRole() == Role.KING;
+        if (!soldier && !king) {
+            return false;
+        }
+        // Один скан вместо двух (раньше король сканировал второй раз в isHomeUnderAttack),
+        // и не чаще раза в полсекунды на жителя.
+        if (!mob.isGoalScanTick(10)) {
             return false;
         }
         target = mob.findHostileTarget(soldier ? 28 : 16);
@@ -56,7 +61,7 @@ public class WarGoal extends Goal {
     public void tick() {
         mob.setTask(Task.WAR);
         if (--retargetTimer <= 0) {
-            retargetTimer = 10;
+            retargetTimer = 20;
             CivilizationAnimalEntity refreshed = mob.findHostileTarget(28);
             if (refreshed != null) {
                 target = refreshed;
@@ -95,11 +100,4 @@ public class WarGoal extends Goal {
         }
     }
 
-    private boolean isHomeUnderAttack() {
-        RatDenBlockEntity den = mob.getDen();
-        if (den == null) {
-            return false;
-        }
-        return mob.findHostileTarget(14) != null;
-    }
 }

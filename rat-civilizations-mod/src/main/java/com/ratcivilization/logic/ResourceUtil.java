@@ -24,8 +24,12 @@ public final class ResourceUtil {
         if (perUnit == null) {
             return null;
         }
+        int count = stack.getCount();
+        if (count == 1) {
+            return perUnit;
+        }
         ResourceAmounts total = new ResourceAmounts();
-        total.addScaled(perUnit, stack.getCount());
+        total.addScaled(perUnit, count);
         return total;
     }
 

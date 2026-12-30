@@ -42,6 +42,10 @@ public class ForageHaulGoal extends Goal {
         if (mob.getRole() == Role.SOLDIER && den != null && den.getFood() > den.getPopulation() * 3) {
             return false;
         }
+        // Сканирование предметов — самое дорогое место ИИ: раз в секунду на жителя вместо каждого тика.
+        if (!mob.isGoalScanTick(20)) {
+            return false;
+        }
         return findItemTarget() != null;
     }
 
@@ -135,7 +139,7 @@ public class ForageHaulGoal extends Goal {
     private ItemEntity findItemTarget() {
         RatDenBlockEntity den = mob.getDen();
         int radius = den == null ? 14 : den.getForageRadius();
-        Box box = mob.getBoundingBox().expand(radius, radius / 2.0, radius);
+        Box box = mob.getBoundingBox().expand(radius, 4.0, radius);
         ItemEntity best = null;
         double bestDist = Double.MAX_VALUE;
         for (ItemEntity item : mob.getWorld().getEntitiesByClass(ItemEntity.class, box,

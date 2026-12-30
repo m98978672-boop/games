@@ -22,6 +22,7 @@ import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public class RatDenBlockEntity extends BlockEntity {
     private int tier = 0;
 
     private final ResourceAmounts resources = new ResourceAmounts();
-    private final List<String> constructionQueue = new ArrayList<>();
+    private final ArrayDeque<String> constructionQueue = new ArrayDeque<>();
 
     private boolean atWar = false;
     private @Nullable BlockPos enemyDenPos;
@@ -71,11 +72,14 @@ public class RatDenBlockEntity extends BlockEntity {
     private int tickCount = 0;
     private int upkeepTimer = 0;
     private int spawnTimer = 0;
-    private int roleTimer = 0;
     private int warScanTimer = 0;
     private int starvingSeconds = 0;
     private int kingMissingSeconds = 0;
     private int lastBuildTick = -100;
+
+    private List<CivilizationAnimalEntity> cachedMembers = new ArrayList<>();
+    private String cachedSiteEntry;
+    private BlockPos cachedSite;
 
     private int population = 0;
     private int soldierCount = 0;
@@ -174,6 +178,26 @@ public class RatDenBlockEntity extends BlockEntity {
         return isFounded() && resources.food <= population;
     }
 
+    /**
+     * Ближайшая известная нора для жителя. Раньше это был перебор сотен позиций
+     * с getBlockEntity; теперь — проход по реестру известных нор (обычно их единицы).
+     */
+    public static @Nullable RatDenBlockEntity findNearestDen(World world, BlockPos origin, int radius) {
+        RatDenBlockEntity best = null;
+        double bestDistSq = (double) radius * radius;
+        for (BlockPos denPos : KNOWN_DENS) {
+            double distSq = origin.getSquaredDistance(denPos);
+            if (distSq > bestDistSq) {
+                continue;
+            }
+            if (world.getBlockEntity(denPos) instanceof RatDenBlockEntity den && den.isFounded()) {
+                best = den;
+                bestDistSq = distSq;
+            }
+        }
+        return best;
+    }
+
     // ------------------------------------------------------------ основание цивилизации
     public void found(String species) {
         this.speciesId = "mouse".equals(species) ? "mouse" : "rat";
@@ -193,7 +217,6 @@ public class RatDenBlockEntity extends BlockEntity {
     // ------------------------------------------------------------ главный тик (раз в секунду)
     public void tick(World world, BlockPos pos, BlockState state) {
         ageTicks++;
-        KNOWN_DENS.add(pos.toImmutable());
         if (world.isClient) {
             return;
         }
@@ -201,16 +224,19 @@ public class RatDenBlockEntity extends BlockEntity {
         if (tickCount % 20 != 0) {
             return;
         }
+        KNOWN_DENS.add(pos.toImmutable());
 
-        List<CivilizationAnimalEntity> members = collectMembers(world, true);
-        updateCachedCounts(members);
-
-        roleTimer++;
-        if (roleTimer >= 10) {
-            roleTimer = 0;
-            assignRoles(members);
-            updateCachedCounts(members);
+        // Полный скан окрестностей (радиус до 68) — только раз в 5 секунд или пока нора пуста;
+        // между сканами работаем по кешу списка жителей. Роли пересчитываем на том же скане.
+        List<CivilizationAnimalEntity> members;
+        if (tickCount % 100 == 0 || cachedMembers.isEmpty()) {
+            cachedMembers = collectMembers(world, true);
+            assignRoles(cachedMembers);
+        } else {
+            cachedMembers.removeIf(member -> !member.isAlive());
         }
+        members = cachedMembers;
+        updateCachedCounts(members);
 
         upkeepTimer++;
         if (upkeepTimer >= 45) {
@@ -243,7 +269,7 @@ public class RatDenBlockEntity extends BlockEntity {
         }
 
         warScanTimer++;
-        if (warScanTimer >= 5) {
+        if (warScanTimer >= 15) {
             warScanTimer = 0;
             scanForWar(world, members);
         }
@@ -423,6 +449,8 @@ public class RatDenBlockEntity extends BlockEntity {
         starvingSeconds = 0;
         kingMissingSeconds = 0;
         constructionQueue.clear();
+        cachedSiteEntry = null;
+        cachedSite = null;
         if (isFounded()) {
             generatePlanForTier(world, tier);
         }
@@ -431,11 +459,17 @@ public class RatDenBlockEntity extends BlockEntity {
 
     // ------------------------------------------------------------ строительство
     public @Nullable BlockPos getCurrentConstructionSite() {
-        if (constructionQueue.isEmpty()) {
+        String head = constructionQueue.peek();
+        if (head == null) {
             return null;
         }
-        String[] position = constructionQueue.get(0).split("\\|")[0].split(",");
-        return new BlockPos(Integer.parseInt(position[0]), Integer.parseInt(position[1]), Integer.parseInt(position[2]));
+        if (head.equals(cachedSiteEntry)) {
+            return cachedSite;
+        }
+        String[] position = head.split("\\|")[0].split(",");
+        cachedSite = new BlockPos(Integer.parseInt(position[0]), Integer.parseInt(position[1]), Integer.parseInt(position[2]));
+        cachedSiteEntry = head;
+        return cachedSite;
     }
 
     private void processConstruction(World world, List<CivilizationAnimalEntity> members) {
@@ -463,18 +497,27 @@ public class RatDenBlockEntity extends BlockEntity {
         if (ageTicks - lastBuildTick < 8) {
             return false;
         }
-        String entry = constructionQueue.get(0);
+        String entry = constructionQueue.peek();
+        if (entry == null) {
+            return false;
+        }
         String[] split = entry.split("\\|");
-        String[] coords = split[0].split(",");
-        BlockPos target = new BlockPos(Integer.parseInt(coords[0]), Integer.parseInt(coords[1]), Integer.parseInt(coords[2]));
+        BlockPos target = getCurrentConstructionSite();
+        if (target == null) {
+            return false;
+        }
         Identifier blockId = Identifier.tryParse(split[1]);
         if (blockId == null) {
-            constructionQueue.remove(0);
+            constructionQueue.poll();
+            cachedSiteEntry = null;
+            cachedSite = null;
             return true;
         }
         Block block = Registries.BLOCK.get(blockId);
         if (block == null || block == Blocks.AIR) {
-            constructionQueue.remove(0);
+            constructionQueue.poll();
+            cachedSiteEntry = null;
+            cachedSite = null;
             return true;
         }
         if (builder.squaredDistanceTo(Vec3d.ofCenter(target)) > 20.0) {
@@ -482,12 +525,16 @@ public class RatDenBlockEntity extends BlockEntity {
         }
         BlockState current = world.getBlockState(target);
         if (current.isOf(block)) {
-            constructionQueue.remove(0);
+            constructionQueue.poll();
+            cachedSiteEntry = null;
+            cachedSite = null;
             lastBuildTick = ageTicks;
             return true;
         }
         if (!canOverwrite(world, target, current)) {
-            constructionQueue.remove(0);
+            constructionQueue.poll();
+            cachedSiteEntry = null;
+            cachedSite = null;
             markDirty();
             return true;
         }
@@ -496,7 +543,9 @@ public class RatDenBlockEntity extends BlockEntity {
             return false;
         }
         world.setBlockState(target, block.getDefaultState(), Block.NOTIFY_ALL);
-        constructionQueue.remove(0);
+        constructionQueue.poll();
+            cachedSiteEntry = null;
+            cachedSite = null;
         lastBuildTick = ageTicks;
         builder.gainXp(2);
         world.playSound(null, target, SoundEvents.BLOCK_WOOD_PLACE, SoundCategory.BLOCKS, 0.5F, 1.0F);
@@ -758,7 +807,7 @@ public class RatDenBlockEntity extends BlockEntity {
         }
         RatDenBlockEntity nearestEnemy = null;
         double bestDistSq = 96.0 * 96.0;
-        for (BlockPos otherPos : new ArrayList<>(KNOWN_DENS)) {
+        for (BlockPos otherPos : KNOWN_DENS) {
             if (otherPos.equals(this.pos)) {
                 continue;
             }
