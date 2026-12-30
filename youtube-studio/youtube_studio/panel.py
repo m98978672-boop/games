@@ -206,6 +206,56 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
     async def api_logs(limit: int = 120):
         return {"events": ctx.store.recent_events(limit)}
 
+    @app.get("/api/install")
+    async def api_install():
+        from . import bootstrap
+
+        report = bootstrap.load_report(cfg.data_dir)
+        return {"has_report": bool(report), "report": report}
+
+    @app.post("/api/install/check")
+    async def api_install_check():
+        """Перепроверить установку (венв/пакеты/голоса) и обновить отчёт «что/сколько/куда»."""
+        import anyio
+
+        from . import bootstrap
+
+        root = Path(__file__).resolve().parent.parent
+        report = await anyio.to_thread.run_sync(lambda: bootstrap.ensure_ready(root, cfg.data_dir, quiet=True, force=True))
+        return {"ok": True, "report": report}
+
+    @app.get("/api/money")
+    async def api_money():
+        """Трекер дохода: куда кладём заработанное и как вывести на свой счёт."""
+        yt = ctx.yt.status()
+        return {
+            "money": ctx.store.money_total(),
+            "youtube": {"connected": bool(yt.get("connected")), "detail": yt.get("detail") or ""},
+            "payout": {
+                "where": "Google AdSense (YouTube Partner Program) → ваш банковский счёт",
+                "steps": [
+                    "Канал должен быть принят в YouTube Partner Program: 1000 подписчиков и 4000 часов просмотра (или 10 млн просмотров Shorts за 90 дней).",
+                    "В панели YouTube Studio: «Монетизация» → принять условия → создать или привязать аккаунт Google AdSense.",
+                    "В AdSense: «Платежи» → способы оплаты → добавить банковский счёт и пройти проверку адреса и налогов.",
+                    "Выплаты приходят раз в месяц, если накопилось больше порога (обычно от 100 $).",
+                ],
+                "note": "Студия не выводит деньги сама: выплаты идут через ваш собственный аккаунт AdSense и ваш банк. Здесь вы отмечаете полученные выплаты, чтобы видеть итог.",
+            },
+        }
+
+    @app.post("/api/money")
+    async def api_money_add(request: Request):
+        body = await request.json()
+        try:
+            amount = float(body.get("amount") or 0)
+        except (TypeError, ValueError):
+            amount = 0.0
+        if amount <= 0:
+            return {"ok": False, "error": "сумма должна быть больше нуля"}
+        total = ctx.store.add_money(amount, str(body.get("note") or ""))
+        ctx.bus.info("деньги", f"доход +{amount:.2f} ({body.get('note') or 'выплата'}), всего {total['total']:.2f}")
+        return {"ok": True, "money": total}
+
     @app.get("/api/config")
     async def api_config():
         meta = cfg.public_metadata()

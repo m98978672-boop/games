@@ -30,6 +30,8 @@ PIPER_VOICES = {
     "ru_RU-dmitri-medium": "ru_RU-dmitri-medium",
     "ru_RU-ruslan-medium": "ru_RU-ruslan-medium",
 }
+from . import textnorm
+
 EDGE_VOICES = {
     "svetlana": "ru-RU-SvetlanaNeural",
     "dmitry": "ru-RU-DmitryNeural",
@@ -53,6 +55,7 @@ class TTS:
         self._download_attempted = False
         self._voice_note = ""
         self._espeak: dict[str, Any] | None = None
+        self.last_spoken = ""
         self.detect()
 
     # ------------------------------------------------------------ выбор движка
@@ -177,6 +180,19 @@ class TTS:
     # ------------------------------------------------------------ espeak-ng (офлайн, робот, русский)
     def _detect_espeak(self) -> bool:
         """Локальный синтез espeak-ng из колеса espeakng-loader (PyPI): голос «ru», без сети."""
+        # Повторный detect() (например, смена настроек в панели) не должен заново инициализировать
+        # espeak-ng: повторный espeak_Initialize портит состояние библиотеки (сегфолт на синтезе).
+        if self._espeak and self._espeak.get("lib") is not None:
+            lib0 = self._espeak["lib"]
+            try:
+                lib0.espeak_SetParameter.restype = ctypes.c_int
+                lib0.espeak_SetParameter.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
+                lib0.espeak_SetParameter(1, int(round(170 * max(0.5, self.speed))), 0)
+            except Exception:  # noqa: BLE001
+                pass
+            self.voice = "ru"
+            self.detail = "espeak-ng офлайн, голос ru (робот, но без сети и лимитов)"
+            return True
         try:
             import espeakng_loader  # type: ignore
         except Exception:
@@ -200,6 +216,11 @@ class TTS:
             lib.espeak_SetParameter.restype = ctypes.c_int
             lib.espeak_SetParameter.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
             lib.espeak_SetParameter(1, int(round(170 * max(0.5, self.speed))), 0)  # espeakRATE
+            # интонация: диапазон высоты «живой», паузы между словами чуть больше
+            lib.espeak_SetParameter(4, 3, 0)    # espeakRANGE — выразительность (1..5)
+            lib.espeak_SetParameter(3, 46, 0)   # espeakPITCH — чуть выше среднего
+            lib.espeak_SetParameter(2, 160, 0)  # espeakVOLUME — громче (по умолчанию 100)
+            lib.espeak_SetParameter(7, 1, 0)    # espeakWORDGAP — небольшой зазор между словами
             # Колбэк регистрируется один раз (espeak-ng не любит повторную регистрацию) и
             # складывает сэмплы в общий буфер; синтез у espeak последовательный.
             samples: list[bytes] = []
@@ -236,10 +257,18 @@ class TTS:
             ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint, ctypes.c_int,
             ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p,
         ]
-        payload = text.encode("utf-8")
-        lib.espeak_Synth(ctypes.c_char_p(payload), len(payload) + 1, 0, 1, 0, 1, None, None)
-        lib.espeak_Synchronize()
-        raw = b"".join(samples)
+        rate_gap = int(rate * 0.26)
+        parts = textnorm.split_sentences(text) or [text]
+        chunks: list[bytes] = []
+        for i, part in enumerate(parts):
+            if i:
+                chunks.append(b"\x00\x00" * rate_gap)  # пауза между предложениями
+            samples.clear()
+            payload = part.encode("utf-8")
+            lib.espeak_Synth(ctypes.c_char_p(payload), len(payload) + 1, 0, 1, 0, 1, None, None)
+            lib.espeak_Synchronize()  # в SYNCHRONOUS-режиме возвращается сразу
+            chunks.append(b"".join(samples))
+        raw = b"".join(chunks)
         if len(raw) < 200:
             self._write_silence(out, self.estimate(text))
             return
@@ -266,6 +295,13 @@ class TTS:
         if not text:
             self._write_silence(out, 0.5)
             return 0.5
+        # «Без ошибок в речи»: числа, сокращения и единицы — словами, тире — паузами
+        raw_text = text
+        try:
+            text = textnorm.normalize(text) or raw_text
+        except Exception:  # noqa: BLE001 — нормализация не должна ломать озвучку
+            text = raw_text
+        self.last_spoken = text
         if self.engine == "piper" and self._piper_voice is not None:
             self._synth_piper(text, out)
             return self._wav_duration(out)

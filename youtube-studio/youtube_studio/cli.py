@@ -45,6 +45,18 @@ OPTIONAL_MODULES = {
 }
 
 
+def _bootstrap(auto: bool = True, quiet: bool = False) -> None:
+    """Самоустановка: venv → pip → ffmpeg → голоса Piper → отчёт «что/сколько/куда»."""
+    if not auto or os.getenv("STUDIO_NO_INSTALL", "").lower() in ("1", "true", "yes"):
+        return
+    try:
+        from . import bootstrap  # импорт позже: модуль только stdlib
+
+        bootstrap.ensure_ready(PROJECT_ROOT, DEFAULT_DATA_DIR, quiet=quiet)
+    except Exception as exc:  # noqa: BLE001 — установка не должна ронять запуск
+        print(f"  ! самоустановка не удалась ({exc.__class__.__name__}: {exc}) — пробую запуститься как есть")
+
+
 def _ensure_dependencies(no_install: bool = False) -> None:
     """Ставит недостающие Python-пакеты из requirements.txt (один раз)."""
     missing = [mod for mod in REQUIRED_MODULES if importlib.util.find_spec(mod) is None]
@@ -163,7 +175,19 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
 
 
 # ---------------------------------------------------------------- команды
+def cmd_install(args: argparse.Namespace) -> int:
+    """Ставит всё нужное и показывает отчёт «что, сколько, куда» (без запуска панели)."""
+    from . import bootstrap
+
+    print("YouTube Studio — установка")
+    report = bootstrap.ensure_ready(PROJECT_ROOT, Path(args.data_dir).resolve(), quiet=False, force=bool(getattr(args, "force", False)))
+    print(f"  Отчёт сохранён: {Path(args.data_dir) / 'install_report.json'}")
+    return 0 if report.get("ok") else 1
+
+
 def cmd_run(args: argparse.Namespace) -> int:
+    if not args.no_install:
+        _bootstrap(auto=True)
     _ensure_dependencies(args.no_install)
     ctx = build_context(args.data_dir, demo=args.demo)
     cfg: Config = ctx.cfg
@@ -416,6 +440,14 @@ def cmd_token(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Если запустили системным python без venv — сами создаём .venv и перезапускаемся в нём
+    try:
+        from . import bootstrap
+
+        if not any(a in (argv if argv is not None else sys.argv[1:]) for a in ("install",)) or True:
+            bootstrap.reexec_in_venv(PROJECT_ROOT)
+    except Exception:  # noqa: BLE001
+        pass
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="папка данных (по умолчанию youtube-studio/data)")
     common.add_argument("--demo", action="store_true", help="демо-режим: офлайн, голос espeak-ng и факт-карточки, без публикации")
@@ -447,6 +479,10 @@ def main(argv: list[str] | None = None) -> int:
 
     p_doc = sub.add_parser("doctor", parents=[common], help="проверить окружение")
     p_doc.set_defaults(func=cmd_doctor)
+
+    p_inst = sub.add_parser("install", parents=[common], help="поставить всё нужное и показать отчёт «что/сколько/куда»")
+    p_inst.add_argument("--force", action="store_true", help="пересобрать отчёт (заново проверить установку)")
+    p_inst.set_defaults(func=cmd_install, force=False)
 
     p_stop = sub.add_parser("stop", parents=[common], help="остановить запущенную студию")
     p_stop.set_defaults(func=cmd_stop)

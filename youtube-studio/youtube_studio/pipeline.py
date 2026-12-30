@@ -479,6 +479,14 @@ class Pipeline:
             plan["preset"] = str(leaf["preset"])
         if not plan.get("visual_base"):
             plan["visual_base"] = str(leaf.get("visual_base") or "")
+        # Спонсорский блок: только с явной пометкой «Реклама» (скрытая реклама не делается)
+        if str(self.cfg.get("sponsor_enabled") or "") in ("1", "true", "True", "on", True):
+            sponsor = str(self.cfg.get("sponsor_text") or "").strip()
+            if sponsor:
+                block = f"Реклама. {sponsor}"
+                if block not in str(plan.get("description") or ""):
+                    plan["description"] = (str(plan.get("description") or "").rstrip() + "\n\n" + block).strip()
+                plan["sponsor"] = sponsor
         atomic_write_json(work / "plan.json", plan)
         old_meta = (self.store.get_video(video_id) or {}).get("meta") or {}
         meta = dict(old_meta)
@@ -623,6 +631,7 @@ class Pipeline:
                 fact_no=int(meta.get("fact_no") or 0),
                 source_label=str(meta.get("source_label") or ""),
                 badge=bool(meta.get("badge")),
+                animation_file=Path(meta["animation_file"]) if meta.get("animation_file") else None,
             )
             try:
                 dur = self.renderer.render_scene(sdir, spec, "seg.mp4", cancel_event=self._cancel_render)
@@ -740,6 +749,28 @@ class Pipeline:
                 image_path = img_path
                 badge = False  # плашки уже нарисованы внутри карточки
                 self.bus.info("картинка", f"сцена {idx + 1}: иллюстрация факта №{idx + 1} ({source_label})")
+        # ---- анимация из картинки: оживляем неподвижный кадр (наезд, панорама, блик, пылинки, 2.5D)
+        animation = ""
+        anim_file: Path | None = None
+        if image_path is not None and str(self.cfg.get("animation") or "auto") != "off":
+            from . import animations
+
+            animation = animations.pick(seed + idx)
+            fps_now = int(self.cfg.get(f"fps_{'shorts' if kind == 'shorts' else 'long'}") or {"shorts": 30, "long": 24}[kind])
+            anim_file = sdir / "anim.mp4"
+            if not anim_file.is_file():
+                from . import visuals as _visuals
+
+                preset_now = str(scene.get("preset") or plan.get("preset") or "calm")
+                ok = animations.render(
+                    image_path, anim_file, ff=self.ffmpeg, style=animation,
+                    dur=total_audio + 1.6, w=w, h=h, fps=fps_now, seed=seed,
+                    fill_color=str(_visuals.preset_palette(preset_now).get("c0") or "0x0b1220"),
+                )
+                if ok:
+                    self.bus.info("анимация", f"сцена {idx + 1}: {animations.label(animation)} (из картинки)")
+                else:
+                    anim_file = None
         meta = {
             "idx": idx,
             "heading": scene.get("heading") or "",
@@ -750,6 +781,8 @@ class Pipeline:
             "badge": badge,
             "fact_no": idx + 1,
             "source_label": source_label,
+            "animation": animation,
+            "animation_file": str(anim_file) if anim_file else "",
             "audio_dur": total_audio,
             "cues": cues,
             "dur": 0.0,
@@ -851,6 +884,7 @@ class Pipeline:
                 "scenes": len(rendered),
                 "images": int(sum(1 for s in rendered if (s.get("meta") or {}).get("image"))),
                 "badges": int(sum(1 for s in rendered if (s.get("meta") or {}).get("badge"))),
+                "animated": int(sum(1 for s in rendered if (s.get("meta") or {}).get("animation_file"))),
             },
         )
         self.bus.ok("сборка", f"видео {human_duration(total_dur)}: {out_path.name} ({probe.get('width')}x{probe.get('height')}, {probe.get('fps')} fps)")

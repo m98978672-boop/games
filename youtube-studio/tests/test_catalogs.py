@@ -90,7 +90,7 @@ class TestCatalogs(unittest.TestCase):
         tree = categories.tree("video_reviews.games")
         self.assertEqual(len(tree), 5)
         self.assertEqual(sum(len(g["children"]) for g in tree), len(categories.leaves()))
-        self.assertEqual(len(categories.leaves()), 25)
+        self.assertEqual(len(categories.leaves()), 31)
         self.assertEqual(categories.resolve("video_reviews.games")["label"], "Игры")
         self.assertEqual(categories.resolve("Видеообзоры/Игры")["id"], "video_reviews.games")
         self.assertEqual(categories.resolve("Топ игр по Steam")["id"], "top.games")

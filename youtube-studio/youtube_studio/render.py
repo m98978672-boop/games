@@ -57,6 +57,7 @@ class SceneSpec:
     fact_no: int = 0            # номер факта для плашки на скриншоте (0 = не показывать)
     source_label: str = ""      # источник факта: подпись «Источник: …» в кадре
     badge: bool = False         # рисовать плашки drawtext (для локальных карточек они уже вшиты в картинку)
+    animation_file: Path | None = None  # анимированный клип, сделанный из картинки (если есть)
 
 
 def ambient_expr(seed: int = 0) -> str:
@@ -127,22 +128,34 @@ class Renderer:
 
         # ---- видео-основа
         if spec.visual_mode == "image" and spec.image and Path(spec.image).is_file():
-            img_local = wd / "image.jpg"
-            if not img_local.exists():
-                shutil.copyfile(spec.image, img_local)
-            inputs += ["-i", "image.jpg"]
-            zoom_rate = 0.00045 if spec.kind == "shorts" else 0.00035
-            zoom_max = 1.16
-            pan_dir = spec.seed % 2
-            zoompan = (
-                f"zoompan=z='min(1.0+{zoom_rate}*on,{zoom_max})':"
-                f"x='(iw-iw/zoom)*{pan_dir}*on/{frames}':y='(ih-ih/zoom)/2':"
-                f"d={frames}:s={w}x{h}:fps={fps}"
-            )
-            filter_parts.append(
-                f"[0:v]scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase,crop={w * 2}:{h * 2},"
-                f"{zoompan},format=yuv420p[bg]"
-            )
+            if spec.animation_file and Path(spec.animation_file).is_file():
+                # Картинка уже оживлена (animations.py): берём готовый анимированный клип
+                anim_local = wd / "anim.mp4"
+                src_anim = Path(spec.animation_file)
+                if not anim_local.exists() or anim_local.stat().st_size != src_anim.stat().st_size:
+                    shutil.copyfile(src_anim, anim_local)
+                inputs += ["-stream_loop", "-1", "-i", "anim.mp4"]
+                filter_parts.append(
+                    f"[0:v]fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},"
+                    f"setsar=1,format=yuv420p[bg]"
+                )
+            else:
+                img_local = wd / "image.jpg"
+                if not img_local.exists():
+                    shutil.copyfile(spec.image, img_local)
+                inputs += ["-i", "image.jpg"]
+                zoom_rate = 0.00045 if spec.kind == "shorts" else 0.00035
+                zoom_max = 1.16
+                pan_dir = spec.seed % 2
+                zoompan = (
+                    f"zoompan=z='min(1.0+{zoom_rate}*on,{zoom_max})':"
+                    f"x='(iw-iw/zoom)*{pan_dir}*on/{frames}':y='(ih-ih/zoom)/2':"
+                    f"d={frames}:s={w}x{h}:fps={fps}"
+                )
+                filter_parts.append(
+                    f"[0:v]scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase,crop={w * 2}:{h * 2},"
+                    f"{zoompan},format=yuv420p[bg]"
+                )
         else:
             # spiral/circular медленные на CPU — используем только быстрые типы градиента
             grad_type = ["linear", "radial", "square"][spec.seed % 3]

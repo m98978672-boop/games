@@ -23,4 +23,7 @@ if [ -x ".venv/bin/python" ]; then
   PY=".venv/bin/python"
 fi
 
+# Сначала показываем, что и куда установлено (один раз), потом запускаем студию
+"$PY" -m youtube_studio install --data-dir "${STUDIO_DATA_DIR:-data}" || true
+
 exec "$PY" -m youtube_studio run "$@"

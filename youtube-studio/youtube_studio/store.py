@@ -258,6 +258,33 @@ class Store:
             conn.execute(f"UPDATE comments SET {', '.join(sets)} WHERE id=?", values)
             conn.commit()
 
+    # ------------------------------------------------------------ деньги (трекер дохода)
+    def money_entries(self) -> list[dict[str, Any]]:
+        """Записи о заработке (вручную из панели): [{ts, amount, note}]."""
+        import json as _json
+
+        try:
+            data = _json.loads(self.kv_get("money_entries", "[]") or "[]")
+            return [e for e in data if isinstance(e, dict)]
+        except Exception:  # noqa: BLE001
+            return []
+
+    def add_money(self, amount: float, note: str = "") -> dict[str, Any]:
+        """Добавляет запись о доходе (например, выплата AdSense) и возвращает итог."""
+        import json as _json
+        import time as _time
+
+        entries = self.money_entries()
+        entries.append({"ts": _time.strftime("%Y-%m-%d %H:%M"), "amount": float(amount), "note": str(note)[:200]})
+        entries = entries[-200:]
+        self.kv_set("money_entries", _json.dumps(entries, ensure_ascii=False))
+        return self.money_total()
+
+    def money_total(self) -> dict[str, Any]:
+        entries = self.money_entries()
+        total = sum(float(e.get("amount") or 0) for e in entries)
+        return {"total": round(total, 2), "count": len(entries), "entries": entries[-30:]}
+
     def comment_counts(self) -> dict[str, int]:
         with self._lock, self._connect() as conn:
             rows = conn.execute("SELECT status, COUNT(*) AS n FROM comments GROUP BY status").fetchall()
