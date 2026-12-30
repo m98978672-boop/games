@@ -14,6 +14,7 @@ Roblox (.rbxlx) вручную — той же структурой, что да
 
 Использование: python3 tools/build-rbxlx.py [выход]  (по умолчанию game.rbxlx)
 """
+import json
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -61,6 +62,54 @@ def folder_from_dir(path: Path) -> str:
     return "".join(parts)
 
 
+# --- Запечённая карта (видна в Studio сразу, без запуска Play) ---
+# tools/dump-map.mjs пишет tools/mapdump.json; детали кладём в
+# Workspace/WorldMapBaked на 0.6 stud ниже runtime-рендера MapRenderer,
+# чтобы при запуске игры не было z-мерцания (runtime рисует поверх).
+BAKE_Y_OFFSET = -0.6
+OCEAN_RGB = (13 / 255, 105 / 255, 171 / 255)  # Bright blue
+LAND_RGB = (217 / 255, 200 / 255, 154 / 255)  # Beige
+BORDER_RGB = (0.05, 0.05, 0.05)  # Black
+
+
+def part(name: str, x: float, y: float, z: float, sx: float, sy: float, sz: float,
+         rgb: tuple[float, float, float]) -> str:
+    r, g, b = rgb
+    props = (
+        f'<string name="Name">{escape(name)}</string>'
+        f'<Vector3 name="Size"><X>{sx}</X><Y>{sy}</Y><Z>{sz}</Z></Vector3>'
+        f'<CFrame name="CFrame"><X>{x}</X><Y>{y}</Y><Z>{z}</Z>'
+        "<R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12>"
+        "<R20>0</R20><R21>0</R21><R22>1</R22></CFrame>"
+        f'<Color3f name="Color"><R>{r}</R><G>{g}</G><B>{b}</B></Color3f>'
+        '<bool name="Anchored">true</bool>'
+        '<bool name="CanCollide">false</bool>'
+    )
+    return f'<Item class="Part" referent="{ref()}"><Properties>{props}</Properties></Item>'
+
+
+def baked_map_xml() -> str:
+    dump_path = ROOT / "tools" / "mapdump.json"
+    if not dump_path.exists():
+        return ""
+    data = json.loads(dump_path.read_text(encoding="utf-8"))
+    parts: list[str] = []
+    ocean = data["ocean"]
+    parts.append(part("Ocean", 0, -0.2 + BAKE_Y_OFFSET, 0,
+                      ocean["sx"], 0.4, ocean["sz"], OCEAN_RGB))
+    for rect in data["rects"]:
+        parts.append(part("RegionPart", rect["x"], 0.5 + BAKE_Y_OFFSET, rect["z"],
+                          rect["sx"], 1, rect["sz"], LAND_RGB))
+    for seg in data["borders"]:
+        if seg["h"]:
+            sx, sz = seg["len"], 0.22
+        else:
+            sx, sz = 0.22, seg["len"]
+        parts.append(part("Border", seg["x"], 0.55 + BAKE_Y_OFFSET, seg["z"],
+                          sx, 1.06, sz, BORDER_RGB))
+    return item("Folder", "WorldMapBaked", "".join(parts))
+
+
 shared = item("Folder", "Shared", folder_from_dir(ROOT / "src" / "Shared"))
 server = item("Folder", "Server", folder_from_dir(ROOT / "src" / "Server"))
 client = item("Folder", "Client", folder_from_dir(ROOT / "src" / "Client"))
@@ -69,7 +118,7 @@ starter_player = item("StarterPlayer", "StarterPlayer", starter_scripts)
 
 services = "".join(
     [
-        item("Workspace", "Workspace"),
+        item("Workspace", "Workspace", baked_map_xml()),
         item("Lighting", "Lighting"),
         item("ReplicatedStorage", "ReplicatedStorage", shared),
         item("ServerScriptService", "ServerScriptService", server),
