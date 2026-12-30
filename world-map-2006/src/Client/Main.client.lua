@@ -64,6 +64,20 @@ local isPaused = false
 local turnEndsAt = 0
 
 local cameraController: any = nil
+-- Камеру ставим сверху сразу, до сборки runtime-карты: пока строится
+-- карта, игрок видит запечённую копию из rbxlx уже с высоты «Вся карта»,
+-- а не случайный вид от точки спауна. После сборки карты fitView ниже
+-- повторится (окно могло измениться). Ошибки на этом этапе не фатальны.
+local earlyCameraOk = pcall(function()
+	cameraController = CameraController.new(camera)
+end)
+if earlyCameraOk and cameraController then
+	-- Отдельный pcall: если fitView упадёт, контроллер не теряем,
+	-- иначе после сборки карты создастся второй с дублями ввода.
+	pcall(function()
+		cameraController:fitView()
+	end)
+end
 local renderer = MapRenderer.new()
 local rendererReady = false
 local generatedMap: any = nil

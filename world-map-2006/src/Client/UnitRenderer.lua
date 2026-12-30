@@ -33,6 +33,9 @@ function UnitRenderer.new(parentFolder: Folder)
 	folder.Parent = parentFolder
 	self.folder = folder
 	self.labelGuis = {} :: { BillboardGui }
+	self.currentHeight = 6000
+	self.lodBucket = -1
+	self.labelsVisible = true
 	return self
 end
 
@@ -45,6 +48,9 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 		child:Destroy()
 	end
 	self.labelGuis = {}
+	-- Новые таблички создаются обычным размером; следующий setLOD
+	-- (в RenderStepped) обязан их перенастроить под текущую высоту.
+	self.lodBucket = -1
 	local dark = BrickColor.new("Black").Color
 	for _, marker in ipairs(markers) do
 		local centroid = centroids[marker.regionId]
@@ -75,8 +81,8 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 		anchor.TopSurface = Enum.SurfaceType.Smooth
 		local gui = Instance.new("BillboardGui")
 		gui.Name = "ArmyLabel"
-		gui.Size = UDim2.new(6, 0, 2.2, 0)
-			gui.MaxDistance = 12000
+			gui.Size = UDim2.new(6, 0, 2.2, 0)
+			gui.MaxDistance = 40000
 			gui.AlwaysOnTop = false
 			gui.Adornee = anchor
 			local label = Instance.new("TextLabel")
@@ -98,9 +104,22 @@ function UnitRenderer:refresh(markers: { ArmyMarker }, centroids: { { x: number,
 end
 
 function UnitRenderer:setLOD(height: number)
-	local labelsVisible = height < 7600
+	self.currentHeight = height
+	-- Таблички с числами видны и на «Вся карта» (высота там бывает выше
+	-- прежнего порога 7600 — в узком окне Studio), но сверху увеличиваются
+	-- пропорционально высоте, иначе цифра в 6 stud нечитаема. Размеры
+	-- пересчитываем только на ступенях высоты x1.25, не каждый кадр.
+	local labelsVisible = height < 15000
+	local bucket = math.floor(math.log(math.max(height, 1)) / math.log(1.25))
+	if bucket == self.lodBucket and labelsVisible == self.labelsVisible then
+		return
+	end
+	self.lodBucket = bucket
+	self.labelsVisible = labelsVisible
+	local width = if height < 7600 then 6 else math.clamp(height * 0.006, 6, 60)
 	for _, gui in ipairs(self.labelGuis) do
 		gui.Enabled = labelsVisible
+		gui.Size = UDim2.new(width, 0, width * 0.367, 0)
 	end
 end
 

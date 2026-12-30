@@ -101,10 +101,13 @@ def baked_map_xml() -> str:
         parts.append(part("RegionPart", rect["x"], 0.5 + BAKE_Y_OFFSET, rect["z"],
                           rect["sx"], 1, rect["sz"], LAND_RGB))
     for seg in data["borders"]:
+        # Толщина 1.1 stud вместо 0.22: запечённая карта видна в редакторе
+        # Studio с любой высоты, а тонкие линии сверху тоньше пикселя.
+        # В игре runtime-карта заменяет запечённую и толщину ставит setLOD.
         if seg["h"]:
-            sx, sz = seg["len"], 0.22
+            sx, sz = seg["len"], 1.1
         else:
-            sx, sz = 0.22, seg["len"]
+            sx, sz = 1.1, seg["len"]
         parts.append(part("Border", seg["x"], 0.55 + BAKE_Y_OFFSET, seg["z"],
                           sx, 1.06, sz, BORDER_RGB))
     return item("Folder", "WorldMapBaked", "".join(parts))
