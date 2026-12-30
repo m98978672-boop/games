@@ -47,6 +47,7 @@ class TTS:
         self.speed = 1.0
         self._piper_voice = None
         self._download_attempted = False
+        self._voice_note = ""
         self.detect()
 
     # ------------------------------------------------------------ выбор движка
@@ -72,11 +73,17 @@ class TTS:
         return self.info()
 
     def _voice_name(self, table: dict[str, str], default_key: str) -> str:
+        """Имя голоса. По умолчанию — русский; иностранный голос заменяется на русский."""
         raw = str(self.cfg.get("tts_voice") or "").strip()
+        default = table[default_key]
         if not raw:
-            return table[default_key]
+            return default
         if raw in table:
             return table[raw]
+        if bool(self.cfg.get("tts_russian_only")):
+            if "ru" not in raw.lower():
+                self._voice_note = f"голос «{raw}» не русский — беру русский {default}"
+                return default
         return raw  # пользователь мог указать точное имя голоса
 
     def _detect_piper(self) -> bool:
@@ -114,7 +121,7 @@ class TTS:
             return False
         self._piper_cfg_cls = SynthesisConfig
         self.voice = voice
-        self.detail = f"Piper локально, голос {voice}"
+        self.detail = f"Piper локально, голос {voice}" + (f" ({self._voice_note})" if self._voice_note else "")
         return True
 
     def _detect_edge(self) -> bool:
@@ -125,7 +132,7 @@ class TTS:
         except Exception:
             return False
         self.voice = voice
-        self.detail = f"edge-tts (бесплатно онлайн), голос {voice}"
+        self.detail = f"edge-tts (бесплатно онлайн), голос {voice}" + (f" ({self._voice_note})" if self._voice_note else "")
         return True
 
     def info(self) -> dict[str, Any]:

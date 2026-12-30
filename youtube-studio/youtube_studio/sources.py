@@ -109,6 +109,38 @@ RATING_RU = {
 PLATFORM_RU = {"windows": "Windows", "mac": "macOS", "linux": "Linux"}
 
 
+# Публичные appid игр 2015 года (проверяются через appdetails; что не подошло — пропускается)
+GAMES_2015: list[tuple[str, str]] = [
+    ("292030", "Ведьмак 3: Дикая Охота"),
+    ("377160", "Fallout 4"),
+    ("379720", "Metal Gear Solid V: The Phantom Pain"),
+    ("208650", "Batman: Arkham Knight"),
+    ("239140", "Dying Light"),
+    ("252950", "Rocket League"),
+    ("391540", "Undertale"),
+    ("319630", "Life is Strange"),
+    ("255710", "Cities: Skylines"),
+    ("225540", "Just Cause 3"),
+    ("359550", "Tom Clancy's Rainbow Six Siege"),
+    ("261030", "Ori and the Blind Forest"),
+    ("368370", "Her Story"),
+    ("291650", "Pillars of Eternity"),
+    ("368500", "Assassin's Creed Syndicate"),
+    ("234140", "Mad Max"),
+    ("234630", "Project CARS"),
+    ("276720", "Anno 2205"),
+    ("235540", "Warhammer: End Times - Vermintide"),
+    ("266490", "Hand of Fate"),
+    ("247080", "Crypt of the NecroDancer"),
+    ("282140", "SOMA"),
+    ("304240", "Sunless Sea"),
+    ("346110", "ARK: Survival Evolved"),
+    ("271590", "Grand Theft Auto V"),
+    ("1237980", "STAR WARS Battlefront (2015)"),
+    ("1222690", "Need for Speed (2015)"),
+]
+
+
 class SteamClient:
     def __init__(self, cache_dir: str | os.PathLike, ttl_hours: float = 12.0):
         self.cache_dir = ensure_dir(Path(cache_dir) / "steam")
@@ -339,10 +371,24 @@ class SteamClient:
         return paths
 
     # ------------------------------------------------------------ подбор темы
-    def pick_game(self, used_app_ids: list[str], recent_ids: list[str] | None = None) -> dict[str, Any]:
-        """Выбирает свежую игру с русским описанием, которой ещё не было на канале."""
+    def pick_game(
+        self,
+        used_app_ids: list[str],
+        recent_ids: list[str] | None = None,
+        year: int | None = None,
+    ) -> dict[str, Any]:
+        """Выбирает игру с русским описанием, которой ещё не было на канале.
+
+        year=2015 — каталог «Игры 2015»: берёт игры 2015 года из публичного списка
+        и проверяет по Steam, что релиз действительно в 2015 году.
+        """
         used = set(map(str, used_app_ids)) | set(map(str, recent_ids or []))
-        candidates = self.featured_games(limit=14, recent_ids=sorted(used))
+        if year:
+            candidates: list[dict[str, Any]] = [
+                {"id": app_id, "name": title} for app_id, title in GAMES_2015 if int(year) == 2015
+            ]
+        else:
+            candidates = self.featured_games(limit=14, recent_ids=sorted(used))
         errors: list[str] = []
         for listing in candidates:
             app_id = str(listing.get("id"))
@@ -355,6 +401,9 @@ class SteamClient:
                 continue
             if _cyrillic_ratio(details["summary"]) < 0.35:
                 continue
+            if year and str(year) not in str(details.get("release_date") or ""):
+                continue  # релиз не в нужном году — пропускаем
+            details["release_year"] = int(year) if year else None
             try:
                 details["reviews_sample"] = self.game_reviews(app_id, num=6)
             except SteamUnavailable:

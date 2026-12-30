@@ -128,7 +128,13 @@ CONFIG_SPEC: dict[str, dict[str, Any]] = {
         "label": "Голос",
         "type": "str",
         "default": "",
-        "help": "Пусто = авто. Piper: irina, denis, dmitri, ruslan. edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural.",
+        "help": "Пусто = авто, русский голос. Piper: irina, denis, dmitri, ruslan. edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural.",
+    },
+    "tts_russian_only": {
+        "label": "Озвучка только на русском",
+        "type": "bool",
+        "default": True,
+        "help": "Включено по умолчанию: даже если в настройке «Голос» указан иностранный голос, студия возьмёт русский (Piper irina / edge ru-RU-SvetlanaNeural).",
     },
     "tts_speed": {
         "label": "Скорость речи",

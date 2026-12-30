@@ -23,6 +23,13 @@ CATEGORIES: list[dict[str, Any]] = [
             {"id": "video_reviews.games_indie", "label": "Инди-игры", "icon": "🕹️", "kind": "review", "steam_mode": "game",
              "niche": "обзоры инди-игр из Steam: необычные идеи, маленькие студии, неожиданные находки",
              "yt_category": 20, "preset": "calm", "visual_base": "indie game art, pixel art, moody lighting"},
+            {"id": "video_reviews.games_2015", "label": "Игры 2015", "icon": "📼", "kind": "review", "steam_mode": "game",
+             "steam_year": 2015,
+             "niche": "обзоры игр 2015 года: хиты того времени, как они выглядят и играются сейчас, отзывы игроков",
+             "yt_category": 20, "preset": "sunset", "visual_base": "video game screenshot, retro 2015, neon glow, cinematic"},
+            {"id": "video_reviews.games_retro", "label": "Ретро-игры 90–2000-х", "icon": "🎞️", "kind": "review", "steam_mode": "game",
+             "niche": "ретро-обзоры: культовые игры прошлых лет, почему они до сих пор играются, что в них было нового",
+             "yt_category": 20, "preset": "calm", "visual_base": "retro game screenshot, 90s arcade, CRT glow"},
             {"id": "video_reviews.tech", "label": "Техника и гаджеты", "icon": "📱",
              "niche": "обзоры техники и гаджетов: смартфоны, ноутбуки, умный дом, что реально нужно",
              "yt_category": 28, "preset": "mono", "visual_base": "product review, studio lighting, dark background"},
@@ -60,6 +67,10 @@ CATEGORIES: list[dict[str, Any]] = [
             {"id": "top.games", "label": "Топ игр по Steam", "icon": "🎮", "kind": "top", "steam_mode": "game",
              "niche": "топы и подборки игр по оценкам Steam: что в лидерах и почему",
              "yt_category": 20, "preset": "neon", "visual_base": "top games ranking, neon scoreboard"},
+            {"id": "top.games_2015", "label": "Топ игр 2015", "icon": "📼", "kind": "top", "steam_mode": "game",
+             "steam_year": 2015,
+             "niche": "топ игр 2015 года по версии Steam: что тогда было хитом и как это выглядит сейчас",
+             "yt_category": 20, "preset": "sunset", "visual_base": "top games 2015, retro neon scoreboard"},
             {"id": "top.facts", "label": "Топ фактов", "icon": "🧠",
              "niche": "рейтинги удивительных фактов: космос, океан, история, человек",
              "yt_category": 27, "preset": "calm", "visual_base": "infographic background, soft gradient"},
@@ -136,6 +147,7 @@ def tree(selected: str = "") -> list[dict[str, Any]]:
                     "label": child["label"],
                     "icon": child.get("icon", "•"),
                     "steam": bool(child.get("steam_mode")),
+                    "year": child.get("steam_year"),
                     "kind": child.get("kind", "facts"),
                     "hint": child.get("niche", ""),
                     "selected": child["id"] == sel_id,
@@ -186,9 +198,16 @@ def title_for(leaf: dict[str, Any], game_title: str, rng: random.Random) -> str:
     """Заголовок выпуска по каталогу и игре (до 90 символов)."""
     kind = leaf.get("kind") or "facts"
     steam_mode = leaf.get("steam_mode")
+    year = leaf.get("steam_year")
     game = game_title.strip()[:60]
     if steam_mode == "news":
         options = [f"{game}: что нового в игре", f"{game}: свежие новости и обновления"]
+    elif year:
+        options = [
+            f"Обзор {game} ({year}): хит своего времени",
+            f"{game} ({year}): стоит ли играть сейчас?",
+            f"Топ игр {year}: {game} и не только" if kind == "top" else f"{game} ({year}): честный разбор",
+        ]
     elif steam_mode == "top" or kind == "top":
         options = [f"Топ игр по Steam: {game} в лидерах", f"{game} и другие игры месяца по Steam"]
     else:
@@ -206,6 +225,9 @@ def description_for(leaf: dict[str, Any], game: dict[str, Any], rng: random.Rand
     title = str(game.get("title") or "")
     summary = str(game.get("summary") or "")
     lines: list[str] = [f"{title} — {str(leaf.get('label') or '').lower()}."]
+    year = leaf.get("steam_year")
+    if year and game.get("release_date"):
+        lines += ["", f"Игра вышла в {year} году ({game.get('release_date')})."]
     if summary:
         lines += ["", summary[:500]]
     facts: list[str] = []

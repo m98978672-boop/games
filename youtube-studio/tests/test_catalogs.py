@@ -60,12 +60,37 @@ def _fake_http(url: str, **_kwargs):
     raise SteamUnavailable("неизвестный url: " + url)
 
 
+DETAILS_2015 = {
+    "292030": {
+        "success": True,
+        "data": {
+            "type": "game",
+            "name": "Ведьмак 3: Дикая Охота",
+            "short_description": "Русское описание игры 2015 года, достаточно длинное для проверки локализации.",
+            "genres": [{"description": "Ролевая игра"}],
+            "developers": ["CD PROJEKT RED"],
+            "release_date": {"date": "19 мая 2015"},
+            "platforms": {"windows": True},
+            "screenshots": [{"path_full": "https://shared.akamai.steamstatic.com/store_item_assets/w3.jpg"}],
+        },
+    }
+}
+
+
+def _fake_http_2015(url: str, **_kwargs):
+    if "appdetails" in url:
+        return DETAILS_2015
+    if "appreviews" in url:
+        return REVIEWS if "language=russian" in url else REVIEWS_SUMMARY
+    return _fake_http(url, **_kwargs)
+
+
 class TestCatalogs(unittest.TestCase):
     def test_tree_and_resolve(self):
         tree = categories.tree("video_reviews.games")
         self.assertEqual(len(tree), 5)
         self.assertEqual(sum(len(g["children"]) for g in tree), len(categories.leaves()))
-        self.assertEqual(len(categories.leaves()), 22)
+        self.assertEqual(len(categories.leaves()), 25)
         self.assertEqual(categories.resolve("video_reviews.games")["label"], "Игры")
         self.assertEqual(categories.resolve("Видеообзоры/Игры")["id"], "video_reviews.games")
         self.assertEqual(categories.resolve("Топ игр по Steam")["id"], "top.games")
@@ -146,6 +171,41 @@ class TestCatalogs(unittest.TestCase):
         joined = " ".join(s["text"] for s in out["scenes"]).lower()
         self.assertIn("отзыв", joined)
         self.assertIn("90%", joined)
+
+
+class TestCatalog2015(unittest.TestCase):
+    def test_leaf_and_year(self):
+        leaf = categories.resolve("video_reviews.games_2015")
+        self.assertEqual(leaf["parent_label"], "Видеообзоры")
+        self.assertEqual(leaf["label"], "Игры 2015")
+        self.assertEqual(leaf.get("steam_year"), 2015)
+        self.assertEqual(categories.resolve("Видеообзоры/Игры 2015")["id"], "video_reviews.games_2015")
+        self.assertEqual(categories.resolve("Топ игр 2015")["id"], "top.games_2015")
+        rng = templates.rng_for("2015")
+        title = categories.title_for(leaf, "Ведьмак 3: Дикая Охота", rng)
+        self.assertIn("2015", title)
+        self.assertIn("Ведьмак 3", title)
+        desc = categories.description_for(
+            leaf, {"title": "Ведьмак 3: Дикая Охота", "summary": "Описание", "release_date": "19 мая 2015"}, rng
+        )
+        self.assertIn("2015 году", desc)
+
+    def test_pick_game_year_2015(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(sources, "_http_json", _fake_http_2015):
+            client = SteamClient(Path(td) / "cache")
+            game = client.pick_game([], year=2015)
+            self.assertEqual(game["title"], "Ведьмак 3: Дикая Охота")
+            self.assertEqual(game["release_year"], 2015)
+            self.assertIn("2015", game["release_date"])
+            # уже использованная игра 2015 года не предлагается повторно
+            with self.assertRaises(SteamUnavailable):
+                client.pick_game(["292030"], year=2015)
+
+    def test_pick_game_year_skips_wrong_release_year(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(sources, "_http_json", _fake_http):
+            client = SteamClient(Path(td) / "cache")
+            with self.assertRaises(SteamUnavailable):
+                client.pick_game([], year=2015)  # у заглушки релиз 2025 года
 
 
 class TestDailyQuota(unittest.TestCase):

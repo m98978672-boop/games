@@ -400,7 +400,8 @@ class Pipeline:
         mode = str(leaf.get("steam_mode") or "")
         used = self._used_steam_apps()
         try:
-            game = self.steam.pick_game(used)
+            year = leaf.get("steam_year")
+            game = self.steam.pick_game(used, year=int(year) if year else None)
             if mode == "news":
                 game["news"] = self.steam.game_news(game["app_id"], count=5)
         except SteamUnavailable as exc:
@@ -443,6 +444,7 @@ class Pipeline:
             "shots": shots,
             "catalog": str(leaf.get("id") or ""),
             "catalog_label": f"{leaf.get('parent_label')} → {leaf.get('label')}",
+            "steam_year": leaf.get("steam_year"),
             "niche": str(leaf.get("niche") or ""),
             "yt_category": int(leaf.get("yt_category") or self.cfg.get("youtube_category") or 20),
         }
