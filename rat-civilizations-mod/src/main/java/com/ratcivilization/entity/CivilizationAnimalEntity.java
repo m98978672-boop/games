@@ -474,7 +474,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
 
     // ------------------------------------------------------------ NBT
     @Override
-    protected void writeCustomDataToNbt(NbtCompound nbt) {
+    public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
         nbt.putByte("Clan", (byte) getClan().ordinal());
         nbt.putByte("Role", (byte) getRole().ordinal());
@@ -495,7 +495,7 @@ public abstract class CivilizationAnimalEntity extends AnimalEntity {
     }
 
     @Override
-    protected void readCustomDataFromNbt(NbtCompound nbt) {
+    public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         setClan(Clan.byOrdinal(nbt.getByte("Clan")));
         setRole(Role.byOrdinal(nbt.getByte("Role")));
