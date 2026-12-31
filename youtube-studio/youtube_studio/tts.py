@@ -42,6 +42,44 @@ ESPEAK_VOICES = {"ru": "ru", "русский": "ru", "russian": "ru", "ru-RU": "
 CHARS_PER_SECOND = 14.5  # средняя скорость русской речи для оценки длительности
 
 
+def _ascii_data_dir(data_dir: str) -> str:
+    """Путь к данным espeak-ng, пригодный для C-библиотеки.
+
+    espeak-ng читает файлы через fopen() в ANSI-кодировке Windows, поэтому кириллица
+    в пути (например, C:\\Users\\пк\\...) ломает загрузку: «Error processing file
+    ...\\espeak-ng-data\\phontab: Illegal byte sequence», и голос становится немым.
+    Если в пути есть не-ASCII символы — копируем данные в C:\\Users\\Public\\YouTubeStudio.
+    """
+    try:
+        str(data_dir).encode("ascii")
+        return str(data_dir)
+    except UnicodeEncodeError:
+        pass
+    src = Path(data_dir)
+    if os.name == "nt":
+        base = Path(os.environ.get("PUBLIC") or (Path(os.environ.get("SystemDrive", "C:")) / "Users" / "Public"))
+    else:
+        base = Path(tempfile.gettempdir()) / "youtube-studio"
+    dst = base / "YouTubeStudio" / "espeak-ng-data"
+    try:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.is_dir():
+            shutil.copytree(src, dst)
+        else:
+            # обновляем, если исходные данные новее
+            try:
+                if (dst / "phontab").stat().st_mtime < (src / "phontab").stat().st_mtime:
+                    shutil.rmtree(dst, ignore_errors=True)
+                    shutil.copytree(src, dst)
+            except OSError:
+                shutil.rmtree(dst, ignore_errors=True)
+                shutil.copytree(src, dst)
+        str(dst).encode("ascii")  # если и тут не ASCII — не рискуем
+        return str(dst)
+    except Exception:  # noqa: BLE001 — не вышло, пробуем как есть
+        return str(data_dir)
+
+
 class TTS:
     def __init__(self, cfg: Config, data_dir: str | os.PathLike | None = None, ffmpeg: Any = None):
         self.cfg = cfg
@@ -211,8 +249,8 @@ class TTS:
         except Exception:
             return False
         try:
-            data_dir = espeakng_loader.get_data_path()
-            os.environ.setdefault("ESPEAK_DATA_PATH", data_dir)
+            data_dir = _ascii_data_dir(espeakng_loader.get_data_path())
+            os.environ["ESPEAK_DATA_PATH"] = data_dir
             lib = ctypes.CDLL(str(espeakng_loader.get_library_path()))
             lib.espeak_Initialize.restype = ctypes.c_int
             lib.espeak_Initialize.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_char_p]

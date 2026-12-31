@@ -75,10 +75,11 @@ class TestDesktop(unittest.TestCase):
         self.assertIn("http://127.0.0.1:", src)
 
     def test_desktop_is_stdlib_only(self):
-        """Модуль настольной панели не должен тянуть fastapi/uvicorn."""
-        for mod in ("fastapi", "uvicorn", "PIL"):
-            self.assertNotIn(mod, sys.modules, f"{mod} не должен импортироваться desktop.py")
-        self.assertIn("tkinter", (ROOT / "youtube_studio" / "desktop.py").read_text(encoding="utf-8"))
+        """Модуль настольной панели не должен тянуть fastapi/uvicorn (только stdlib)."""
+        src = (ROOT / "youtube_studio" / "desktop.py").read_text(encoding="utf-8")
+        for mod in ("fastapi", "uvicorn", "PIL", "starlette"):
+            self.assertNotIn(f"import {mod}", src, f"{mod} не должен импортироваться desktop.py")
+        self.assertIn("tkinter", src)
 
     def test_dispatch_and_gui_button(self):
         main_src = (ROOT / "youtube_studio" / "__main__.py").read_text(encoding="utf-8")

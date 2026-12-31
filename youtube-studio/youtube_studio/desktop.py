@@ -804,6 +804,18 @@ def run_desktop(data_dir: Path | str = DEFAULT_DATA_DIR, port: int = DEFAULT_POR
         return 2
     token = read_token(Path(data_dir))
     panel = Panel(int(port), token)
+    if not panel.alive():
+        # Студия могла занять соседний порт (старый экземпляр держал 8780) —
+        # фактический порт лежит в data/run_args.json.
+        try:
+            ra = json.loads((Path(data_dir) / "run_args.json").read_text(encoding="utf-8"))
+            alt = int(ra.get("port") or 0)
+            if alt and alt != int(port):
+                candidate = Panel(alt, token)
+                if candidate.alive():
+                    port, panel = alt, candidate
+        except Exception:  # noqa: BLE001
+            pass
     root = tk.Tk()
     App(root, panel, Path(data_dir), int(port))
     root.mainloop()

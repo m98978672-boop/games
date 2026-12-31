@@ -648,23 +648,34 @@ def load_or_create_token(data_dir: Path) -> str:
 
 
 def start_server(ctx: PanelContext, host: str = "0.0.0.0", port: int | None = None) -> Any:
-    """Запускает uvicorn в фоновом потоке. Возвращает объект сервера."""
+    """Запускает uvicorn в фоновом потоке. Возвращает объект сервера.
+
+    Если порт занят (старый экземпляр студии ещё висит), берём следующий свободный:
+    иначе новый процесс умирал с WinError 10048, а панель продолжал отдавать старый код.
+    Фактический порт лежит в server.config.port.
+    """
+    import socket
+
     import uvicorn
 
     app = create_app(ctx)
-    port = int(port or ctx.cfg.get("panel_port") or 8780)
-    config = uvicorn.Config(app, host=host, port=port, log_level="warning", access_log=False)
-    server = uvicorn.Server(config)
-    thread = threading.Thread(target=server.run, name="panel", daemon=True)
-    thread.start()
-    # ждём, пока порт начнёт слушать
-    import socket
-
-    deadline = time.time() + 10
-    while time.time() < deadline:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            s.settimeout(0.3)
-            if s.connect_ex(("127.0.0.1", port)) == 0:
-                break
-        time.sleep(0.05)
+    base = int(port or ctx.cfg.get("panel_port") or 8780)
+    server = None
+    for chosen in range(base, base + 12):
+        config = uvicorn.Config(app, host=host, port=chosen, log_level="warning", access_log=False)
+        candidate = uvicorn.Server(config)
+        thread = threading.Thread(target=candidate.run, name="panel", daemon=True)
+        thread.start()
+        # uvicorn ставит started=True только после успешного bind; при занятом порте
+        # поток завершается с ошибкой и started остаётся False.
+        deadline = time.time() + 10
+        while time.time() < deadline and not candidate.started and thread.is_alive():
+            time.sleep(0.05)
+        if candidate.started:
+            server = candidate
+            break
+    if server is None:
+        # все порты подряд заняты — отдаём последний, пусть упадёт с понятной ошибкой
+        server = uvicorn.Server(uvicorn.Config(app, host=host, port=base, log_level="warning", access_log=False))
+        threading.Thread(target=server.run, name="panel", daemon=True).start()
     return server

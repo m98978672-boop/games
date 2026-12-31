@@ -212,6 +212,34 @@ def cmd_install(args: argparse.Namespace) -> int:
     return 0 if report.get("ok") else 1
 
 
+def _stop_previous(cfg: Config) -> None:
+    """Останавливает предыдущий экземпляр студии с тем же data-dir.
+
+    Без этого новый процесс не может занять порт (WinError 10048) и умирает,
+    а панель продолжает отдавать старый код — пользователь видит ошибки старой версии.
+    """
+    pid = 0
+    try:
+        if cfg.pid_file.is_file():
+            pid = int(cfg.pid_file.read_text().strip())
+    except (OSError, ValueError):
+        pid = 0
+    if not pid or pid == os.getpid() or not is_process_alive(pid):
+        return
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(pid), "/F"], capture_output=True, timeout=20)
+        else:
+            os.kill(pid, signal.SIGTERM)
+        print(f"  остановил предыдущую студию (pid {pid})")
+    except Exception:  # noqa: BLE001 — не смогли убить, попробуем следующий порт
+        pass
+    for _ in range(50):  # до 5 секунд ждём, пока порт освободится
+        if not is_process_alive(pid):
+            break
+        time.sleep(0.1)
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     if not args.no_install:
         _bootstrap(auto=True, data_dir=args.data_dir)
@@ -219,6 +247,18 @@ def cmd_run(args: argparse.Namespace) -> int:
     ctx = build_context(args.data_dir, demo=args.demo)
     cfg: Config = ctx.cfg
     port = int(args.port or cfg.get("panel_port") or 8780)
+    if args.port:
+        cfg.set("panel_port", port)
+    host = args.host or "0.0.0.0"
+    ctx.token = load_or_create_token(cfg.data_dir)
+    token = ctx.token
+
+    _stop_previous(cfg)
+    server = start_server(ctx, host=host, port=port)
+    try:
+        port = int(getattr(getattr(server, "config", None), "port", port) or port)
+    except Exception:  # noqa: BLE001
+        pass
     if args.port:
         cfg.set("panel_port", port)
     # как запущена студия — чтобы автообновление перезапустило её точно так же
@@ -229,11 +269,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         )
     except OSError:
         pass
-    host = args.host or "0.0.0.0"
-    ctx.token = load_or_create_token(cfg.data_dir)
-    token = ctx.token
-
-    server = start_server(ctx, host=host, port=port)
 
     # pid-файл и адрес панели
     pid_path = cfg.pid_file
