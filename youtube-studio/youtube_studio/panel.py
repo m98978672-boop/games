@@ -556,10 +556,18 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         return {"status": st, "recent": recent}
 
     @app.post("/api/youtube/connect")
-    async def api_yt_connect():
+    async def api_yt_connect(request: Request):
+        """Ссылка для входа в Google. host="lan" — чтобы подтвердить вход с телефона."""
         try:
-            url, state = ctx.yt.connect_url()
-            return {"ok": True, "url": url, "state": state}
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        host = str((body or {}).get("host") or "localhost").strip()
+        if host == "lan":
+            host = lan_ip()
+        try:
+            url, state = ctx.yt.connect_url(host=host)
+            return {"ok": True, "url": url, "state": state, "host": host}
         except Exception as exc:  # noqa: BLE001
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
 
@@ -591,12 +599,51 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             target = f"/?k={token}&yt=err"
         return RedirectResponse(target, status_code=303)
 
+    # ------------------------------------------------------------ проверка озвучки
+    @app.post("/api/tts/selftest")
+    async def api_tts_selftest():
+        """Озвучка реально работает? Синтезируем фразу и смотрим, что звук не тишина."""
+        tts = getattr(ctx, "tts", None)
+        if tts is None:
+            return {"ok": False, "error": "нет движка озвучки"}
+        try:
+            tts.detect()
+            info = tts.info()
+            path = Path(ctx.cfg.data_dir) / "tts" / "selftest.wav"
+            secs = float(tts.synth("Проверка голоса: YouTube Studio на связи.", path))
+            size = path.stat().st_size if path.is_file() else 0
+            peak = _wav_peak(path)
+            ready = bool(info.get("ready"))
+            ok = ready and peak > 0.02 and secs > 0.4
+            return {"ok": ok, "engine": info.get("engine"), "voice": info.get("voice"),
+                    "detail": info.get("detail"), "seconds": round(secs, 2), "bytes": size,
+                    "peak": round(peak, 3), "silent": peak <= 0.02}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc), "engine": getattr(tts, "engine", "")}
+
     @app.get("/api/qr")
     async def api_qr():
         url = _panel_url(ctx)
         return {"url": url, "svg": qr_svg(url)}
 
     return app
+
+
+def _wav_peak(path: Path) -> float:
+    """Максимальная амплитуда WAV (0..1): 0 — тишина."""
+    try:
+        import array
+        import wave
+
+        with wave.open(str(path), "rb") as wf:
+            raw = wf.readframes(wf.getnframes())
+        if not raw:
+            return 0.0
+        samples = array.array("h")
+        samples.frombytes(raw[: len(raw) // 2 * 2])
+        return max(abs(v) for v in samples) / 32768.0 if samples else 0.0
+    except Exception:  # noqa: BLE001
+        return 0.0
 
 
 def _panel_url(ctx: PanelContext) -> str:

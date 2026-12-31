@@ -328,6 +328,11 @@ function Install-Python {
         }
     }
     Refresh-Path
+    # Python только что поставила студия — запомним это: удаление студии уберёт и его.
+    $pyNow = Find-Python
+    if ($pyNow) {
+        try { Set-Content -LiteralPath (Join-Path $root "python-by-studio.txt") -Value $pyNow.exe -Encoding ASCII } catch { }
+    }
 }
 
 # ------------------------------------------------------------------ установка в систему

@@ -128,8 +128,13 @@ class YouTubeClient:
         return False
 
     # ------------------------------------------------------------ OAuth
-    def connect_url(self) -> tuple[str, str]:
-        """Возвращает (url согласия, state). Redirect URI должен быть добавлен в Google Cloud Console."""
+    def connect_url(self, host: str = "localhost") -> tuple[str, str]:
+        """Возвращает (url согласия, state). Redirect URI должен быть добавлен в Google Cloud Console.
+
+        host="localhost" — подтверждение на этом компьютере; host=<LAN-IP> — чтобы
+        открыть ссылку на телефоне и подтвердить вход там (редирект придёт на этот
+        же IP: порт, телефон и компьютер должны быть в одной Wi-Fi).
+        """
         from google_auth_oauthlib.flow import Flow
 
         secrets = self.cfg.yt_client_secrets_path
@@ -139,7 +144,7 @@ class YouTubeClient:
                 "и положите JSON в youtube-studio/client_secret.json"
             )
         port = int(self.cfg.get("panel_port") or 8780)
-        redirect_uri = f"http://localhost:{port}/oauth2callback"
+        redirect_uri = f"http://{str(host or 'localhost')}:{port}/oauth2callback"
         flow = Flow.from_client_secrets_file(str(secrets), scopes=SCOPES, redirect_uri=redirect_uri)
         auth_url, state = flow.authorization_url(
             access_type="offline", prompt="consent", include_granted_scopes="true"

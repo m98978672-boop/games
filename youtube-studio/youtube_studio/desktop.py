@@ -9,7 +9,7 @@ HTTP API, что и браузерная версия, но выглядит к�
 адресной строки, вкладок и панели браузера. Если студия ещё не запущена, окно
 запустит её само (кнопка «Запустить студию»).
 
-Вкладки: Обзор, Каталоги, Видео, Комментарии, Деньги, Обновление.
+Вкладки: Обзор, Каталоги, Видео, Комментарии, Деньги, YouTube, Обновление, О программе.
 
 Работает на чистом Python (tkinter + urllib из стандартной библиотеки) — пакеты
 студии для самого окна не нужны.
@@ -104,6 +104,40 @@ class Panel:
             return False
 
 
+def _ascii_qr(url: str) -> str:
+    """QR-код в виде текста (для телефона), если установлен пакет qrcode."""
+    try:
+        import qrcode  # type: ignore
+
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(url)
+        qr.make(fit=True)
+        return "\n".join("".join("██" if cell else "  " for cell in row) for row in qr.get_matrix())
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _dir_size(path: Path) -> str:
+    """Размер папки в человеческом виде."""
+    total = 0
+    try:
+        for root, _dirs, files in os.walk(path):
+            for name in files:
+                try:
+                    total += os.path.getsize(os.path.join(root, name))
+                except OSError:
+                    pass
+    except Exception:  # noqa: BLE001
+        pass
+    if total <= 0:
+        return "—"
+    for unit in ("Б", "КБ", "МБ", "ГБ"):
+        if total < 1024 or unit == "ГБ":
+            return f"{total:.1f} {unit}" if unit != "Б" else f"{int(total)} Б"
+        total /= 1024.0
+    return f"{total:.1f} ГБ"
+
+
 # ------------------------------------------------------------------ приложение
 class App:
     def __init__(self, root: Any, panel: Panel, data_dir: Path, port: int) -> None:
@@ -183,10 +217,13 @@ class App:
         self.tab_videos = ttk.Frame(self.nb, style="TFrame")
         self.tab_comments = ttk.Frame(self.nb, style="TFrame")
         self.tab_money = ttk.Frame(self.nb, style="TFrame")
+        self.tab_youtube = ttk.Frame(self.nb, style="TFrame")
         self.tab_update = ttk.Frame(self.nb, style="TFrame")
+        self.tab_about = ttk.Frame(self.nb, style="TFrame")
         for name, tab in (("Обзор", self.tab_overview), ("Каталоги", self.tab_catalogs),
                           ("Видео", self.tab_videos), ("Комментарии", self.tab_comments),
-                          ("Деньги", self.tab_money), ("Обновление", self.tab_update)):
+                          ("Деньги", self.tab_money), ("YouTube", self.tab_youtube),
+                          ("Обновление", self.tab_update), ("О программе", self.tab_about)):
             self.nb.add(tab, text=name)
         self.nb.bind("<<NotebookTabChanged>>", self._on_tab)
 
@@ -195,7 +232,9 @@ class App:
         self._build_videos()
         self._build_comments()
         self._build_money()
+        self._build_youtube()
         self._build_update()
+        self._build_about()
 
     def _build_overview(self) -> None:
         tk, ttk = self.tk, self.ttk
@@ -317,6 +356,50 @@ class App:
                                  highlightbackground=LINE, font=("Consolas", 9), wrap="word",
                                  padx=8, pady=6, state="disabled")
         self.txt_money.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+    def _build_youtube(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_youtube
+        self.lbl_yt = tk.Label(tab, text="YouTube: проверяю…", bg=BG, fg=TXT, font=("Segoe UI", 10),
+                               justify="left", anchor="w")
+        self.lbl_yt.pack(fill="x", padx=12, pady=(12, 4))
+        self.lbl_yt_hint = tk.Label(tab, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9),
+                                    justify="left", anchor="w", wraplength=940)
+        self.lbl_yt_hint.pack(fill="x", padx=12, pady=(0, 8))
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12)
+        ttk.Button(btns, text="Подключить на компьютере", style="Acc.TButton",
+                   command=lambda: self._yt_connect("localhost")).pack(side="left")
+        ttk.Button(btns, text="Подключить с телефона (QR)", command=lambda: self._yt_connect("lan")).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Открыть ссылку", style="Link.TButton", command=self._yt_open).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Скопировать ссылку", style="Link.TButton", command=self._yt_copy).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Отключить", command=self._yt_disconnect).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Проверить статус", style="Link.TButton", command=self.refresh_youtube).pack(side="left", padx=(8, 0))
+        self.txt_yt = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
+                              highlightbackground=LINE, font=("Consolas", 8), wrap="word",
+                              padx=8, pady=6, state="disabled")
+        self.txt_yt.pack(fill="both", expand=True, padx=12, pady=(10, 12))
+        self.yt_url = ""
+
+    def _build_about(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_about
+        self.lbl_about = tk.Label(tab, text="считаю, что где лежит…", bg=BG, fg=TXT, font=("Segoe UI", 9),
+                                  justify="left", anchor="w", wraplength=940)
+        self.lbl_about.pack(fill="x", padx=12, pady=(12, 8))
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12)
+        ttk.Button(btns, text="Обновить", style="Acc.TButton", command=self.refresh_about).pack(side="left")
+        ttk.Button(btns, text="Открыть папку программы", style="Link.TButton",
+                   command=lambda: self._open_path(PROJECT_ROOT)).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Открыть папку данных", style="Link.TButton",
+                   command=lambda: self._open_path(self.data_dir)).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Проверить голос", style="Link.TButton", command=self._voice_test).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Удалить всё…", style="Link.TButton", command=self._uninstall_all).pack(side="left", padx=(8, 0))
+        self.txt_about = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
+                                 highlightbackground=LINE, font=("Consolas", 9), wrap="word",
+                                 padx=8, pady=6, state="disabled")
+        self.txt_about.pack(fill="both", expand=True, padx=12, pady=(10, 12))
 
     def _build_update(self) -> None:
         tk, ttk = self.tk, self.ttk
@@ -510,8 +593,12 @@ class App:
             self.refresh_comments()
         elif name == "Деньги":
             self.refresh_money()
+        elif name == "YouTube":
+            self.refresh_youtube()
         elif name == "Обновление":
             self.refresh_update()
+        elif name == "О программе":
+            self.refresh_about()
 
     def _once(self, key: str, fn: Any) -> None:
         """Не запускать одну и ту же загрузку параллельно."""
@@ -789,6 +876,192 @@ class App:
             except Exception as exc:  # noqa: BLE001
                 self.root.after(0, self._log, f"обновление: {exc}", "err")
             self.root.after(0, self._load_update)
+
+        self._bg(work)
+
+
+    # ---------- YouTube: подключение (в том числе с телефона)
+    def refresh_youtube(self) -> None:
+        self._once("yt", self._load_youtube)
+
+    def _load_youtube(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/youtube/status")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._set_text, self.lbl_yt, f"YouTube: {exc}")
+                return
+            self.root.after(0, self._show_youtube, data if isinstance(data, dict) else {})
+
+        self._bg(work)
+
+    def _show_youtube(self, data: dict[str, Any]) -> None:
+        st = data.get("status") if isinstance(data.get("status"), dict) else {}
+        connected = bool(st.get("connected"))
+        head = ("YouTube подключён" if connected else "YouTube не подключён")
+        if st.get("detail"):
+            head += f" — {st['detail']}"
+        self._set_text(self.lbl_yt, head)
+        self._set_text(self.lbl_yt_hint,
+                       "Вход подтверждается в Google. «С телефона» — откройте QR камерой телефона "
+                       "(телефон и компьютер в одной Wi-Fi); этот же адрес должен быть добавлен "
+                       "в Google Cloud Console → «Авторизованные URI перенаправления».")
+        recent = data.get("recent") or []
+        lines = [f"подключено: {'да' if connected else 'нет'}"]
+        for item in recent[:8]:
+            if isinstance(item, dict):
+                lines.append(f"• {item.get('title') or item.get('url') or ''}")
+        self._set_readonly(self.txt_yt, "\n".join(lines))
+
+    def _yt_connect(self, host: str) -> None:
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/youtube/connect", {"host": host})
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"YouTube: {exc}", "err")
+                return
+            if not isinstance(res, dict) or not res.get("url"):
+                self.root.after(0, self._log, f"не удалось получить ссылку: {res}", "err")
+                return
+            self.root.after(0, self._show_yt_link, str(res["url"]), str(res.get("host") or host))
+
+        self._bg(work)
+
+    def _show_yt_link(self, url: str, host: str) -> None:
+        self.yt_url = url
+        parts = ["Откройте ссылку и подтвердите вход в Google:", url]
+        if host != "localhost":
+            parts.append(f"QR для телефона (или откройте ссылку на телефоне):\n{_ascii_qr(url)}")
+            parts.append(f"В Google Cloud Console добавьте в «Авторизованные URI перенаправления»: "
+                         f"http://{host}:{self.port}/oauth2callback")
+        self._set_readonly(self.txt_yt, "\n\n".join(parts))
+        self._log("ссылка для входа в Google готова", "ok")
+
+    def _yt_open(self) -> None:
+        if not self.yt_url:
+            self._log("сначала нажмите «Подключить…»", "warn")
+            return
+        import webbrowser
+        try:
+            webbrowser.open(self.yt_url)
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не открыть ссылку: {exc}", "err")
+
+    def _yt_copy(self) -> None:
+        if not self.yt_url:
+            self._log("сначала нажмите «Подключить…»", "warn")
+            return
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(self.yt_url)
+            self.root.update()
+            self._log("ссылка скопирована", "ok")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не скопировать: {exc}", "err")
+
+    def _yt_disconnect(self) -> None:
+        def work() -> None:
+            try:
+                self.panel.post("/api/youtube/disconnect", {})
+                self.root.after(0, self._log, "YouTube отключён", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"отключить: {exc}", "err")
+            self.root.after(0, self._load_youtube)
+
+        self._bg(work)
+
+    # ---------- «О программе»: где всё лежит и как удалить
+    def refresh_about(self) -> None:
+        self._once("about", self._load_about)
+
+    def _load_about(self) -> None:
+        def work() -> None:
+            rows: list[str] = []
+            for label, path in (("программа", PROJECT_ROOT),
+                                ("данные (ролики, настройки, токен)", self.data_dir),
+                                (".venv (пакеты, ffmpeg, espeak-ng)", PROJECT_ROOT / ".venv")):
+                rows.append(f"{label}:\n    {path}\n    размер: {_dir_size(path)}")
+            public = Path(os.environ.get("PUBLIC") or (Path(os.environ.get("SystemDrive", "C:")) / "Users" / "Public"))
+            rows.append(f"espeak-ng (копия для пути с кириллицей):\n    {public / 'YouTubeStudio'}")
+            rows.append(f"лог установщика:\n    {Path(os.environ.get('TEMP') or '/tmp') / 'youtube-studio-setup.log'}")
+            rows.append(f"панель:\n    {self.panel.base}/?k={self.panel.token[:6]}…")
+            rows.append(
+                "\nУдалить всё: кнопка «Удалить всё…» или uninstall.bat в папке программы.\n"
+                "Удаляются: папка программы вместе с .venv и данными, копия espeak-ng в C:\\Users\\Public,\n"
+                "временные файлы, ярлыки, запись в «Программах и компонентах» и Python,\n"
+                "который студия поставила сама."
+            )
+            self.root.after(0, self._show_about, rows)
+
+        self._bg(work)
+
+    def _show_about(self, rows: list[str]) -> None:
+        self._set_text(self.lbl_about, "куда всё скачивается")
+        self._set_readonly(self.txt_about, "\n".join(rows))
+
+    def _voice_test(self) -> None:
+        """Проверка озвучки: панель синтезирует фразу и сообщает, есть ли звук."""
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/tts/selftest", {})
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"проверка голоса: {exc}", "err")
+                return
+            self.root.after(0, self._show_voice, res if isinstance(res, dict) else {})
+
+        self._bg(work)
+
+    def _show_voice(self, res: dict[str, Any]) -> None:
+        if res.get("ok"):
+            text = (f"Озвучка работает: движок «{res.get('engine')}», голос «{res.get('voice')}», "
+                    f"фраза {res.get('seconds')} с, {res.get('bytes')} Б.\n"
+                    f"Подробности: {res.get('detail')}")
+            self._log("проверка голоса: звук есть", "ok")
+        else:
+            text = ("Озвучка НЕ работает: " + str(res.get("error") or
+                    f"движок «{res.get('engine')}», звук тихий ({res.get('detail')})"))
+            self._log("проверка голоса: звука нет", "err")
+        self._set_readonly(self.txt_about, text)
+        self._set_text(self.lbl_about, "проверка озвучки")
+
+    def _open_path(self, path: Path) -> None:
+        try:
+            if os.name == "nt":
+                os.startfile(str(path))  # type: ignore[attr-defined]
+            else:
+                subprocess.Popen(["xdg-open", str(path)])
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не открыть папку: {exc}", "err")
+
+    def _uninstall_all(self) -> None:
+        from tkinter import messagebox
+
+        if not messagebox.askyesno(
+            "YouTube Studio",
+            "Удалить YouTube Studio и всё, что он скачал?\n\n"
+            "Удалятся: программа, .venv с пакетами, ffmpeg, espeak-ng, голоса, данные и ролики,\n"
+            "копия espeak-ng в C:\\Users\\Public, временные файлы, ярлыки и запись\n"
+            "в «Программах и компонентах». Если Python ставила студия — он тоже будет удалён.\n\n"
+            "Остановить студию и удалить?",
+        ):
+            return
+
+        def work() -> None:
+            try:
+                self.panel.post("/api/control", {"action": "shutdown"})
+            except Exception:  # noqa: BLE001
+                pass
+            self.root.after(0, self._log, "студия остановлена, запускаю удаление…", "ok")
+            time.sleep(2.5)
+            bat = PROJECT_ROOT / "uninstall.bat"
+            try:
+                if not bat.is_file():
+                    raise FileNotFoundError(str(bat))
+                subprocess.Popen(["cmd", "/c", "start", "", str(bat)], cwd=str(PROJECT_ROOT))
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"не запустить удаление: {exc}", "err")
+                return
+            self.root.after(0, self._on_close)
 
         self._bg(work)
 
