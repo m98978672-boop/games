@@ -636,7 +636,10 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         voice = str((body or {}).get("voice") or "").strip()
         if voice not in PIPER_VOICES:
             return JSONResponse({"ok": False, "error": f"неизвестный голос: {voice}"}, status_code=400)
+        # выбранный голос должен реально использоваться: ставим движок piper,
+        # а если голос не скачается — detect() сам откатится на edge/espeak.
         ctx.cfg.set("tts_voice", voice)
+        ctx.cfg.set("tts_engine", "piper")
         ctx.cfg.save()
         tts._download_attempted = False
         info = tts.detect()

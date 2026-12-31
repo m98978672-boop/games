@@ -227,7 +227,8 @@ class TTS:
         self.engine = "none"
         self.voice = ""
         self.detail = ""
-        self._piper_error = ""
+        # _piper_error намеренно не сбрасываем: причина отказа Piper должна быть видна
+        # и после повторного detect() (иначе статус «озвучка» теряет объяснение).
 
         auto_order = ["piper", "edge", "espeak"]
         if pref == "auto":
@@ -246,6 +247,8 @@ class TTS:
                 ok = self._detect_espeak()
             if ok:
                 self.engine = engine
+                if self._piper_error and engine != "piper":
+                    self.detail = f"{self.detail}; {self._piper_error}"
                 return self.info()
         if pref == "none":
             self.detail = "немой режим: видео со субтитрами, без голоса"

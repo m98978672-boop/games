@@ -135,6 +135,25 @@ class TestMirrors(unittest.TestCase):
         self.assertIn("download_piper_voice", src)
         self.assertNotIn("huggingface.co/rhasspy/piper-voices", src)
 
+    def test_detail_explains_why_piper_failed(self):
+        """Статус озвучки должен объяснять, почему Piper не поднялся (какие зеркала пробовали)."""
+        from youtube_studio.config import Config
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Config(td)
+            cfg.set("tts_voice", "denis")
+            cfg.set("tts_engine", "auto")
+
+            def fail(*a, **k):
+                raise RuntimeError("huggingface.co: blocked; hf-mirror.com: timeout; github.com: 404")
+
+            with mock.patch.object(tts, "download_piper_voice", side_effect=fail), \
+                    mock.patch.dict("os.environ", {"STUDIO_TTS_DOWNLOAD": "1"}):
+                t = tts.TTS(cfg, td)
+            info = t.info()
+            self.assertIn("hf-mirror.com", info["detail"])
+            self.assertEqual(info["engine"], "espeak")  # офлайн-голос остаётся
+
     def test_detect_piper_uses_mirrors(self):
         src = (ROOT / "youtube_studio" / "tts.py").read_text(encoding="utf-8")
         self.assertIn("download_piper_voice(voice, tts_dir)", src)
