@@ -396,6 +396,8 @@ class _App:
         self.btn_open.pack(side="left", padx=(8, 0))
         self.btn_stop = ttk.Button(btns, text="Остановить студию", command=self._stop_studio, state="disabled")
         self.btn_stop.pack(side="left", padx=(8, 0))
+        self.btn_log = ttk.Button(btns, text="Скопировать лог", style="Link.TButton", command=self._copy_log)
+        self.btn_log.pack(side="left", padx=(8, 0))
         self.btn_close = ttk.Button(btns, text="Закрыть", command=self._on_close, state="disabled")
         self.btn_close.pack(side="right")
 
@@ -531,6 +533,37 @@ class _App:
                     self.bar.configure(mode="determinate")
         except Exception:  # noqa: BLE001
             pass
+
+    def _copy_log(self) -> None:
+        """Кладёт в буфер обмена хвост лога студии и текст из окна — чтобы ошибку можно было прислать."""
+        parts: list[str] = []
+        try:
+            txt = self.log.get("1.0", "end").strip()
+            if txt:
+                parts.append("=== окно установки ===\n" + txt)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            lp = Path(self.data_dir) / "studio.log"
+            if lp.is_file():
+                lines = lp.read_text(encoding="utf-8", errors="replace").splitlines()
+                parts.append(f"=== {lp} (последние {min(80, len(lines))} строк) ===\n" + "\n".join(lines[-80:]))
+            else:
+                parts.append(f"=== {lp} — файла ещё нет ===")
+        except Exception as exc:  # noqa: BLE001
+            parts.append(f"=== лог студии не прочитан: {exc} ===")
+        text = "\n\n".join(parts)
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+            self.root.update()
+            self._log("лог скопирован в буфер обмена — вставьте его в чат (Ctrl+V)", "ok")
+            try:
+                self.status.configure(text="лог скопирован в буфер обмена")
+            except Exception:  # noqa: BLE001
+                pass
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не удалось скопировать в буфер: {exc}", "err")
 
     def _log(self, text: str, tag: str = "dim") -> None:
         try:
@@ -712,8 +745,8 @@ class _App:
         if ok:
             self._emit({"kind": "launched"})
         else:
-            self._emit({"kind": "error", "text": "панель не ответила за 45 с — откройте data/studio.log "
-                                               "или попробуйте другой порт: start.bat --port 8781"})
+            self._emit({"kind": "error", "text": "панель не ответила за 45 с — нажмите «Скопировать лог» и пришлите текст, "
+                                               "либо откройте data/studio.log. Другой порт: start.bat --port 8781"})
 
 
 # ------------------------------------------------------------------ точка входа для `python -m youtube_studio gui`
