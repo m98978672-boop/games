@@ -55,9 +55,10 @@ README_TXT = """YouTube Studio - one file, double-click, that is it
 
 1. Put this file anywhere (Desktop is fine) and double-click it.
 2. First run: the studio unpacks itself into %LOCALAPPDATA%\\YouTubeStudio
-   (no questions asked), then opens the install window.
-3. If Python 3 is missing, the launcher installs it by itself
-   (winget or the official python.org installer, silent).
+   (no questions asked) and a WINDOW opens at once (the console hides itself).
+3. If Python 3 is missing, that same window shows the progress: the launcher
+   installs Python by itself (winget or the official python.org installer).
+4. Then the install window of the studio opens: steps, progress, live log.
 4. In the window press "Установить и запустить" - the studio installs
    everything else and opens the panel in the browser.
 """

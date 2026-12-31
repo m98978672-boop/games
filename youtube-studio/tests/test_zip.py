@@ -27,8 +27,13 @@ class TestZip(unittest.TestCase):
         bat = z.read(LAUNCH)
         self.assertTrue(all(b < 128 for b in bat))
         self.assertEqual(bat.count(b"\n"), bat.count(b"\r\n"))
-        self.assertIn(b"-m youtube_studio gui", bat)
-        self.assertIn(b"start.ps1", bat)
+        self.assertIn(b"start.ps1", bat, "лаунчер должен звать start.ps1 (окно + установка Python)")
+        self.assertIn(b"-ExecutionPolicy Bypass", bat)
+        # окно установки теперь открывает сам start.ps1 — проверяем, что он в архиве с BOM
+        ps1 = z.read("YouTube-Studio/start.ps1")
+        self.assertTrue(ps1[:3] == b"\xef\xbb\xbf", "PowerShell 5.1 читает UTF-8 только с BOM")
+        self.assertIn(b"System.Windows.Forms.Form", ps1, "окно должно открываться сразу, а не после установки Python")
+        self.assertIn(b"youtube_studio", ps1, "в архиве должен быть запуск окна установки")
         # ничего лишнего
         tops = {n.split("/")[0] for n in names}
         self.assertEqual(tops, {"YouTube-Studio"})

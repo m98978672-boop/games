@@ -27,7 +27,8 @@ class TestLaunchers(unittest.TestCase):
         self.assertGreater(data.count(b"\r\n"), 10, "нужны переводы строк CRLF")
         self.assertEqual(data.count(b"\n"), data.count(b"\r\n"), "не должно быть одиночных LF")
         text = data.decode("ascii")
-        self.assertIn("-m youtube_studio gui", text)
+        # bat больше не ищет Python сам: всё делает start.ps1 (он же рисует окно)
+        self.assertIn("-File \"%~dp0start.ps1\"", text)
         # скобки в echo ломают только if-блоки — их в bat быть не должно (везде goto)
         import re
 
@@ -45,17 +46,42 @@ class TestLaunchers(unittest.TestCase):
         text = raw.decode("utf-8-sig")
         self.assertIn("function Find-Python", text)
         self.assertIn("function Install-Python", text)
-        self.assertIn("winget install --id Python.Python.3.12", text)
+        self.assertIn("Python.Python.3.12", text)
         self.assertIn("https://www.python.org/ftp/python/3.12.10/", text)
         self.assertIn('"youtube_studio", "gui"', text)
-        self.assertEqual(text.count("{"), text.count("}"), "несбалансированные скобки в start.ps1")
-        self.assertEqual(text.count("("), text.count(")"), "несбалансированные скобки в start.ps1")
+        # считаем только код: комментарии и строки могут содержать скобки-«единицы» («1) окно»)
+        import re
+
+        code = "\n".join(
+            re.sub(r"'(?:[^']|'')*'", "''", ln.split("#")[0]) if not ln.lstrip().startswith("#") else ""
+            for ln in text.splitlines()
+        )
+        self.assertEqual(code.count("{"), code.count("}"), "несбалансированные скобки в start.ps1")
+        self.assertEqual(code.count("("), code.count(")"), "несбалансированные скобки в start.ps1")
+
+    def test_start_ps1_shows_window_instead_of_console(self):
+        """Баг: без Python весь запуск шёл текстом в консоли, окно появлялось только потом.
+        Теперь окно (WinForms) открывается сразу и прячет консоль."""
+        text = (ROOT / "start.ps1").read_bytes().decode("utf-8-sig")
+        self.assertIn("System.Windows.Forms.Form", text, "нужно настоящее окно")
+        self.assertIn("System.Windows.Forms.ProgressBar", text, "в окне должен быть прогресс-бар")
+        self.assertIn("GetConsoleWindow", text, "консоль надо прятать")
+        self.assertIn("ShowWindow", text)
+        self.assertIn("Hide-Console", text)
+        self.assertIn("pythonw.exe", text, "окно установки запускаем без чёрной консоли")
+        self.assertIn("pyw.exe", text)
+        # сообщение об ошибке показывается в окне, а не только в консоли
+        self.assertIn("function Show-Fatal", text)
+        self.assertIn("Закрыть", text)
+        # и только потом — окно установки студии
+        self.assertLess(text.index("function Show-Fatal"), text.rindex('"youtube_studio", "gui"'))
 
     def test_start_bat_falls_back_to_ps1(self):
         text = (ROOT / "start.bat").read_bytes().decode("ascii")
-        self.assertIn("start.ps1", text, "при отсутствии Python bat должен звать установщик")
-        self.assertIn("py -3 --version", text)
+        self.assertIn("start.ps1", text, "bat должен звать start.ps1 — он и окно, и установка Python")
+        self.assertIn("-ExecutionPolicy Bypass", text)
         self.assertIn("youtube_studio\\__init__.py", text, "bat должен ловить неполную распаковку архива")
+        self.assertIn("powershell", text.lower())
 
     def test_start_sh_launches_gui(self):
         text = (ROOT / "start.sh").read_text(encoding="utf-8")
