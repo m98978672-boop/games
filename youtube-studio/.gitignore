@@ -10,3 +10,5 @@ client_secret.json
 __pycache__/
 *.pyc
 .pytest_cache/
+# сборка установщика (staб компилируется из setup_stub.c при сборке)
+build/

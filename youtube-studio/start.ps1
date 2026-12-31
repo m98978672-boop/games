@@ -330,6 +330,53 @@ function Install-Python {
     Refresh-Path
 }
 
+# ------------------------------------------------------------------ установка в систему
+function Install-Shortcuts([string]$Root) {
+    # Ярлыки (рабочий стол + меню «Пуск») и запись в «Программы и компоненты».
+    # Всё в try/catch: не получилось — просто запускаем студию, ничего не ломается.
+    $marker = Join-Path $Root ".installed"
+    if (Test-Path -LiteralPath $marker) { return }
+    try {
+        $ws = New-Object -ComObject WScript.Shell
+        $bat = Join-Path $Root "start.bat"
+        $desktop = [Environment]::GetFolderPath("Desktop")
+        if ($desktop) {
+            $s = $ws.CreateShortcut((Join-Path $desktop "YouTube Studio.lnk"))
+            $s.TargetPath = $bat
+            $s.WorkingDirectory = $Root
+            $s.WindowStyle = 7
+            $s.Description = "YouTube Studio"
+            $s.Save()
+        }
+        $programs = [Environment]::GetFolderPath("Programs")
+        if ($programs) {
+            $dir = Join-Path $programs "YouTube Studio"
+            New-Item -ItemType Directory -Force -Path $dir | Out-Null
+            $s2 = $ws.CreateShortcut((Join-Path $dir "YouTube Studio.lnk"))
+            $s2.TargetPath = $bat
+            $s2.WorkingDirectory = $Root
+            $s2.WindowStyle = 7
+            $s2.Description = "YouTube Studio"
+            $s2.Save()
+        }
+        $reg = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\YouTubeStudio"
+        New-Item -Path $reg -Force | Out-Null
+        $ver = ""
+        try {
+            $init = Get-Content -LiteralPath (Join-Path $Root "youtube_studio\__init__.py") -Raw
+            $m = [regex]::Match($init, '__version__\s*=\s*"([^"]+)"')
+            if ($m.Success) { $ver = $m.Groups[1].Value }
+        } catch { }
+        New-ItemProperty -Path $reg -Name DisplayName -Value "YouTube Studio" -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $reg -Name DisplayVersion -Value $ver -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $reg -Name InstallLocation -Value $Root -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $reg -Name UninstallString -Value ('"' + (Join-Path $Root "uninstall.bat") + '"') -PropertyType String -Force | Out-Null
+        New-ItemProperty -Path $reg -Name NoModify -Value 1 -PropertyType DWord -Force | Out-Null
+        New-ItemProperty -Path $reg -Name NoRepair -Value 1 -PropertyType DWord -Force | Out-Null
+        Set-Content -LiteralPath $marker -Value "1" -Encoding ASCII
+    } catch { }
+}
+
 function Quote-Args([string[]]$Items) {
     $out = @()
     foreach ($i in $Items) {
@@ -399,6 +446,7 @@ try {
     }
 
     Add-Log ("Python: " + $py.ver + "  (" + $py.exe + ")")
+    Install-Shortcuts $root
     Set-Status "Открываю окно установки YouTube Studio…"
     Set-Progress 100
     Pump

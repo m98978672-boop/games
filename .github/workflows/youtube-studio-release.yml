@@ -51,7 +51,10 @@ jobs:
           echo "версия $VER → $TAG / $ZIP"
           python youtube-studio/make_zip.py --studio youtube-studio --out "$ZIP"
           python youtube-studio/make_single_file.py --studio youtube-studio --out YouTubeStudio.bat
-          ls -l "$ZIP" YouTubeStudio.bat
+          # установщик Setup.exe: кросс-компиляция staба через zig (ставится из PyPI)
+          pip install --quiet ziglang
+          python youtube-studio/make_setup.py --studio youtube-studio --out YouTubeStudio-Setup.exe
+          ls -l "$ZIP" YouTubeStudio.bat YouTubeStudio-Setup.exe
 
       - name: Проверить архив
         run: |
@@ -64,7 +67,16 @@ jobs:
           assert "YouTube-Studio/youtube_studio/gui.py" in names
           assert "YouTube-Studio/youtube_studio/updater.py" in names
           assert z.testzip() is None
+          assert any(n.endswith("uninstall.bat") for n in names), names
           print("архив OK:", len(names), "файлов, версия", os.environ["VER"])
+          # установщик: MZ + trailer с вложенным архивом
+          exe = open("YouTubeStudio-Setup.exe", "rb").read()
+          assert exe[:2] == b"MZ", "Setup.exe должен быть Windows-исполняемым файлом"
+          import struct
+          off, size, magic = struct.unpack("<QQ8s", exe[-24:])
+          assert magic == b"YSPAY001", magic
+          assert off + size + 24 == len(exe), "вложение не совпадает с размером файла"
+          print("Setup.exe OK:", len(exe), "байт, внутри", size, "байт архива")
           PY
 
       - name: Выложить релиз с ассетами
@@ -72,10 +84,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" YouTubeStudio.bat --clobber
+            gh release upload "$TAG" "$ZIP" YouTubeStudio.bat YouTubeStudio-Setup.exe --clobber
           else
-            gh release create "$TAG" "$ZIP" YouTubeStudio.bat \
+            gh release create "$TAG" "$ZIP" YouTubeStudio.bat YouTubeStudio-Setup.exe \
               --title "YouTube Studio $VER — скачать и запустить" \
-              --notes "Скачайте $ZIP, распакуйте и запустите «Запуск ПО.bat»: он сам найдёт или поставит Python, откроет окно установки (пакеты, ffmpeg, espeak-ng, голоса Piper), запустит студию и откроет панель в браузере. YouTubeStudio.bat — то же самое одним файлом. Уже установленная студия обновляется сама: проверяет этот релиз при запуске и раз в 6 часов, скачивает архив, ставит и перезапускается." \
+              --notes "Проще всего — YouTubeStudio-Setup.exe: двойной клик, установщик сам распакует студию в %LOCALAPPDATA%\Programs\YouTubeStudio, создаст ярлыки и откроет окно (Python поставит сам, если его нет). Архивы: $ZIP (внутри «Запуск ПО.bat») и YouTubeStudio.bat (то же одним файлом). Дальше окно установки: пакеты, ffmpeg, espeak-ng, голоса Piper — и студия запускается, панель открывается в браузере. Удаление — «Программы и компоненты» или uninstall.bat. Уже установленная студия обновляется сама: проверяет этот релиз при запуске и раз в 6 часов, скачивает архив, ставит и перезапускается." \
               --target "$GITHUB_REF_NAME"
           fi

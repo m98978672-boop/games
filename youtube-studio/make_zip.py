@@ -63,7 +63,7 @@ def build_zip(studio_dir: Path) -> bytes:
     # файл запуска с русским именем + те же файлы с латинскими именами
     bat = (studio_dir / "start.bat").read_bytes()
     add(LAUNCH_NAME, bat)
-    for name in ("start.bat", "start.ps1", "start.sh", "requirements.txt", "README_RU.md"):
+    for name in ("start.bat", "start.ps1", "start.sh", "uninstall.bat", "requirements.txt", "README_RU.md"):
         p = studio_dir / name
         if p.is_file():
             add(name, p.read_bytes())
