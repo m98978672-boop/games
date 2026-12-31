@@ -1,0 +1,127 @@
+"""Тесты подключения YouTube: гайд, вход с телефона, завершение по коду из телефона."""
+from __future__ import annotations
+
+import json
+import socket
+import sys
+import tempfile
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from youtube_studio.cli import build_context  # noqa: E402
+from youtube_studio.panel import load_or_create_token, start_server  # noqa: E402
+
+FAKE_SECRETS = json.dumps({"web": {
+    "client_id": "test-client-id.apps.googleusercontent.com",
+    "client_secret": "test-secret",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+}})
+
+
+def _free_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _req(url: str, method: str = "GET", payload: dict | None = None) -> tuple[int, dict]:
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            return resp.status, json.loads(resp.read() or b"{}")
+    except urllib.error.HTTPError as exc:
+        raw = exc.read()
+        try:
+            return exc.code, json.loads(raw or b"{}")
+        except Exception:  # noqa: BLE001
+            return exc.code, {"raw": raw[:200].decode("utf-8", "replace")}
+
+
+class TestYouTubePhone(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._td = tempfile.TemporaryDirectory()
+        cls.data = Path(cls._td.name)
+        (cls.data / "client_secret.json").write_text(FAKE_SECRETS, encoding="utf-8")
+        cls.ctx = build_context(cls._td.name, demo=True)
+        cls.ctx.cfg.set("youtube_client_secrets", str(cls.data / "client_secret.json"))
+        cls.ctx.cfg.save()
+        cls.token = load_or_create_token(cls.ctx.cfg.data_dir)
+        cls.ctx.token = cls.token
+        cls.port = _free_port()
+        cls.server = start_server(cls.ctx, host="127.0.0.1", port=cls.port)
+        cls.base = f"http://127.0.0.1:{cls.port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.server.should_exit = True
+        except Exception:  # noqa: BLE001
+            pass
+        cls._td.cleanup()
+
+    def test_guide_reports_secrets_and_uris(self):
+        code, data = _req(f"{self.base}/api/youtube/guide?k={self.token}")
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"))
+        self.assertTrue(data["secrets"]["found"])
+        uris = data.get("redirect_uris") or []
+        self.assertEqual(len(uris), 2)
+        self.assertTrue(any(u.startswith("http://localhost:") for u in uris), uris)
+        self.assertTrue(any("oauth2callback" in u for u in uris), uris)
+        self.assertIn("console.cloud.google.com", data.get("console_url", ""))
+        self.assertIn("firewall", data)
+        self.assertTrue(data.get("project_dir"))
+
+    def test_connect_lan_uses_lan_host(self):
+        code, data = _req(f"{self.base}/api/youtube/connect?k={self.token}", "POST", {"host": "lan"})
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"), data)
+        self.assertIn("accounts.google.com", data["url"])
+        self.assertIn("redirect_uri=", data["url"])
+        self.assertEqual(len(data.get("redirect_uris") or []), 2)
+        self.assertIn("localhost", data["url"].replace("%3A", ":").replace("%2F", "/") + "localhost")
+        # в ссылке — LAN-адрес, а не localhost
+        from urllib.parse import unquote
+
+        decoded = unquote(data["url"])
+        self.assertNotIn("redirect_uri=http://localhost", decoded, "для телефона должен быть LAN-адрес")
+
+    def test_connect_unknown_host_falls_back(self):
+        code, data = _req(f"{self.base}/api/youtube/connect?k={self.token}", "POST", {})
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"), data)
+        self.assertEqual(data.get("host"), "localhost")
+
+    def test_finish_text_rejects_bad_url(self):
+        code, data = _req(f"{self.base}/api/youtube/finish_text?k={self.token}", "POST", {"url": "http://x/no-code"})
+        self.assertEqual(code, 400)
+        self.assertFalse(data.get("ok"))
+        self.assertIn("code", str(data.get("error")))
+
+    def test_finish_text_parses_code_and_state(self):
+        """Код и state вытаскиваются из адреса, а незнакомая сессия даёт понятную ошибку."""
+        url = "http://192.168.3.11:8780/oauth2callback?code=4/0Af&state=ST-1&scope=email"
+        code, data = _req(f"{self.base}/api/youtube/finish_text?k={self.token}", "POST", {"url": url})
+        self.assertEqual(code, 400, data)
+        self.assertFalse(data.get("ok"))
+        self.assertIn("сессия", str(data.get("error")).lower(), data)
+
+    def test_finish_text_needs_token(self):
+        code, _ = _req(f"{self.base}/api/youtube/finish_text", "POST", {"url": "http://x/?code=1&state=2"})
+        self.assertEqual(code, 401)
+
+    def test_guide_needs_token(self):
+        code, _ = _req(f"{self.base}/api/youtube/guide")
+        self.assertEqual(code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main()

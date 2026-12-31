@@ -105,14 +105,25 @@ class Panel:
 
 
 def _ascii_qr(url: str) -> str:
-    """QR-код в виде текста (для телефона), если установлен пакет qrcode."""
+    """QR-код полублоками ▀▄█ (квадратные «пиксели» в Consolas — сканируется камерой)."""
     try:
         import qrcode  # type: ignore
 
-        qr = qrcode.QRCode(border=1)
+        qr = qrcode.QRCode(border=2, box_size=1)
         qr.add_data(url)
         qr.make(fit=True)
-        return "\n".join("".join("██" if cell else "  " for cell in row) for row in qr.get_matrix())
+        m = qr.get_matrix()
+        size = len(m)
+        rows = []
+        for y in range(0, size, 2):
+            top = m[y]
+            bottom = m[y + 1] if y + 1 < size else [False] * size
+            line = []
+            for x in range(size):
+                t, b = bool(top[x]), bool(bottom[x])
+                line.append("█" if t and b else "▀" if t else "▄" if b else " ")
+            rows.append("".join(line))
+        return "\n".join(rows)
     except Exception:  # noqa: BLE001
         return ""
 
@@ -379,11 +390,31 @@ class App:
         ttk.Button(btns, text="Скопировать ссылку", style="Link.TButton", command=self._yt_copy).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Отключить", command=self._yt_disconnect).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Проверить статус", style="Link.TButton", command=self.refresh_youtube).pack(side="left", padx=(8, 0))
+        btns2 = tk.Frame(tab, bg=BG)
+        btns2.pack(fill="x", padx=12, pady=(8, 0))
+        ttk.Button(btns2, text="Google Cloud Console", style="Link.TButton",
+                   command=self._yt_console).pack(side="left")
+        ttk.Button(btns2, text="Папка программы", style="Link.TButton",
+                   command=lambda: self._open_path(PROJECT_ROOT)).pack(side="left", padx=(8, 0))
+        ttk.Button(btns2, text="Проверить client_secret.json", style="Link.TButton",
+                   command=self.refresh_youtube).pack(side="left", padx=(8, 0))
         self.txt_yt = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
-                              highlightbackground=LINE, font=("Consolas", 8), wrap="word",
+                              highlightbackground=LINE, font=("Consolas", 9), wrap="word",
                               padx=8, pady=6, state="disabled")
-        self.txt_yt.pack(fill="both", expand=True, padx=12, pady=(10, 12))
+        self.txt_yt.pack(fill="both", expand=True, padx=12, pady=(10, 8))
+        paste = tk.Frame(tab, bg=BG)
+        paste.pack(fill="x", padx=12, pady=(0, 10))
+        tk.Label(paste, text="Адрес от Google:", bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(side="left")
+        self.ent_yt_url = ttk.Entry(paste)
+        self.ent_yt_url.pack(side="left", fill="x", expand=True, padx=(8, 8))
+        ttk.Button(paste, text="Завершить вход по коду", style="Acc.TButton",
+                   command=self._yt_finish_text).pack(side="left")
         self.yt_url = ""
+        self._yt_host = "localhost"
+        self._yt_poll_deadline = 0.0
+        self._yt_polling = False
+        self._yt_guide: dict[str, Any] = {}
 
     def _build_about(self) -> None:
         tk, ttk = self.tk, self.ttk
@@ -916,15 +947,131 @@ class App:
             head += f" — {st['detail']}"
         self._set_text(self.lbl_yt, head)
         self._set_text(self.lbl_yt_hint,
-                       "Вход подтверждается в Google. «С телефона» — откройте QR камерой телефона "
-                       "(телефон и компьютер в одной Wi-Fi); этот же адрес должен быть добавлен "
-                       "в Google Cloud Console → «Авторизованные URI перенаправления».")
+                       "Вход подтверждаете в Google — с компьютера или с телефона по QR. "
+                       "Если телефон не достучался до компьютера, вставь адрес из его адресной "
+                       "строки в поле «Адрес от Google» и нажми «Завершить вход по коду».")
+        self._yt_guide: dict[str, Any] = {}
         recent = data.get("recent") or []
-        lines = [f"подключено: {'да' if connected else 'нет'}"]
-        for item in recent[:8]:
+        lines = [f"статус: {'подключено' if connected else 'не подключено'}"]
+        for item in recent[:6]:
             if isinstance(item, dict):
                 lines.append(f"• {item.get('title') or item.get('url') or ''}")
+        if self.yt_url:
+            lines += ["", "ссылка для входа:", self.yt_url]
         self._set_readonly(self.txt_yt, "\n".join(lines))
+        self._load_guide()
+
+    # ---------- гайд: что проверить перед подключением
+    def _load_guide(self) -> None:
+        def work() -> None:
+            try:
+                guide = self.panel.get("/api/youtube/guide")
+            except Exception:  # noqa: BLE001
+                guide = {}
+            self.root.after(0, self._render_guide, guide if isinstance(guide, dict) else {})
+
+        self._bg(work)
+
+    def _render_guide(self, guide: dict[str, Any]) -> None:
+        secrets = guide.get("secrets") or {}
+        uris = guide.get("redirect_uris") or []
+        lines: list[str] = ["ЧТО НУЖНО ДЛЯ ПОДКЛЮЧЕНИЯ (проверяется автоматически)", ""]
+        if secrets.get("found"):
+            lines.append(f"1) файл client_secret.json: НАЙДЕН — {secrets.get('path')}")
+        else:
+            lines.append("1) файл client_secret.json: НЕТ — без него вход в Google невозможен.")
+            lines.append("   Создай бесплатный OAuth-клиент: https://console.cloud.google.com/apis/credentials")
+            lines.append("   → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип «Веб-приложение».")
+            lines.append("   → в «Авторизованные URI перенаправления» добавь адреса из пункта 2, скачай JSON")
+            lines.append(f"   и положи его как client_secret.json в папку программы: {guide.get('project_dir')}")
+            lines.append("   (или в data рядом с ней). Кнопка «Папка программы» откроет её.")
+        if uris:
+            lines += ["", "2) эти адреса должны быть в «Авторизованные URI перенаправления» "
+                          "у клиента в Google Cloud Console:"]
+            lines += [f"     {u}" for u in uris]
+        fw = str(guide.get("firewall") or "")
+        if fw and fw not in ("ok", "n/a"):
+            lines += ["", "3) брандмаутер Windows: " + ("правило добавлено" if fw == "ok"
+                       else "не удалось добавить правило автоматически — если телефон не открывает "
+                            "ссылку, нажми «Разрешить доступ» в окне брандмауэра или добавь "
+                            f"входящее правило для TCP-порта {guide.get('port')}")]
+        lines += ["", "4) нажми «Подключить с телефона (QR)» и отсканируй QR камерой телефона "
+                      "(телефон и компьютер в одной Wi-Fi).", ""]
+        lines += ["Если Google пишет «redirect_uri_mismatch» — не добавлен адрес из пункта 2.",
+                  "Если телефон не открывает адрес компьютера — вставь адрес из адресной строки",
+                  "телефона в поле «Адрес от Google» и нажми «Завершить вход по коду»."]
+        if self.yt_url:
+            lines += ["", "ССЫЛКА ДЛЯ ВХОДА:", self.yt_url]
+            if self._yt_host != "localhost":
+                lines += ["", "QR ДЛЯ ТЕЛЕФОНА:", _ascii_qr(self.yt_url)]
+        self._set_readonly(self.txt_yt, "\n".join(lines))
+
+    def _yt_console(self) -> None:
+        import webbrowser
+        try:
+            webbrowser.open("https://console.cloud.google.com/apis/credentials")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не открыть консоль: {exc}", "err")
+
+    def _yt_finish_text(self) -> None:
+        raw = str(self.ent_yt_url.get() or "").strip()
+        if not raw:
+            self._log("вставь адрес, на который Google отправил телефон", "warn")
+            return
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/youtube/finish_text", {"url": raw}, timeout=30)
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"вход по коду: {exc}", "err")
+                return
+            self.root.after(0, self._show_finish, res if isinstance(res, dict) else {})
+
+        self._bg(work)
+
+    def _show_finish(self, res: dict[str, Any]) -> None:
+        if res.get("ok"):
+            self._log("YouTube подключён по коду из телефона", "ok")
+            self.yt_url = ""
+            self.ent_yt_url.delete(0, "end")
+            self._load_youtube()
+        else:
+            self._log(f"не получилось: {res.get('error')}", "err")
+
+    # ---------- опрос: ждём подтверждение входа и обновляем статус
+    def _start_yt_poll(self, seconds: float = 180.0) -> None:
+        self._yt_poll_deadline = time.time() + seconds
+        if self._yt_polling:
+            return
+        self._yt_polling = True
+        self.root.after(3000, self._yt_poll_tick)
+
+    def _yt_poll_tick(self) -> None:
+        if not self._yt_polling:
+            return
+        if time.time() > self._yt_poll_deadline:
+            self._yt_polling = False
+            return
+
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/youtube/status")
+            except Exception:  # noqa: BLE001
+                data = {}
+            self.root.after(0, self._yt_poll_done, data if isinstance(data, dict) else {})
+
+        self._bg(work)
+
+    def _yt_poll_done(self, data: dict[str, Any]) -> None:
+        st = data.get("status") if isinstance(data.get("status"), dict) else {}
+        connected = bool(st.get("connected"))
+        if connected:
+            self._yt_polling = False
+            self.yt_url = ""
+            self._log("YouTube подключён — можно публиковать", "ok")
+            self._show_youtube(data)
+            return
+        self.root.after(3000, self._yt_poll_tick)
 
     def _yt_connect(self, host: str) -> None:
         def work() -> None:
@@ -937,18 +1084,20 @@ class App:
                 self.root.after(0, self._log, f"не удалось получить ссылку: {res}", "err")
                 return
             self.root.after(0, self._show_yt_link, str(res["url"]), str(res.get("host") or host))
+            self.root.after(0, self._start_yt_poll)
 
         self._bg(work)
 
     def _show_yt_link(self, url: str, host: str) -> None:
         self.yt_url = url
-        parts = ["Откройте ссылку и подтвердите вход в Google:", url]
-        if host != "localhost":
-            parts.append(f"QR для телефона (или откройте ссылку на телефоне):\n{_ascii_qr(url)}")
-            parts.append(f"В Google Cloud Console добавьте в «Авторизованные URI перенаправления»: "
-                         f"http://{host}:{self.port}/oauth2callback")
-        self._set_readonly(self.txt_yt, "\n\n".join(parts))
-        self._log("ссылка для входа в Google готова", "ok")
+        self._yt_host = host
+        self._log("ссылка для входа в Google готова — подтверди вход", "ok")
+        self._load_guide()
+        self._set_text(self.lbl_yt_hint,
+                       ("Ссылка готова. Наведи камеру телефона на QR ниже (телефон и компьютер "
+                        "в одной Wi-Fi) и подтверди вход в Google." if host != "localhost" else
+                        "Ссылка готова. Нажми «Открыть ссылку» — откроется браузер на этом "
+                        "компьютере, подтверди вход в Google."))
 
     def _yt_open(self) -> None:
         if not self.yt_url:

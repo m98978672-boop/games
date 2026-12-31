@@ -46,6 +46,47 @@ class PanelContext:
         self.__dict__.update(kwargs)
 
 
+# ---------------------------------------------------------------- сеть/фаервол
+_FIREWALL: dict[str, str] = {}
+
+
+def project_root() -> Path:
+    """Папка программы (та, где лежит youtube_studio и data)."""
+    return Path(__file__).resolve().parent.parent
+
+
+def allow_firewall(port: int) -> str:
+    """Открыть порт в брандмауэре Windows, чтобы телефон/другие устройства достучались.
+
+    Без прав администратора netsh вернёт ошибку — тогда просто сообщаем, что нужно
+    разрешить вручную (или нажать «Разрешить доступ» в окне брандмауэра).
+    """
+    if os.name != "nt":
+        return "n/a"
+    key = str(port)
+    if key in _FIREWALL:
+        return _FIREWALL[key]
+    status = "нет прав"
+    try:
+        import subprocess
+
+        rule = f"YouTube Studio {port}"
+        subprocess.run(
+            ["netsh", "advfirewall", "firewall", "delete", "rule", f"name={rule}"],
+            capture_output=True, timeout=20,
+        )
+        done = subprocess.run(
+            ["netsh", "advfirewall", "firewall", "add", "rule", f"name={rule}",
+             "dir=in", "action=allow", "protocol=TCP", f"localport={port}"],
+            capture_output=True, timeout=20,
+        )
+        status = "ок" if done.returncode == 0 else "нет прав"
+    except Exception:  # noqa: BLE001
+        status = "нет прав"
+    _FIREWALL[key] = status
+    return status
+
+
 # ---------------------------------------------------------------- QR
 def qr_ascii(data: str) -> str:
     """QR-код в терминал (полублоки)."""
@@ -565,11 +606,16 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         host = str((body or {}).get("host") or "localhost").strip()
         if host == "lan":
             host = lan_ip()
+        port = int(ctx.cfg.get("panel_port") or 8780)
+        uris = [f"http://localhost:{port}/oauth2callback", f"http://{lan_ip()}:{port}/oauth2callback"]
         try:
             url, state = ctx.yt.connect_url(host=host)
-            return {"ok": True, "url": url, "state": state, "host": host}
+            return {"ok": True, "url": url, "state": state, "host": host, "redirect_uris": uris,
+                    "console_url": "https://console.cloud.google.com/apis/credentials"}
         except Exception as exc:  # noqa: BLE001
-            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+            return JSONResponse({"ok": False, "error": str(exc), "redirect_uris": uris,
+                                 "console_url": "https://console.cloud.google.com/apis/credentials"},
+                                status_code=400)
 
     @app.post("/api/youtube/borrow")
     async def api_yt_borrow():
@@ -650,10 +696,70 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             pass
         return {"ok": bool(info.get("ready")), "voice": voice, **info}
 
+    @app.get("/api/youtube/guide")
+    async def api_yt_guide():
+        """Что нужно сделать, чтобы подключить канал (файл, адреса, фаервол)."""
+        secrets = ctx.cfg.yt_client_secrets_path
+        port = int(ctx.cfg.get("panel_port") or 8780)
+        host = lan_ip()
+        uris = [f"http://localhost:{port}/oauth2callback", f"http://{host}:{port}/oauth2callback"]
+        return {
+            "ok": True,
+            "secrets": {"found": secrets.is_file(), "path": str(secrets)},
+            "redirect_uris": uris,
+            "host": host,
+            "port": port,
+            "token_saved": bool(ctx.cfg.yt_token_path.is_file()),
+            "project_dir": str(project_root()),
+            "console_url": "https://console.cloud.google.com/apis/credentials",
+            "firewall": allow_firewall(port),
+        }
+
+    @app.post("/api/youtube/finish_text")
+    async def api_yt_finish_text(request: Request):
+        """Завершить вход по адресу, на который Google перенаправил телефон.
+
+        Если телефон не смог достучаться до компьютера (фаервол/другая сеть),
+        Google всё равно показывает адрес вида ...?code=...&state=... — его можно
+        вставить сюда, и студия сама заберёт код.
+        """
+        from urllib.parse import parse_qs, urlparse
+
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        raw = str((body or {}).get("url") or "").strip()
+        if not raw:
+            return JSONResponse({"ok": False, "error": "пусто — вставьте адрес"}, status_code=400)
+        query = urlparse(raw).query or raw.split("?", 1)[-1]
+        params = parse_qs(query)
+        code = (params.get("code") or [""])[0]
+        state = (params.get("state") or [""])[0]
+        if not code or not state:
+            return JSONResponse({"ok": False, "error": "в адресе нет code=… и state=…"}, status_code=400)
+        try:
+            ctx.yt.finish_flow(state, code)
+            _refresh_youtube(ctx)
+        except Exception as exc:  # noqa: BLE001
+            ctx.bus.err("youtube", f"вход по коду: {exc}")
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        ctx.bus.ok("youtube", "YouTube подключён по коду из телефона")
+        return {"ok": True, "detail": "YouTube подключён"}
+
     @app.get("/api/qr")
     async def api_qr():
         url = _panel_url(ctx)
         return {"url": url, "svg": qr_svg(url)}
+
+    @app.get("/api/qr.svg")
+    async def api_qr_svg(url: str = ""):
+        """QR-картинка (SVG) для произвольного адреса — например, ссылки входа в Google."""
+        target = str(url or "").strip() or _panel_url(ctx)
+        try:
+            return Response(qr_svg(target), media_type="image/svg+xml")
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
 
     return app
 
@@ -754,4 +860,10 @@ def start_server(ctx: PanelContext, host: str = "0.0.0.0", port: int | None = No
         # все порты подряд заняты — отдаём последний, пусть упадёт с понятной ошибкой
         server = uvicorn.Server(uvicorn.Config(app, host=host, port=base, log_level="warning", access_log=False))
         threading.Thread(target=server.run, name="panel", daemon=True).start()
+    # чтобы телефон/другие устройства в той же Wi-Fi достучались до панели
+    # (нужно и для входа в Google с телефона: callback приходит на этот порт)
+    try:
+        allow_firewall(int(server.config.port))
+    except Exception:  # noqa: BLE001
+        pass
     return server

@@ -535,11 +535,18 @@ function ytCardHtml(yt) {
     <div class="btnrow">
       ${connected
         ? `<button class="danger" onclick="ytAction('disconnect')">Отключить</button>`
-        : `<button class="primary" onclick="ytConnect()">🔗 Подключить YouTube</button>
+        : `<button class="primary" onclick="ytConnect('localhost')">🔗 Подключить (компьютер)</button>
+           <button onclick="ytConnect('lan')">📱 Подключить с телефона (QR)</button>
            <button onclick="ytAction('borrow')">Подхватить токен youtube-bot</button>`}
     </div>
-    ${!connected ? `<div class="hint">Нужен бесплатный OAuth-клиент Google (Web application) → файл <code>youtube-studio/client_secret.json</code>.
-      Redirect URI: <code>http://localhost:${esc(state && state.server ? state.server.port : 8780)}/oauth2callback</code>. Подключать удобнее с компьютера (браузер откроется сам).</div>` : ''}`;
+    ${!connected ? `<div id="ytGuide" class="hint"></div>
+      <div class="btnrow" style="margin-top:8px">
+        <input id="ytCodeUrl" placeholder="вставь адрес, на который Google отправил телефон" style="flex:1;min-width:260px">
+        <button onclick="ytFinish()">Завершить вход по коду</button>
+        <button onclick="ytGuideLoad()">Проверить, что готово</button>
+      </div>
+      <div id="ytLink" class="hint" style="margin-top:8px"></div>` : ''}`;
+  setTimeout(ytGuideLoad, 0);
 }
 function fieldHtml(f) {
   const v = f.value ?? '';
@@ -575,12 +582,44 @@ async function saveConfig(ev) {
   } catch(e) { toast('Ошибка: ' + e.message); }
   return false;
 }
-async function ytConnect() {
+async function ytGuideLoad() {
+  const box = document.getElementById('ytGuide');
+  if (!box) return;
   try {
-    const d = await api('/api/youtube/connect', {method:'POST'});
-    if (d.url) window.open(d.url, '_blank');
-    toast('Открыл окно Google — войди и разреши доступ');
+    const d = await api('/api/youtube/guide');
+    const sec = d.secrets || {};
+    const uris = (d.redirect_uris || []).map(u => `<code>${esc(u)}</code>`).join('<br>');
+    box.innerHTML = `
+      <div>${sec.found ? '✅ файл <code>client_secret.json</code> найден' : '❌ файла <code>client_secret.json</code> нет — без него вход в Google невозможен'}</div>
+      <div>В Google Cloud Console → «Авторизованные URI перенаправления» должны быть:</div>
+      <div style="margin:4px 0">${uris}</div>
+      <div>Консоль: <a href="${esc(d.console_url || 'https://console.cloud.google.com/apis/credentials')}" target="_blank" rel="noopener">console.cloud.google.com/apis/credentials</a></div>
+      ${d.firewall && d.firewall !== 'ok' && d.firewall !== 'n/a' ? `<div>⚠ брандмаутер Windows: входящее правило для TCP-порта ${esc(d.port)} не добавлено автоматически — если телефон не открывает ссылку, разреши доступ в окне брандмауэра.</div>` : ''}`;
+  } catch(e) { box.textContent = 'не удалось получить подсказки: ' + e.message; }
+}
+async function ytConnect(host) {
+  try {
+    const d = await api('/api/youtube/connect', {method:'POST', body: JSON.stringify({host: host || 'localhost'})});
+    const link = document.getElementById('ytLink');
+    if (d.url) {
+      if (link) link.innerHTML = `Ссылка для входа: <a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.url.slice(0, 120))}…</a>` +
+        `<div style="margin-top:6px"><img alt="QR для телефона" style="max-width:220px;background:#fff;padding:6px" src="/api/qr.svg?url=${encodeURIComponent(d.url)}"></div>`;
+      if (host === 'localhost') window.open(d.url, '_blank');
+    }
+    ytGuideLoad();
+    toast('Ссылка готова — подтверди вход в Google');
+    setTimeout(poll, 4000);
   } catch(e) { toast('Не удалось: ' + e.message); }
+}
+async function ytFinish() {
+  const el = document.getElementById('ytCodeUrl');
+  const url = el ? el.value.trim() : '';
+  if (!url) { toast('Вставь адрес из адресной строки телефона'); return; }
+  try {
+    await api('/api/youtube/finish_text', {method:'POST', body: JSON.stringify({url})});
+    toast('Готово, YouTube подключён');
+    loadConfig(); poll();
+  } catch(e) { toast('Не получилось: ' + e.message); }
 }
 async function ytAction(act) {
   try {
