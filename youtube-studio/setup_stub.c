@@ -113,21 +113,57 @@ static int run_hidden(wchar_t *cmd, DWORD timeout_ms) {
 static int extract_zip(const wchar_t *zip_path, const wchar_t *dir) {
     wchar_t tar[MAX_PATH];
     wchar_t cmd[2048];
+    int rc;
     if (SearchPathW(NULL, L"tar.exe", NULL, MAX_PATH, tar, NULL) > 0) {
         _snwprintf(cmd, 2047, L"\"%s\" -xf \"%s\" -C \"%s\"", tar, zip_path, dir);
         cmd[2047] = 0;
-        return run_hidden(cmd, 120000);
+        log_line(cmd);
+        rc = run_hidden(cmd, 120000);
+    } else {
+        _snwprintf(cmd, 2047, L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "
+                            L"Expand-Archive -LiteralPath \"%s\" -DestinationPath \"%s\" -Force",
+                   zip_path, dir);
+        cmd[2047] = 0;
+        log_line(cmd);
+        rc = run_hidden(cmd, 300000);
     }
-    _snwprintf(cmd, 2047, L"powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "
-                        L"Expand-Archive -LiteralPath \"%s\" -DestinationPath \"%s\" -Force",
-               zip_path, dir);
-    cmd[2047] = 0;
-    return run_hidden(cmd, 300000);
+    wchar_t msg[256];
+    _snwprintf(msg, 255, L"распаковщик вернул код %d", rc);
+    msg[255] = 0;
+    log_line(msg);
+    return rc;
 }
 
 static int file_exists(const wchar_t *path) {
     DWORD a = GetFileAttributesW(path);
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+/* Ищет start.ps1 рядом с папкой установки: в её корне, в папке YouTube-Studio/
+   или в любой подпапке верхнего уровня (на случай другого имени папки). */
+static int find_start_ps1(wchar_t *out, size_t cap, const wchar_t *dir) {
+    wchar_t cand[MAX_PATH];
+    _snwprintf(cand, MAX_PATH - 1, L"%s\\start.ps1", dir);
+    cand[MAX_PATH - 1] = 0;
+    if (file_exists(cand)) { wcsncpy(out, cand, cap - 1); out[cap - 1] = 0; return 1; }
+
+    _snwprintf(cand, MAX_PATH - 1, L"%s\\YouTube-Studio\\start.ps1", dir);
+    cand[MAX_PATH - 1] = 0;
+    if (file_exists(cand)) { wcsncpy(out, cand, cap - 1); out[cap - 1] = 0; return 1; }
+
+    wchar_t pattern[MAX_PATH];
+    _snwprintf(pattern, MAX_PATH - 1, L"%s\\*\\start.ps1", dir);
+    pattern[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(pattern, &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        _snwprintf(cand, MAX_PATH - 1, L"%s\\%s\\start.ps1", dir, fd.cFileName);
+        cand[MAX_PATH - 1] = 0;
+        FindClose(h);
+        if (file_exists(cand)) { wcsncpy(out, cand, cap - 1); out[cap - 1] = 0; return 1; }
+    }
+    out[0] = 0;
+    return 0;
 }
 
 int WINAPI WinMain(HINSTANCE h, HINSTANCE p, LPSTR cmdline, int show) {
@@ -172,13 +208,20 @@ int WINAPI WinMain(HINSTANCE h, HINSTANCE p, LPSTR cmdline, int show) {
     int rc = extract_zip(zip_path, dir);
     DeleteFileW(zip_path);
 
-    _snwprintf(start_ps1, MAX_PATH - 1, L"%s\\start.ps1", dir);
-    start_ps1[MAX_PATH - 1] = 0;
-    if (rc != 0 || !file_exists(start_ps1)) {
-        log_line((const wchar_t *)u"распаковка не удалась");
-        error_box((const wchar_t *)u"Не удалось распаковать студию. Подробности — в файле youtube-studio-setup.log (папка TEMP). "
-                                 u"Попробуйте архив YouTube-Studio-*.zip: распакуйте и запустите «Запуск ПО.bat».");
-        return 1;
+    /* start.ps1 может лежать и в корне папки установки, и в подпапке YouTube-Studio/
+       (если внутрь установщика попал архив с верхней папкой) — ищем оба варианта */
+    int found = find_start_ps1(start_ps1, MAX_PATH, dir);
+    if (!found || rc != 0) {
+        wchar_t msg[1024];
+        _snwprintf(msg, 1023, L"распаковка не удалась: код %d, папка %s, start.ps1 найден: %s (%s)",
+                   rc, dir, found ? L"да" : L"нет", found ? start_ps1 : L"—");
+        msg[1023] = 0;
+        log_line(msg);
+        if (!found) {
+            error_box((const wchar_t *)u"Не удалось распаковать студию. Подробности — в файле youtube-studio-setup.log (папка TEMP). "
+                                     u"Попробуйте архив YouTube-Studio-*.zip: распакуйте и запустите «Запуск ПО.bat».");
+            return 1;
+        }
     }
 
     /* запускаем start.ps1: он показывает окно, ставит Python и открывает окно установки */

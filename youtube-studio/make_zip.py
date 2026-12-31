@@ -52,17 +52,20 @@ Python ставить не обязательно: двойной клик по 
 """
 
 
-def build_zip(studio_dir: Path, setup_exe: Path | None = None) -> bytes:
+def build_zip(studio_dir: Path, setup_exe: Path | None = None, flat: bool = False) -> bytes:
     """Байты архива (детерминированные).
 
     setup_exe — если указан, кладём установщик YouTubeStudio-Setup.exe внутрь архива
     (он собирается из архива БЕЗ себя, поэтому рекурсии нет).
+    flat — файлы без папки YouTube-Studio/ верхнего уровня. Такой архив кладётся
+    внутрь установщика: он распаковывает его прямо в папку установки, поэтому
+    start.ps1 оказывается рядом с ней, а не в лишнем подкаталоге.
     """
     studio_dir = Path(studio_dir)
     files: list[tuple[str, bytes]] = []
 
     def add(rel: str, data: bytes) -> None:
-        files.append((f"{TOP}/{rel}", data))
+        files.append((rel if flat else f"{TOP}/{rel}", data))
 
     # файл запуска с русским именем + те же файлы с латинскими именами
     bat = (studio_dir / "start.bat").read_bytes()
@@ -87,12 +90,13 @@ def build_zip(studio_dir: Path, setup_exe: Path | None = None) -> bytes:
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        # папка верхнего уровня отдельной записью — как это делают виндовые архиваторы;
-        # без неё старые распаковщики Windows иногда ругаются «сжатая папка недействительна»
-        d = zipfile.ZipInfo(TOP + "/", date_time=FIXED_TIME)
-        d.create_system = 0          # FAT, как у Windows
-        d.external_attr = 0x10       # атрибут «каталог» (DOS)
-        z.writestr(d, b"")
+        if not flat:
+            # папка верхнего уровня отдельной записью — как это делают виндовые архиваторы;
+            # без неё старые распаковщики Windows иногда ругаются «сжатая папка недействительна»
+            d = zipfile.ZipInfo(TOP + "/", date_time=FIXED_TIME)
+            d.create_system = 0          # FAT, как у Windows
+            d.external_attr = 0x10       # атрибут «каталог» (DOS)
+            z.writestr(d, b"")
         for name, data in files:
             info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
@@ -111,8 +115,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--studio", default=str(ROOT), help="папка youtube-studio")
     ap.add_argument("--out", default=str(OUT_DEFAULT), help="куда положить zip")
     ap.add_argument("--with-setup", default="", help="положить внутрь архива собранный YouTubeStudio-Setup.exe")
+    ap.add_argument("--flat", action="store_true", help="без папки YouTube-Studio/ (для установщика)")
     a = ap.parse_args(argv)
-    data = build_zip(Path(a.studio), Path(a.with_setup) if a.with_setup else None)
+    data = build_zip(Path(a.studio), Path(a.with_setup) if a.with_setup else None, flat=a.flat)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)

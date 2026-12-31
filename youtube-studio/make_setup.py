@@ -97,8 +97,10 @@ def main(argv: list[str] | None = None) -> int:
         payload = Path(a.zip).read_bytes()
         zip_name = Path(a.zip).name
     else:
-        payload = make_zip.build_zip(studio)
-        zip_name = f"YouTube-Studio-{_version()}.zip"
+        # ПЛОСКИЙ архив: установщик распаковывает его прямо в папку установки,
+        # поэтому start.ps1 должен лежать в корне, а не в YouTube-Studio/
+        payload = make_zip.build_zip(studio, flat=True)
+        zip_name = f"YouTube-Studio-{_version()}.zip (плоский, без верхней папки)"
 
     stub = Path(a.stub) if a.stub else ROOT / "build" / "setup_stub.exe"
     if not stub.is_file() and not a.no_build_stub:

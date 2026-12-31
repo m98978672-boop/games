@@ -85,6 +85,30 @@ class TestSetupExe(unittest.TestCase):
         self.assertIn("tar.exe", src, "распаковка zip без внешних библиотек")
         self.assertIn("start.ps1", src)
 
+    def test_stub_finds_launcher_in_subfolder(self):
+        """Установщик не должен падать с «Не удалось распаковать студию», если архив
+        распаковался в подпапку (YouTube-Studio/). Именно на этом он падал в 1.0.7."""
+        src = (ROOT / "setup_stub.c").read_text(encoding="utf-8")
+        self.assertIn("find_start_ps1", src, "поиск start.ps1 должен быть отдельной функцией")
+        self.assertIn("YouTube-Studio", src, "проверяется и подпапка YouTube-Studio")
+        self.assertIn("FindFirstFileW", src, "и перебор подпапок верхнего уровня")
+
+    def test_installer_payload_is_flat(self):
+        """Внутри exe архив должен быть плоским: start.ps1 в корне, без YouTube-Studio/.
+        Иначе установщик распаковывает его в Programs\YouTubeStudio\YouTube-Studio\ и
+        не находит лаунчер."""
+        with tempfile.TemporaryDirectory() as td:
+            stub = self._stub(td)
+            out = Path(td) / "setup.exe"
+            make_setup.build_exe(stub, make_zip.build_zip(ROOT, flat=True), out)
+            data, _, _ = make_setup.read_payload(out)
+            names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+            self.assertIn("start.ps1", names)
+            self.assertIn("youtube_studio/gui.py", names)
+            self.assertFalse(any(n.startswith("YouTube-Studio/") for n in names),
+                             "в установщике не должно быть верхней папки YouTube-Studio/")
+            self.assertNotIn("YouTube-Studio/", names)
+
 
 if __name__ == "__main__":
     unittest.main()
