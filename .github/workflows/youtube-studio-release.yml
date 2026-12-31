@@ -37,12 +37,21 @@ jobs:
 
       - name: Версия и сборка
         run: |
-          VER=$(python -c "import re,pathlib;t=pathlib.Path('youtube-studio/youtube_studio/__init__.py').read_text();print(re.search(r'__version__\s*=\s*[\'\"]([^\'\"]+)',t).group(1))")
+          VER=$(python - <<'PY'
+          import re, pathlib
+          t = pathlib.Path("youtube-studio/youtube_studio/__init__.py").read_text(encoding="utf-8")
+          print(re.search(r'__version__\s*=\s*["\']([^"\']+)', t).group(1))
+          PY
+          )
+          TAG="yt-studio-v$VER"
+          ZIP="YouTube-Studio-$VER.zip"
           echo "VER=$VER" >> "$GITHUB_ENV"
-          echo "TAG=yt-studio-v$VER" >> "$GITHUB_ENV"
-          echo "ZIP=YouTube-Studio-$VER.zip" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "ZIP=$ZIP" >> "$GITHUB_ENV"
+          echo "версия $VER → $TAG / $ZIP"
           python youtube-studio/make_zip.py --studio youtube-studio --out "$ZIP"
           python youtube-studio/make_single_file.py --studio youtube-studio --out YouTubeStudio.bat
+          ls -l "$ZIP" YouTubeStudio.bat
 
       - name: Проверить архив
         run: |
