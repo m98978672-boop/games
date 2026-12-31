@@ -65,12 +65,28 @@ def piper_hf_path(voice: str) -> str:
     return f"{lang.split('_')[0]}/{lang}/{speaker}/{quality}/{voice}"
 
 
-def _fetch(url: str, dest: Path, timeout: float = PIPER_TIMEOUT_S) -> None:
+def _fetch(url: str, dest: Path, timeout: float = PIPER_TIMEOUT_S, on_progress: Any = None) -> None:
     """Скачать файл в dest (через .part, чтобы недокачанный не остался моделью)."""
     tmp = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers={"User-Agent": "youtube-studio"})
+    done = 0
     with urllib.request.urlopen(req, timeout=timeout) as resp, open(tmp, "wb") as fh:
-        shutil.copyfileobj(resp, fh, 1 << 20)
+        total = 0
+        try:
+            total = int(resp.headers.get("Content-Length") or 0)
+        except Exception:  # noqa: BLE001
+            total = 0
+        while True:
+            chunk = resp.read(1 << 20)
+            if not chunk:
+                break
+            fh.write(chunk)
+            done += len(chunk)
+            if on_progress is not None:
+                try:
+                    on_progress(done, total)
+                except Exception:  # noqa: BLE001 — прогресс не должен ломать скачивание
+                    pass
     tmp.replace(dest)
 
 
@@ -103,7 +119,7 @@ def _extract_from_archive(blob: Path, voice: str, tts_dir: Path) -> bool:
     return got_model and got_cfg
 
 
-def download_piper_voice(voice: str, tts_dir: Path) -> str:
+def download_piper_voice(voice: str, tts_dir: Path, on_progress: Any = None) -> str:
     """Скачать русский голос Piper и вернуть имя сработавшего источника.
 
     Порядок: huggingface.co → hf-mirror.com → архив GitHub (sherpa-onnx).
@@ -120,7 +136,7 @@ def download_piper_voice(voice: str, tts_dir: Path) -> str:
     if rel:
         for host in PIPER_HF_HOSTS:
             try:
-                _fetch(f"{host}{rel}.onnx", model)
+                _fetch(f"{host}{rel}.onnx", model, on_progress=on_progress)
                 _fetch(f"{host}{rel}.onnx.json", cfg)
                 return host.split("/")[2]
             except Exception as exc:  # noqa: BLE001 — пробуем следующее зеркало
@@ -134,7 +150,7 @@ def download_piper_voice(voice: str, tts_dir: Path) -> str:
     url = PIPER_GITHUB_ARCHIVE.format(voice=voice)
     blob = tts_dir / f"vits-piper-{voice}.tar.bz2"
     try:
-        _fetch(url, blob, timeout=30.0)
+        _fetch(url, blob, timeout=30.0, on_progress=on_progress)
         if _extract_from_archive(blob, voice, tts_dir):
             return "github.com (sherpa-onnx)"
         errors.append("github.com: в архиве не нашлось файлов голоса")

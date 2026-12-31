@@ -42,7 +42,7 @@ class TestMirrors(unittest.TestCase):
             d = Path(td)
             voice = "ru_RU-irina-medium"
 
-            def fake_fetch(url, dest, timeout=None):
+            def fake_fetch(url, dest, timeout=None, on_progress=None):
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(b"DATA")
 
@@ -60,7 +60,7 @@ class TestMirrors(unittest.TestCase):
             voice = "ru_RU-denis-medium"
             calls: list[str] = []
 
-            def fake_fetch(url, dest, timeout=None):
+            def fake_fetch(url, dest, timeout=None, on_progress=None):
                 calls.append(url)
                 if "huggingface.co" in url:
                     raise OSError("HTTP Error 403: blocked")
@@ -83,7 +83,7 @@ class TestMirrors(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
 
-            def fake_fetch(url, dest, timeout=None):
+            def fake_fetch(url, dest, timeout=None, on_progress=None):
                 raise OSError(f"нет сети: {url}")
 
             with mock.patch.object(tts, "_fetch", side_effect=fake_fetch):
@@ -103,6 +103,37 @@ class TestMirrors(unittest.TestCase):
             self.assertTrue(tts._extract_from_archive(blob, "ru_RU-dmitri-medium", d))
             self.assertEqual((d / "ru_RU-dmitri-medium.onnx").read_bytes(), b"MODEL-BYTES")
             self.assertTrue((d / "ru_RU-dmitri-medium.onnx.json").is_file())
+
+    def test_bootstrap_uses_mirrors(self):
+        """Окно установки тоже качает голоса с зеркал, а не только с huggingface.co."""
+        from youtube_studio import bootstrap
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            voice = "ru_RU-irina-medium"
+            events: list[dict] = []
+
+            def fake_download(voice_name, tts_dir, on_progress=None):
+                tts_dir = Path(tts_dir)
+                (tts_dir / f"{voice_name}.onnx").write_bytes(b"M" * 10)
+                (tts_dir / f"{voice_name}.onnx.json").write_bytes(b"{}")
+                if on_progress:
+                    on_progress(10, 10)
+                return "github.com (sherpa-onnx)"
+
+            with mock.patch.object(tts, "download_piper_voice", side_effect=fake_download):
+                rep = bootstrap.piper_voices(d, want=(voice,), network=True, on_event=events.append)
+            self.assertEqual(len(rep), 1)
+            self.assertIn("github.com (sherpa-onnx)", rep[0]["status"])
+            self.assertTrue(any(e.get("kind") == "progress" for e in events))
+            # повторный вызов — уже установлен, в сеть не лезем
+            with mock.patch.object(tts, "download_piper_voice", side_effect=AssertionError("не должен звать")):
+                rep2 = bootstrap.piper_voices(d, want=(voice,), network=True)
+            self.assertEqual(rep2[0]["status"], "уже установлен")
+
+        src = (ROOT / "youtube_studio" / "bootstrap.py").read_text(encoding="utf-8")
+        self.assertIn("download_piper_voice", src)
+        self.assertNotIn("huggingface.co/rhasspy/piper-voices", src)
 
     def test_detect_piper_uses_mirrors(self):
         src = (ROOT / "youtube_studio" / "tts.py").read_text(encoding="utf-8")

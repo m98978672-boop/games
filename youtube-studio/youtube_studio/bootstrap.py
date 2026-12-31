@@ -24,7 +24,6 @@ from typing import Any
 
 MIN_PYTHON = (3, 10)
 PIPER_VOICES = ("ru_RU-irina-medium", "ru_RU-denis-medium", "ru_RU-dmitri-medium", "ru_RU-ruslan-medium")
-PIPER_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU"
 
 
 def _emit(on_event: Any, event: dict[str, Any]) -> None:
@@ -226,9 +225,6 @@ def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: b
     tts_dir.mkdir(parents=True, exist_ok=True)
     report: list[dict[str, Any]] = []
     for voice in (want or PIPER_VOICES):
-        parts = voice.split("-")  # ru_RU-irina-medium → ru_RU / irina / medium
-        lang_code = parts[0] if parts else "ru_RU"
-        speaker = parts[1] if len(parts) > 1 else "irina"
         model = tts_dir / f"{voice}.onnx"
         conf = tts_dir / f"{voice}.onnx.json"
         item: dict[str, Any] = {"voice": voice, "model": str(model), "config": str(conf), "size": 0, "status": ""}
@@ -245,8 +241,6 @@ def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: b
                              "detail": f"{voice} — пропущен (офлайн)"})
             report.append(item)
             continue
-        size_part = parts[2] if len(parts) > 2 else "medium"
-        base = f"{PIPER_BASE}/{lang_code}/{speaker}/{size_part}/{voice}"
         _emit(on_event, {"kind": "stage", "key": "piper", "status": "run", "detail": f"качаю {voice} …"})
 
         def _prog(done: int, total: int | None, _voice: str = voice) -> None:
@@ -254,14 +248,18 @@ def piper_voices(data_dir: Path, want: tuple[str, ...] | None = None, network: b
 
         try:
             t0 = time.time()
-            _download(f"{base}.onnx", model, timeout=timeout, on_progress=_prog)
-            _download(f"{base}.onnx.json", conf, timeout=timeout, on_progress=_prog)
+            # Голос качается по цепочке зеркал (huggingface → hf-mirror → github),
+            # потому что huggingface.co без VPN не открывается.
+            from .tts import download_piper_voice
+
+            source = download_piper_voice(voice, tts_dir, on_progress=_prog)
             item["size"] = model.stat().st_size + conf.stat().st_size
-            item["status"] = f"скачан за {time.time() - t0:.0f} с"
+            item["status"] = f"скачан с {source} за {time.time() - t0:.0f} с"
             _emit(on_event, {"kind": "stage", "key": "piper", "status": "ok",
                              "detail": f"{voice} — {item['status']} ({human_size(item['size'])})"})
         except Exception as exc:  # noqa: BLE001
-            item["status"] = f"не скачан ({exc.__class__.__name__})"
+            reason = str(exc)[:160] or exc.__class__.__name__
+            item["status"] = f"не скачан ({reason})"
             _emit(on_event, {"kind": "stage", "key": "piper", "status": "fail",
                              "detail": f"{voice} — {item['status']}"})
         report.append(item)
