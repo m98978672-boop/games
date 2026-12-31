@@ -42,6 +42,22 @@ class TestZip(unittest.TestCase):
     def test_zip_is_deterministic(self):
         self.assertEqual(make_zip.build_zip(ROOT), make_zip.build_zip(ROOT))
 
+    def test_zip_is_windows_friendly(self):
+        """Архив должен открываться Проводником Windows: запись папки, FAT-атрибуты, без zip64."""
+        data = make_zip.build_zip(ROOT)
+        z = zipfile.ZipFile(io.BytesIO(data))
+        names = z.namelist()
+        self.assertEqual(names[0], "YouTube-Studio/", "первой должна идти запись папки")
+        for zi in z.infolist():
+            self.assertEqual(len(zi.extra), 0, "лишние поля ломают старые распаковщики")
+            self.assertFalse(zi.flag_bits & 0x08, "не должно быть data descriptor")
+        self.assertNotIn(b"PK\x06\x06", data, "zip64 не нужен для 0.5 МБ")
+        self.assertEqual(z.getinfo("YouTube-Studio/start.bat").create_system, 0)
+        self.assertEqual(z.getinfo("YouTube-Studio/start.bat").external_attr, 0x20)
+        sh = z.getinfo("YouTube-Studio/start.sh")
+        self.assertEqual(sh.create_system, 3)
+        self.assertEqual(sh.external_attr >> 16, 0o755)
+
     def test_zip_can_carry_the_installer(self):
         """В архиве должен лежать и установщик: «в зипке нет установщика» — жалоба пользователя."""
         import tempfile

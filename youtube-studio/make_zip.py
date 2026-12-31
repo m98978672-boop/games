@@ -87,10 +87,21 @@ def build_zip(studio_dir: Path, setup_exe: Path | None = None) -> bytes:
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        # папка верхнего уровня отдельной записью — как это делают виндовые архиваторы;
+        # без неё старые распаковщики Windows иногда ругаются «сжатая папка недействительна»
+        d = zipfile.ZipInfo(TOP + "/", date_time=FIXED_TIME)
+        d.create_system = 0          # FAT, как у Windows
+        d.external_attr = 0x10       # атрибут «каталог» (DOS)
+        z.writestr(d, b"")
         for name, data in files:
             info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
+            if name.endswith(".sh"):
+                info.create_system = 3            # unix: нужен бит «исполняемый»
+                info.external_attr = 0o755 << 16
+            else:
+                info.create_system = 0            # FAT: обычный файл, атрибут «архивный»
+                info.external_attr = 0x20
             z.writestr(info, data)
     return buf.getvalue()
 
