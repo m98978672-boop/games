@@ -154,9 +154,21 @@ def create_app(ctx: PanelContext):
             if path.startswith("/api/"):
                 return JSONResponse({"error": "нужен ключ доступа (?k=… из терминала или QR)"}, status_code=401)
             return HTMLResponse(
-                "<meta charset='utf-8'><body style='background:#0b0e14;color:#e5e7eb;font-family:system-ui;padding:32px'>"
-                "<h2>YouTube Studio</h2><p>Нужен ключ доступа. Откройте ссылку с ключом из терминала или отсканируйте QR-код.</p>"
-                "<p style='color:#9ca3af'>Ключ лежит в файле: <code>youtube-studio/data/panel_token.txt</code></p></body>",
+                "<meta charset='utf-8'><title>YouTube Studio — нужен ключ</title>"
+                "<body style='background:#0b0e14;color:#e5e7eb;font-family:system-ui;padding:32px;max-width:760px'>"
+                "<h2>Нужен ключ доступа</h2>"
+                "<p>Это <b>не Google</b> и не YouTube. Это пароль самой панели студии — "
+                "чтобы никто чужой не мог ею управлять.</p>"
+                "<p>Открой панель правильно — одним из двух способов:</p>"
+                "<ol><li>В окне студии нажми <b>«Открыть в браузере»</b> — откроется уже с ключом.</li>"
+                "<li>Или вставь ключ сюда:</li></ol>"
+                "<input id='k' placeholder='вставь ключ из файла panel_token.txt' "
+                "style='width:100%;box-sizing:border-box;padding:10px;font-size:14px'>"
+                "<button onclick=\"go()\" style=\"margin-top:8px;padding:10px 18px;font-size:14px\">Открыть панель</button>"
+                "<p style='color:#9ca3af'>Ключ лежит в файле <code>youtube-studio/data/panel_token.txt</code> "
+                "(в окне установки он показан в ссылке, а также на экране в виде QR-кода).</p>"
+                "<script>function go(){var v=document.getElementById('k').value.trim();"
+                "if(v){location.search='?k='+encodeURIComponent(v);}}</script></body>",
                 status_code=401,
             )
         response = await call_next(request)

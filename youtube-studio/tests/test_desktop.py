@@ -143,7 +143,7 @@ class TestDesktopLogic(unittest.TestCase):
         self._saved = {k: sys.modules.get(k) for k in ("tkinter", "tkinter.ttk")}
         tk_mod = types.ModuleType("tkinter")
         for name in ("Tk", "Frame", "Label", "Text", "Listbox", "Scrollbar", "Entry", "Button",
-                     "StringVar", "BooleanVar", "IntVar"):
+                     "Toplevel", "StringVar", "BooleanVar", "IntVar"):
             setattr(tk_mod, name, _FakeWidget)
         ttk_mod = types.ModuleType("tkinter.ttk")
         for name in ("Style", "Notebook", "Frame", "Label", "Button", "Entry", "Checkbutton", "Progressbar",
@@ -172,6 +172,18 @@ class TestDesktopLogic(unittest.TestCase):
             "last_event_id": 1,
         }
         return desktop.App(_FakeWidget(), _FakePanel(payload), desktop.DEFAULT_DATA_DIR, 8780)
+
+    def test_wizard_has_four_steps_and_hint(self):
+        app = self._app()
+        app._yt_wizard()
+        self.assertEqual(set(app._yt_wizard_ui), {"s1", "s2", "s3", "s4", "hint"})
+        app._yt_wizard_show(True, {"secrets": {"found": False}, "redirect_uris": ["http://localhost:8780/oauth2callback"]}, {"connected": False})
+        self.assertTrue(app._yt_wizard_ui["hint"].kw["text"].startswith("Сейчас: Шаг 2–3"))
+        app._yt_wizard_show(True, {"secrets": {"found": True}}, {"connected": True})
+        self.assertIn("Готово", app._yt_wizard_ui["hint"].kw["text"])
+        self.assertEqual(app._yt_wizard_ui["s1"].kw["text"], "готово")
+        app._yt_wizard_close()
+        self.assertIsNone(app._yt_wizard_win)
 
     def test_builds_and_applies_state(self):
         app = self._app()

@@ -383,8 +383,10 @@ class App:
         self.lbl_yt_hint.pack(fill="x", padx=12, pady=(0, 8))
         btns = tk.Frame(tab, bg=BG)
         btns.pack(fill="x", padx=12)
+        ttk.Button(btns, text="Мастер: подключить по шагам", style="Acc.TButton",
+                   command=self._yt_wizard).pack(side="left")
         ttk.Button(btns, text="Подключить на компьютере", style="Acc.TButton",
-                   command=lambda: self._yt_connect("localhost")).pack(side="left")
+                   command=lambda: self._yt_connect("localhost")).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Подключить с телефона (QR)", command=lambda: self._yt_connect("lan")).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Открыть ссылку", style="Link.TButton", command=self._yt_open).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Скопировать ссылку", style="Link.TButton", command=self._yt_copy).pack(side="left", padx=(8, 0))
@@ -1023,6 +1025,202 @@ class App:
             if self._yt_host != "localhost":
                 lines += ["", "QR ДЛЯ ТЕЛЕФОНА:", _ascii_qr(self.yt_url)]
         self._set_readonly(self.txt_yt, "\n".join(lines))
+
+    # ---------- мастер подключения YouTube: 4 шага, крупно, с живым статусом
+    def _yt_wizard(self) -> None:
+        """Открывает окно-мастер: что делать прямо сейчас, по шагам."""
+        tk, ttk = self.tk, self.ttk
+        win = getattr(self, "_yt_wizard_win", None)
+        if win is not None:
+            try:
+                win.deiconify()
+                win.lift()
+                return
+            except Exception:  # noqa: BLE001
+                pass
+        win = tk.Toplevel(self.root)
+        self._yt_wizard_win = win
+        self._yt_wizard_ui: dict[str, Any] = {}
+        try:
+            win.title("YouTube: подключение за 4 шага")
+            win.geometry("860x700")
+            win.configure(bg=BG)
+        except Exception:  # noqa: BLE001
+            pass
+
+        tk.Label(win, text="Подключение YouTube — 4 шага", bg=BG, fg=TXT,
+                 font=("Segoe UI", 16, "bold"), anchor="w").pack(fill="x", padx=18, pady=(14, 2))
+        tk.Label(win, text="Google пускает к YouTube только программы со своим ключом клиента. "
+                           "Ключ бесплатный, делается один раз, без карты и без VPN.",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 10), anchor="w", justify="left",
+                 wraplength=800).pack(fill="x", padx=18, pady=(0, 10))
+
+        def step(num: str, title: str, desc: str, buttons: list[tuple[str, Any, str]]) -> tk.Label:
+            box = tk.Frame(win, bg=BG)
+            box.pack(fill="x", padx=18, pady=(0, 10))
+            tk.Label(box, text=num, bg=BG, fg=ACC, font=("Segoe UI", 22, "bold"),
+                     width=2).pack(side="left", anchor="n")
+            col = tk.Frame(box, bg=BG)
+            col.pack(side="left", fill="x", expand=True)
+            head = tk.Frame(col, bg=BG)
+            head.pack(fill="x")
+            tk.Label(head, text=title, bg=BG, fg=TXT, font=("Segoe UI", 12, "bold"),
+                     anchor="w").pack(side="left")
+            status = tk.Label(head, text="…", bg=BG, fg=MUTED, font=("Segoe UI", 10, "bold"),
+                              anchor="e")
+            status.pack(side="right")
+            tk.Label(col, text=desc, bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w",
+                     justify="left", wraplength=700).pack(fill="x", pady=(2, 6))
+            row = tk.Frame(col, bg=BG)
+            row.pack(fill="x")
+            for text, cmd, style in buttons:
+                ttk.Button(row, text=text, style=style, command=cmd).pack(side="left", padx=(0, 6))
+            return status
+
+        self._yt_wizard_ui["s1"] = step("1", "Запустите студию",
+                                     "Она уже работает, если в окне написано «студия запущена». "
+                                     "Нужна, чтобы появились адрес для входа и QR-код.",
+                                     [("Открыть панель в браузере", self._open_browser, "Link.TButton"),
+                                      ("Запустить студию", self.start_studio, "TButton")])
+        self._yt_wizard_ui["s2"] = step("2", "Создайте бесплатный ключ Google (один раз)",
+                                     "Кнопка откроет Google Cloud Console. Там: «Создать учётные данные» → "
+                                     "«Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать».",
+                                     [("Открыть Google Cloud Console", self._yt_console, "Acc.TButton"),
+                                      ("Скопировать адреса для Google", self._yt_copy_redirects, "TButton")])
+        self._yt_wizard_ui["s3"] = step("3", "Скачайте JSON и отдайте его студии",
+                                     "Google покажет JSON и предложит скачать — скачай в «Загрузки». "
+                                     "Потом нажми первую кнопку: студия сама найдёт файл и положит куда надо.",
+                                     [("Взять JSON из «Загрузок»", self._yt_take_downloads, "Acc.TButton"),
+                                      ("Выбрать файл…", self._yt_pick_file, "TButton"),
+                                      ("Вставить JSON из буфера", self._yt_paste_json, "TButton")])
+        self._yt_wizard_ui["s4"] = step("4", "Подключите канал с телефона",
+                                     "Нажми кнопку: студия покажет QR-код. Отсканируй его телефоном, "
+                                     "войди в Google под владельцем канала и нажми «Разрешить». "
+                                     "Телефон и компьютер должны быть в одной Wi-Fi.",
+                                     [("Подключить с телефона (QR)", lambda: self._yt_connect("lan"), "Acc.TButton"),
+                                      ("Подключить на компьютере", lambda: self._yt_connect("localhost"), "TButton"),
+                                      ("Открыть ссылку", self._yt_open, "Link.TButton")])
+
+        self._yt_wizard_ui["hint"] = tk.Label(win, text="", bg=BG, fg=TXT, font=("Segoe UI", 11, "bold"),
+                                           anchor="w", justify="left", wraplength=800)
+        self._yt_wizard_ui["hint"].pack(fill="x", padx=18, pady=(4, 6))
+        tk.Label(win, text="Если телефон не достучался до компьютера — вставь адрес из его адресной "
+                           "строки во вкладке YouTube, поле «Адрес от Google», и нажми «Завершить вход по коду».",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w", justify="left",
+                 wraplength=800).pack(fill="x", padx=18, pady=(0, 6))
+        bottom = tk.Frame(win, bg=BG)
+        bottom.pack(fill="x", padx=18, pady=(0, 12))
+        ttk.Button(bottom, text="Проверить ещё раз", style="Link.TButton",
+                   command=self._yt_wizard_tick).pack(side="left")
+        ttk.Button(bottom, text="Закрыть", command=self._yt_wizard_close).pack(side="right")
+        self._yt_wizard_tick()
+
+    def _yt_wizard_close(self) -> None:
+        win = getattr(self, "_yt_wizard_win", None)
+        self._yt_wizard_win = None
+        self._yt_wizard_ui = {}
+        try:
+            if win is not None:
+                win.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _yt_wizard_tick(self) -> None:
+        """Раз в 1.5 с обновляет статусы шагов (в фоне, чтобы окно не подвисало)."""
+        win = getattr(self, "_yt_wizard_win", None)
+        if win is None or not getattr(self, "_yt_wizard_ui", None):
+            return
+        try:
+            if win.winfo_exists() is False:  # окно закрыли
+                self._yt_wizard_win = None
+                self._yt_wizard_ui = {}
+                return
+        except Exception:  # noqa: BLE001
+            self._yt_wizard_win = None
+            self._yt_wizard_ui = {}
+            return
+
+        def work() -> None:
+            try:
+                alive = bool(self.panel.alive())
+            except Exception:  # noqa: BLE001
+                alive = False
+            try:
+                guide = self.panel.get("/api/youtube/guide")
+            except Exception:  # noqa: BLE001
+                guide = {}
+            try:
+                st = self.panel.get("/api/youtube/status")
+            except Exception:  # noqa: BLE001
+                st = {}
+            st = (st or {}).get("status") if isinstance(st, dict) else {}
+            self.root.after(0, self._yt_wizard_show, alive,
+                            guide if isinstance(guide, dict) else {}, st if isinstance(st, dict) else {})
+
+        self._bg(work)
+        try:
+            self.root.after(1500, self._yt_wizard_tick)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _yt_wizard_show(self, alive: bool, guide: dict[str, Any], st: dict[str, Any]) -> None:
+        w = getattr(self, "_yt_wizard_ui", None) or {}
+        if not w:
+            return
+        secrets = guide.get("secrets") or {}
+        has_secret = bool(secrets.get("found"))
+        connected = bool(st.get("connected"))
+        rows = [
+            ("s1", "готово" if alive else "студия не запущена", OK if alive else WARN),
+            ("s2", "ключ уже есть" if has_secret else "нужно один раз", OK if has_secret else WARN),
+            ("s3", "файл на месте" if has_secret else "жду файл", OK if has_secret else WARN),
+            ("s4", "подключено" if connected else "не подключено", OK if connected else WARN),
+        ]
+        for key, text, color in rows:
+            lbl = w.get(key)
+            if lbl is None:
+                continue
+            try:
+                lbl.configure(text=text, fg=color)
+            except Exception:  # noqa: BLE001
+                pass
+        if connected:
+            hint = "Готово: канал подключён. Можно публиковать."
+        elif has_secret:
+            hint = "Шаг 3: нажми «Подключить с телефона (QR)» и отсканируй код телефоном."
+        elif alive:
+            hint = "Шаг 2–3: создай ключ в Google, скачай JSON и нажми «Взять JSON из «Загрузок»»."
+        else:
+            hint = "Шаг 1: нажми «Запустить студию»."
+        lbl = w.get("hint")
+        if lbl is not None:
+            try:
+                lbl.configure(text="Сейчас: " + hint)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _yt_copy_redirects(self) -> None:
+        """Копирует в буфер адреса, которые надо вписать в Google («URI перенаправления»)."""
+        guide = self._yt_guide or {}
+        uris = guide.get("redirect_uris") or []
+        if not uris:
+            def work() -> None:
+                try:
+                    g = self.panel.get("/api/youtube/guide") or {}
+                except Exception as exc:  # noqa: BLE001
+                    self.root.after(0, self._log, f"адреса для Google: {exc}", "err")
+                    return
+                self._yt_guide = g if isinstance(g, dict) else {}
+                self.root.after(0, self._yt_copy_redirects)
+
+            self._bg(work)
+            return
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append("\n".join(uris))
+            self._log("адреса для Google скопированы: " + " | ".join(uris), "ok")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не скопировать адреса: {exc}", "err")
 
     # ---------- client_secret.json: из «Загрузок», из файла или из буфера
     def _yt_take_downloads(self) -> None:

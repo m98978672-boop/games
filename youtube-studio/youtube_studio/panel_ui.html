@@ -539,7 +539,14 @@ function ytCardHtml(yt) {
            <button onclick="ytConnect('lan')">📱 Подключить с телефона (QR)</button>
            <button onclick="ytAction('borrow')">Подхватить токен youtube-bot</button>`}
     </div>
-    ${!connected ? `<div id="ytGuide" class="hint"></div>
+    ${!connected ? `<div class="hint" style="margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card2)">
+      <b>Как подключить — 4 шага</b><br>
+      1. Студия уже запущена (это окно и есть она).<br>
+      2. <b>Google Cloud Console</b> → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать». Это бесплатно, один раз, без карты.<br>
+      3. Скачай JSON, который покажет Google → нажми <b>«Взять JSON из «Загрузок»»</b>.<br>
+      4. Нажми <b>«Подключить с телефона (QR)»</b>, отсканируй телефоном и войди под владельцем канала.
+    </div>
+    <div id="ytGuide" class="hint"></div>
       <div class="btnrow" style="margin-top:8px">
         <button onclick="ytTakeDownloads()">Взять JSON из «Загрузок»</button>
         <button onclick="ytPasteJson()">Вставить JSON из буфера</button>
