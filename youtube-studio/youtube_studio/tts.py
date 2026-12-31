@@ -213,6 +213,7 @@ class TTS:
         self.detail = ""
         self.speed = 1.0
         self._piper_voice = None
+        self._piper_error = ""
         self._download_attempted = False
         self._voice_note = ""
         self._espeak: dict[str, Any] | None = None
@@ -226,6 +227,7 @@ class TTS:
         self.engine = "none"
         self.voice = ""
         self.detail = ""
+        self._piper_error = ""
 
         auto_order = ["piper", "edge", "espeak"]
         if pref == "auto":
@@ -251,6 +253,8 @@ class TTS:
             self.detail = f"неизвестный движок «{pref}» — включён немой режим"
         else:
             self.detail = "ни один движок озвучки недоступен — включён немой режим (субтитры на месте)"
+        if self._piper_error and self.engine != "piper":
+            self.detail = f"{self.detail}; {self._piper_error}"
         return self.info()
 
     def _voice_name(self, table: dict[str, str], default_key: str) -> str:
@@ -290,7 +294,7 @@ class TTS:
                 source = download_piper_voice(voice, tts_dir)
                 self._voice_note = f"скачан с {source}"
             except Exception as exc:  # нет интернета/голоса — не беда
-                self.detail = f"Piper: голос {voice} не скачан ({exc})"
+                self._piper_error = f"Piper: голос {voice} не скачан ({str(exc)[:160]})"
                 return False
             if not model_path.is_file():
                 return False
