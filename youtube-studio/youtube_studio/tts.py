@@ -204,7 +204,8 @@ def _ascii_data_dir(data_dir: str) -> str:
 
 
 class TTS:
-    def __init__(self, cfg: Config, data_dir: str | os.PathLike | None = None, ffmpeg: Any = None):
+    def __init__(self, cfg: Config, data_dir: str | os.PathLike | None = None, ffmpeg: Any = None,
+                 allow_download: bool = True):
         self.cfg = cfg
         self.data_dir = Path(data_dir) if data_dir else cfg.data_dir
         self.ffmpeg = ffmpeg
@@ -212,6 +213,7 @@ class TTS:
         self.voice = ""
         self.detail = ""
         self.speed = 1.0
+        self._allow_download = bool(allow_download)
         self._piper_voice = None
         self._piper_error = ""
         self._download_attempted = False
@@ -290,7 +292,10 @@ class TTS:
         if not (model_path.is_file() and str(model_path).endswith(".onnx")):
             model_path = tts_dir / f"{voice}.onnx"
         if not model_path.is_file():
-            if self._download_attempted or str(os.getenv("STUDIO_TTS_DOWNLOAD", "1")).lower() in ("0", "false", "no"):
+            # allow_download=False — запуск студии: панель должна подняться сразу,
+            # а голос (~60 МБ) докачивается в фоне уже после старта
+            if (self._download_attempted or not self._allow_download
+                    or str(os.getenv("STUDIO_TTS_DOWNLOAD", "1")).lower() in ("0", "false", "no")):
                 return False
             self._download_attempted = True
             try:

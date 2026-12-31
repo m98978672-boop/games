@@ -24,7 +24,7 @@ from .render import Renderer
 from .sources import SteamClient
 from .state import Runtime
 from .store import Store
-from .tts import TTS
+from .tts import PIPER_VOICES, TTS
 from .util import FFmpeg, disk_free_gb, is_process_alive, lan_ip, load_env_file, resolve_font
 from .visuals import ImageFetcher
 from .youtube import YouTubeClient
@@ -139,7 +139,9 @@ def build_context(data_dir: str | os.PathLike, demo: bool = False, env_file: str
     font_regular = resolve_font(False, cfg.data_dir)
     renderer = Renderer(ffmpeg, font_bold, font_regular, cfg.data_dir)
     llm = LLM(cfg, cfg.data_dir, offline=demo)
-    tts = TTS(cfg, cfg.data_dir, ffmpeg)
+    # Голос Piper (~60 МБ) на старте не качаем: панель поднимается сразу,
+    # а докачка идёт в фоне (см. _warm_voice в cmd_run).
+    tts = TTS(cfg, cfg.data_dir, ffmpeg, allow_download=False)
     images = ImageFetcher(cfg.image_dir)
     yt = YouTubeClient(cfg, runtime, bus)
     steam = SteamClient(cfg.data_dir / "cache")
@@ -240,6 +242,37 @@ def _stop_previous(cfg: Config) -> None:
         time.sleep(0.1)
 
 
+def _warm_voice(ctx: PanelContext) -> None:
+    """Докачать русский голос Piper в фоне — уже после того, как панель поднялась.
+
+    Раньше detect() качал голос прямо при сборке контекста: панель не отвечала
+    минутами, а окно установки не дожидалось токена и писало «панель не ответила».
+    """
+    try:
+        tts = ctx.tts
+        if os.getenv("STUDIO_TTS_DOWNLOAD", "1").lower() in ("0", "false", "no"):
+            return
+        voice = str(ctx.cfg.get("tts_voice") or "").strip() or "irina"
+        target = Path(ctx.cfg.data_dir) / "tts" / f"{PIPER_VOICES.get(voice, 'ru_RU-irina-medium')}.onnx"
+        if target.is_file():
+            return
+    except Exception:  # noqa: BLE001
+        return
+
+    def work() -> None:
+        try:
+            tts._allow_download = True
+            tts._download_attempted = False
+            tts.detect()
+            ctx.runtime.set_engine("tts", _tts_name(tts), tts.engine != "none", tts.detail)
+            ctx.bus.info("озвучка", f"голос: {tts.detail}")
+            print(f"  [озвучка] {tts.detail}", flush=True)
+        except Exception as exc:  # noqa: BLE001 — фоновая докачка не должна ронять студию
+            print(f"  [озвучка] не удалось: {exc}", flush=True)
+
+    threading.Thread(target=work, name="voice-warmup", daemon=True).start()
+
+
 def _remember_port(cfg: Config, port: int) -> None:
     """Фактический порт панели — в настройки.
 
@@ -256,17 +289,20 @@ def cmd_run(args: argparse.Namespace) -> int:
     if not args.no_install:
         _bootstrap(auto=True, data_dir=args.data_dir)
     _ensure_dependencies(args.no_install)
+    # Токен создаём ДО сборки контекста: сборка может занять время (ffmpeg, шрифты),
+    # а окно установки ждёт файл data/panel_token.txt и без него открывает панель с пустым ?k=
+    token = load_or_create_token(Path(args.data_dir).resolve())
     ctx = build_context(args.data_dir, demo=args.demo)
     cfg: Config = ctx.cfg
     port = int(args.port or cfg.get("panel_port") or 8780)
     if args.port:
         cfg.set("panel_port", port)
     host = args.host or "0.0.0.0"
-    ctx.token = load_or_create_token(cfg.data_dir)
-    token = ctx.token
+    ctx.token = token
 
     _stop_previous(cfg)
     server = start_server(ctx, host=host, port=port)
+    _warm_voice(ctx)
     try:
         port = int(getattr(getattr(server, "config", None), "port", port) or port)
     except Exception:  # noqa: BLE001

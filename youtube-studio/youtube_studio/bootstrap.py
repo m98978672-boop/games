@@ -93,8 +93,10 @@ def _pip_install(project_root: Path, requirements: Path, python: str | None = No
         except Exception as exc:  # noqa: BLE001
             return False, f"{exc.__class__.__name__}: {exc}", []
     after = _installed_packages()
-    fresh = [p for p in after if p["name"] not in before]
-    return ok, out.strip()[-2000:], fresh or after
+    # _installed_packages() возвращает dict «имя → инфо», поэтому итерируемся по значениям,
+    # а не по ключам: иначе p["name"] падает с TypeError: string indices must be integers.
+    fresh = [info for name, info in after.items() if name not in before]
+    return ok, out.strip()[-2000:], fresh or list(after.values())
 
 
 def _installed_packages() -> dict[str, dict[str, Any]]:

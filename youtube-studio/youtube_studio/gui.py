@@ -766,7 +766,7 @@ class _App:
         # Студия могла занять соседний порт (если 8780 держал старый экземпляр) —
         # фактический порт она пишет в data/run_args.json.
         port = self.port
-        for _ in range(40):
+        for _ in range(60):  # до 30 с: студия пишет фактический порт в run_args.json
             try:
                 ra = json.loads((self.data_dir / "run_args.json").read_text(encoding="utf-8"))
                 if int(ra.get("port") or 0):
@@ -775,15 +775,16 @@ class _App:
             except Exception:  # noqa: BLE001
                 pass
             time.sleep(0.5)
-        token = wait_token(self.data_dir, timeout=20.0)
+        token = wait_token(self.data_dir, timeout=30.0)
         url = f"http://127.0.0.1:{port}/?k={token}"
-        ok = wait_panel(port, token, timeout=45.0)
+        ok = wait_panel(port, token, timeout=60.0)
         self._emit({"kind": "url", "url": url, "ok": ok})
         if ok:
             self._emit({"kind": "launched"})
         else:
-            self._emit({"kind": "error", "text": "панель не ответила за 45 с — нажмите «Скопировать лог» и пришлите текст, "
-                                               "либо откройте data/studio.log. Другой порт: start.bat --port 8781"})
+            self._emit({"kind": "error", "text": "панель не ответила за 60 с — нажмите «Скопировать лог» и пришлите текст, "
+                                               "либо откройте data/studio.log. Ключ панели: data/panel_token.txt. "
+                                               "Другой порт: start.bat --port 8781"})
 
 
 # ------------------------------------------------------------------ точка входа для `python -m youtube_studio gui`
