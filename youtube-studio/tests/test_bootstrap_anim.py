@@ -40,6 +40,35 @@ class TestTextNorm(unittest.TestCase):
         parts = textnorm.split_sentences("Первое. Второе! Третье?")
         self.assertEqual(len(parts), 3)
 
+    def test_fractions_read_digit_by_digit(self):
+        # Баг: «3,14» читалось как «три запятая четырнадцать», а «3,05» — как «три запятая пять»
+        # (зритель слышал другое число). Теперь дробная часть идёт по цифрам.
+        self.assertEqual(textnorm.normalize("3,14"), "три запятая один четыре")
+        self.assertEqual(textnorm.normalize("3,05"), "три запятая ноль пять")
+        self.assertEqual(textnorm.normalize("12,05%"), "двенадцать запятая ноль пять процентов")
+        self.assertEqual(textnorm.normalize("0,5"), "ноль запятая пять")
+
+    def test_fraction_with_big_unit(self):
+        # Баг: «1,25 млн» читалось как «один запятая двадцать пять миллион» — неверное склонение
+        self.assertEqual(textnorm.normalize("1,25 млн"), "один запятая два пять миллиона")
+        self.assertEqual(textnorm.normalize("2,5 млн копий"), "два запятая пять миллиона копий")
+        self.assertEqual(textnorm.normalize("5,7 млрд"), "пять запятая семь миллиарда")
+
+    def test_minus_sign_kept(self):
+        # Баг: «−3,5 °C» теряло знак минус и читалось как «три запятая пять градусов»
+        self.assertEqual(textnorm.normalize("−3,5 °C"), "минус три запятая пять градусов Цельсия")
+        self.assertEqual(textnorm.normalize("-5 градусов"), "минус пять градусов")
+        # тире-разделитель и диапазоны не должны превращаться в «минус»
+        self.assertEqual(textnorm.normalize("Итог — 2015 год"), "Итог, две тысячи пятнадцатый год")
+        self.assertEqual(textnorm.normalize("3-5 лет"), "три-пять лет")
+
+    def test_no_doubled_i_before_to_samo_podobnoe(self):
+        # Баг: «и т.п.» превращалось в «и и тому подобное»
+        out = textnorm.normalize("Т.д. и т.п., 3,5 км/ч!")
+        self.assertEqual(out, "так далее и тому подобное, три запятая пять километров в час!")
+        self.assertEqual(textnorm.normalize("и т.п."), "и тому подобное")
+        self.assertNotIn("и и ", textnorm.normalize("и т.п."))
+
 
 class TestAnimations(unittest.TestCase):
     def test_pick_deterministic(self):

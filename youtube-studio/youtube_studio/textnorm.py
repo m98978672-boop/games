@@ -30,6 +30,23 @@ _ORD_HUNDREDS = ("", "сотый", "двухсотый", "трёхсотый", "
 
 _UNIT_WORD = {"тыс": "тысяч", "млн": "миллионов", "млрд": "миллиардов"}
 
+_DIGIT_WORDS = ("ноль", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять")
+
+
+def _digit_by_digit(digits: str) -> str:
+    """Дробная часть читается по цифрам: «,14» → «запятая один четыре», «,05» → «запятая ноль пять».
+
+    Читать «3,14» как «три запятая четырнадцать» — ошибка: так 3,05 превращается в 3,5,
+    а «ноль пять» и «пять» звучат одинаково и зритель слышит другое число.
+    """
+    return " ".join(_DIGIT_WORDS[int(ch)] for ch in digits if ch.isdigit()) or "ноль"
+
+
+def _decimal(int_raw: str, frac_raw: str) -> str:
+    """«3,5» → «три запятая пять», «12,05» → «двенадцать запятая ноль пять»."""
+    whole = num2words(int(int_raw or 0))
+    return f"{whole} запятая {_digit_by_digit(frac_raw)}"
+
 # единицы измерения — только после числа (порядок важен: «млн» раньше «мл», «мл» раньше «м»)
 _UNIT_AFTER_DIGIT: list[tuple[str, str]] = [
     (r"(?<=\d)\s?км/ч", " километров в час"),
@@ -167,6 +184,9 @@ def normalize(text: str) -> str:
         return ""
     # 0) группы цифр через пробел: «2 000 000» → «2000000»
     s = re.sub(r"(?<=\d)[\s\u00a0](?=\d{3}(?!\d))", "", s)
+    # 0.5) знак «минус» прямо перед числом: «−3,5 °C» → «минус три запятая пять градусов».
+    # Тире с пробелом («Итог — 2015 год») и диапазоны («2010-2015») не трогаем.
+    s = re.sub(r"(?<![\w\d])[−–—-](?=\d)", "минус ", s)
     # 1) годы с «год/году/года/-м» → порядковое числительное
     def _year_word(m: re.Match[str]) -> str:
         y = int(m.group(1))
@@ -198,19 +218,23 @@ def normalize(text: str) -> str:
         }[unit]
         word = num2words(n, feminine=(unit == "тыс"))
         if "," in num_raw:
-            tail = num_raw.split(",", 1)[1]
-            word = f"{word} запятая {num2words(int(tail or 0))}"
+            int_raw, _, tail = num_raw.partition(",")
+            # «1,25 млн» → «один запятая два пять миллиона»: дробь — родительный единственного
+            word = _decimal(int_raw, tail)
+            return f"{word} {forms[1]}"
         return f"{word} {_plural(n, *forms)}"
 
     s = re.sub(r"(\d+(?:,\d+)?)\s?(млн|млрд|тыс[а-яё]*)\.?(?=[\s,.;]|$)", _big, s, flags=re.IGNORECASE)
     # 2) единицы измерения и проценты (пока рядом цифры)
     for pat, repl in _UNIT_AFTER_DIGIT:
         s = re.sub(pat, repl, s)
-    # 3) десятичные: 3,5 → «три запятая пять»
-    s = re.sub(r"(\d+),(\d+)", lambda m: f"{num2words(int(m.group(1)))} запятая {num2words(int(m.group(2)))}", s)
+    # 3) десятичные: 3,5 → «три запятая пять», 12,05 → «двенадцать запятая ноль пять»
+    s = re.sub(r"(\d+),(\d+)", lambda m: _decimal(m.group(1), m.group(2)), s)
     # 4) сокращения
     for pat, repl in _ABBREV:
         s = re.sub(pat, repl, s, flags=re.IGNORECASE)
+    # 4.5) «и т.п.» → «и тому подобное» (без задвоенного «и и»)
+    s = re.sub(r"\bи\s+и\s+(?=тому\b)", "и ", s, flags=re.IGNORECASE)
     # 5) остальные числа (в т.ч. годы без слова «год»)
     s = _NUM_RE.sub(lambda m: num2words(int(m.group(0))), s)
     # 6) паузы вместо тире/многоточий, лишние знаки — долой

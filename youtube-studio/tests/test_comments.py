@@ -162,3 +162,49 @@ class TestCommentWorker(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestStableCommentIds(unittest.TestCase):
+    """Баг: fallback-id комментария строился через hash() — он меняется от запуска к запуску."""
+
+    def test_fallback_id_is_deterministic(self):
+        from youtube_studio.youtube import fallback_comment_id
+
+        a = fallback_comment_id("thread-1", "Зритель", "Отличное видео!")
+        b = fallback_comment_id("thread-1", "Зритель", "Отличное видео!")
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, fallback_comment_id("thread-1", "Зритель", "Другой текст"))
+        self.assertNotEqual(a, fallback_comment_id("thread-2", "Зритель", "Отличное видео!"))
+
+    def test_fallback_id_stable_across_processes(self):
+        """hash() в Python рандомизируется (PYTHONHASHSEED) — id должен быть одинаковым в разных процессах."""
+        import os
+        import subprocess
+
+        code = (
+            "import sys; sys.path.insert(0, r'%s');"
+            "from youtube_studio.youtube import fallback_comment_id as f;"
+            "print(f('thread-1', 'Зритель', 'Отличное видео!'))" % ROOT
+        )
+        outs = set()
+        for seed in ("0", "1", "12345"):
+            env = dict(os.environ, PYTHONHASHSEED=seed)
+            proc = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            outs.add(proc.stdout.strip())
+        self.assertEqual(len(outs), 1, outs)
+
+    def test_comment_added_twice_not_duplicated_in_db(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Config(Path(td))
+            store = Store(cfg.db_path)
+            bus = LogBus(store)
+            runtime = Runtime()
+            worker = CommentWorker(cfg, store, bus, runtime, FakeYT(), LLM(cfg, offline=True))
+            cid = "thread-1:Зритель:12345"
+            c = _comment(cid, "Классное видео, спасибо!")
+            first = store.add_comment(cid, c["video_id"], c["video_title"], c["author"], c["text"],
+                                      c["published_at"], c["like_count"])
+            second = store.add_comment(cid, c["video_id"], c["video_title"], c["author"], c["text"],
+                                       c["published_at"], c["like_count"])
+            self.assertEqual(first, second)
+            self.assertEqual(len(store.list_comments()), 1)

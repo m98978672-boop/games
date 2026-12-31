@@ -199,6 +199,9 @@ def apply_zip(zip_path: str | os.PathLike, app_dir: str | os.PathLike | None = N
                 parts = parts[1:]
             if not parts or parts[0] in SKIP_TOP:
                 continue
+            # защита от «zip slip»: пути вида «../../что-то» и абсолютные пути не распаковываем
+            if ".." in parts or info.filename.startswith(("/", "\\")) or ":" in parts[0]:
+                continue
             if parts[-1] in SKIP_NAMES or parts[-1].endswith(".pyc") or "__pycache__" in parts:
                 continue
             dest = app_dir.joinpath(*parts)

@@ -28,6 +28,17 @@ from .util import atomic_write_text, disk_free_gb, ensure_dir, lan_ip, read_json
 PANEL_HTML = Path(__file__).resolve().parent / "panel_ui.html"
 
 
+async def _in_thread(fn, *args):
+    """Тяжёлые вызовы (сеть, ИИ, загрузка на YouTube) — в отдельном потоке.
+
+    Иначе async-обработчик FastAPI блокирует весь event loop: панель «замирает»,
+    опрос состояния встаёт, а кнопка выглядит нерабочей.
+    """
+    import anyio
+
+    return await anyio.to_thread.run_sync(fn, *args)
+
+
 class PanelContext:
     """Всё, что нужно панели и конвейеру."""
 
@@ -222,7 +233,8 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         from . import updater
 
         st = updater.load_status(cfg.data_dir)
-        st.setdefault("current", __version__)
+        # «current» — это версия запущенного процесса, а не то, что было записано при прошлой проверке
+        st["current"] = __version__
         st.setdefault("checked_at", "")
         st.setdefault("latest", None)
         st.setdefault("available", False)
@@ -368,7 +380,7 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             ctx.bus.info("панель", f"запрошен ролик{': ' + title if title else ''}{' (' + catalog + ')' if catalog else ''}")
             return {"ok": True, "action": action}
         if action == "retry_uploads":
-            n = pipeline.retry_now()
+            n = await _in_thread(pipeline.retry_now)
             return {"ok": True, "retried": n}
         if action == "shutdown":
             pipeline.request_stop()
@@ -400,7 +412,7 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
 
     @app.post("/api/videos/{video_id}/reupload")
     async def api_video_reupload(video_id: int):
-        ok = ctx.pipeline.retry_video(video_id)
+        ok = await _in_thread(ctx.pipeline.retry_video, video_id)
         return {"ok": ok}
 
     @app.get("/api/video/{video_id}/file")
@@ -493,7 +505,7 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         body = await request.json()
         text = str(body.get("text") or "").strip()
         worker = _comments_ctx()
-        ok = bool(worker.reply_to(comment_id, text)) if worker else False
+        ok = bool(await _in_thread(worker.reply_to, comment_id, text)) if worker else False
         return {"ok": ok, "counts": ctx.store.comment_counts(), "comments": ctx.store.list_comments(limit=60)}
 
     @app.post("/api/comments/{comment_id}/skip")
@@ -504,7 +516,7 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
     @app.post("/api/comments/check")
     async def api_comments_check():
         worker = _comments_ctx()
-        stats = worker.tick() if worker else {}
+        stats = await _in_thread(worker.tick) if worker else {}
         return {
             "ok": True,
             "stats": stats,
@@ -517,18 +529,18 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         worker = _comments_ctx()
         replied = 0
         if worker:
-            stats = worker.tick()
+            stats = await _in_thread(worker.tick)
             replied = int(stats.get("replied") or 0)
         return {"ok": True, "replied": replied, "counts": ctx.store.comment_counts(), "comments": ctx.store.list_comments(limit=60)}
 
     # ------------------------------------------------------------ YouTube
     @app.get("/api/youtube/status")
     async def api_yt_status():
-        st = ctx.yt.status()
+        st = await _in_thread(ctx.yt.status)
         recent = []
         if st.get("connected"):
             try:
-                recent = ctx.yt.recent_uploads(8)
+                recent = await _in_thread(ctx.yt.recent_uploads, 8)
             except Exception:
                 recent = []
         return {"status": st, "recent": recent}
@@ -543,7 +555,7 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
 
     @app.post("/api/youtube/borrow")
     async def api_yt_borrow():
-        ok = ctx.yt._try_borrow_token()
+        ok = await _in_thread(ctx.yt._try_borrow_token)
         _refresh_youtube(ctx)
         return {"ok": ok, "status": ctx.yt.status()}
 

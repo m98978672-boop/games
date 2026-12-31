@@ -82,5 +82,34 @@ class TestStopPipeline(unittest.TestCase):
             self.assertEqual(ctx.runtime.pipeline_snapshot()["status"], "stopped")
 
 
+class TestStopRequestFile(unittest.TestCase):
+    """Баг: `studio stop` при выключенной студии оставлял data/stop.request, и следующий запуск
+    студии мгновенно останавливался (цикл первым делом видел файл и вызывал request_stop)."""
+
+    def test_stop_command_while_stopped_leaves_no_file(self):
+        import argparse
+
+        from youtube_studio import cli
+        from youtube_studio.config import Config
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Config(Path(td))
+            cli.cmd_stop(argparse.Namespace(data_dir=td))
+            self.assertFalse(cfg.stop_file.exists(), "stop.request не должен оставаться у выключенной студии")
+
+    def test_clear_stop_request_at_startup(self):
+        from youtube_studio import cli
+        from youtube_studio.config import Config
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Config(Path(td))
+            cfg.stop_file.write_text("stop", encoding="utf-8")
+            self.assertTrue(cfg.stop_file.exists())
+            cli.clear_stop_request(cfg)
+            self.assertFalse(cfg.stop_file.exists())
+            # повторный вызов безопасен
+            cli.clear_stop_request(cfg)
+
+
 if __name__ == "__main__":
     unittest.main()

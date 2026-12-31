@@ -135,6 +135,29 @@ class TestDownloadAndApply(unittest.TestCase):
             applied = json.loads((data / "update" / "applied.json").read_text(encoding="utf-8"))
             self.assertEqual(applied["version"], "9.9.9")
 
+    def test_apply_zip_blocks_zip_slip(self):
+        """Пути с «..» и абсолютные пути из архива не должны выходить за пределы папки студии."""
+        with tempfile.TemporaryDirectory() as td:
+            app = Path(td) / "app"
+            app.mkdir()
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("YouTube-Studio/youtube_studio/__init__.py", '__version__ = "9.9.9"\n')
+                z.writestr("YouTube-Studio/../../evil.py", "EVIL = 1\n")
+                z.writestr("/absolute.py", "EVIL = 2\n")
+                z.writestr("YouTube-Studio/..\\win.py", "EVIL = 3\n")
+                z.writestr("C:/drive.py", "EVIL = 4\n")
+            zpath = Path(td) / "bad.zip"
+            zpath.write_bytes(buf.getvalue())
+            res = updater.apply_zip(zpath, app, Path(td) / "data")
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["files"], 1)
+            self.assertFalse((Path(td) / "evil.py").exists())
+            self.assertFalse((app / "evil.py").exists())
+            self.assertFalse((app / "absolute.py").exists())
+            self.assertFalse((app / "win.py").exists())
+            self.assertFalse((app / "drive.py").exists())
+
     def test_status_roundtrip(self):
         with tempfile.TemporaryDirectory() as td:
             updater.save_status(td, {"current": "1.0.1", "latest": "1.0.2", "available": True})

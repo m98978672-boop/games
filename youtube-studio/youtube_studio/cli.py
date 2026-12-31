@@ -243,6 +243,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     (cfg.data_dir / "panel_url.txt").write_text(lan_url, encoding="utf-8")
 
     # Демо/обычный запуск конвейера
+    clear_stop_request(cfg)
     if args.once:
         ctx.pipeline.request_once()
     elif not args.no_autostart and (bool(cfg.get("autonomy")) or args.demo):
@@ -431,6 +432,18 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if ok else 1
 
 
+def clear_stop_request(cfg: Config) -> None:
+    """Убирает старый stop.request, оставшийся от `studio stop` при выключенной студии.
+
+    Иначе он «повиснет» в data/ и при следующем запуске мгновенно погасит только что
+    поднятый цикл: `_worker` первым делом видит файл и вызывает request_stop().
+    """
+    try:
+        cfg.stop_file.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def cmd_stop(args: argparse.Namespace) -> int:
     cfg = Config(Path(args.data_dir).resolve())
     pid_file = cfg.pid_file
@@ -453,11 +466,13 @@ def cmd_stop(args: argparse.Namespace) -> int:
         except OSError as exc:
             print(f"Не удалось остановить процесс {pid}: {exc}")
     if not stopped:
+        # Студия не запущена — файл stop.request не нужен: иначе он «повиснет» в data/
+        # и при следующем запуске мгновенно остановит только что поднятый цикл.
         try:
-            cfg.stop_file.write_text("stop", encoding="utf-8")
+            cfg.stop_file.unlink(missing_ok=True)
         except OSError:
             pass
-        print("Студия не запущена (или уже остановлена). Файл stop.request создан на случай запущенного экземпляра.")
+        print("Студия не запущена (или уже остановлена).")
     return 0
 
 

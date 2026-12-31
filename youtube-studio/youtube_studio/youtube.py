@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import zlib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -34,6 +35,17 @@ _OAUTH_LOCK = threading.Lock()
 
 class YouTubeError(RuntimeError):
     pass
+
+
+def fallback_comment_id(thread_id: str, author: str, text: str) -> str:
+    """Стабильный id комментария, если YouTube не отдал свой (в API id есть всегда).
+
+    Раньше здесь был hash(text): он рандомизируется от запуска к запуску (PYTHONHASHSEED),
+    из-за чего после перезапуска тот же комментарий попадал в базу как новый и получал
+    второй ответ. crc32 даёт одинаковый id во всех запусках.
+    """
+    digest = zlib.crc32(text.encode("utf-8")) % 100000
+    return f"{thread_id}:{author[:20]}:{digest}"
 
 
 class YouTubeClient:
@@ -277,7 +289,10 @@ class YouTubeClient:
                     text = str(item.get("textDisplay") or "").strip()
                     if len(text) < 3:
                         continue
-                    comment_id = str(item.get("id") or f"{thread_id}:{hash(text) % 100000}")
+                    # zlib.crc32 вместо hash(): hash() рандомизируется от запуска к запуску
+                    # (PYTHONHASHSEED), из-за чего один и тот же комментарий получал бы новый id
+                    # после перезапуска — повторная запись в базе и повторный ответ зрителю.
+                    comment_id = str(item.get("id") or fallback_comment_id(thread_id, author, text))
                     if comment_id in seen:
                         continue
                     seen.add(comment_id)
