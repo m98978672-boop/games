@@ -42,6 +42,21 @@ class TestZip(unittest.TestCase):
     def test_zip_is_deterministic(self):
         self.assertEqual(make_zip.build_zip(ROOT), make_zip.build_zip(ROOT))
 
+    def test_zip_can_carry_the_installer(self):
+        """В архиве должен лежать и установщик: «в зипке нет установщика» — жалоба пользователя."""
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            exe = Path(td) / "YouTubeStudio-Setup.exe"
+            exe.write_bytes(b"MZ" + b"\x00" * 100)
+            z = zipfile.ZipFile(io.BytesIO(make_zip.build_zip(ROOT, exe)))
+            names = z.namelist()
+            self.assertIn("YouTube-Studio/YouTubeStudio-Setup.exe", names)
+            self.assertEqual(z.read("YouTube-Studio/YouTubeStudio-Setup.exe"), exe.read_bytes())
+            # без установщика архив остаётся прежним (значит, установщик внутри не зацикливается)
+            self.assertNotIn("YouTube-Studio/YouTubeStudio-Setup.exe",
+                             zipfile.ZipFile(io.BytesIO(make_zip.build_zip(ROOT))).namelist())
+
 
 if __name__ == "__main__":
     unittest.main()

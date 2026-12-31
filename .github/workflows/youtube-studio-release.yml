@@ -49,11 +49,13 @@ jobs:
           echo "TAG=$TAG" >> "$GITHUB_ENV"
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
           echo "версия $VER → $TAG / $ZIP"
+          # 1) архив без установщика → 2) установщик из этого архива (без рекурсии) →
+          # 3) архив, внутри которого лежит и установщик тоже
           python youtube-studio/make_zip.py --studio youtube-studio --out "$ZIP"
-          python youtube-studio/make_single_file.py --studio youtube-studio --out YouTubeStudio.bat
-          # установщик Setup.exe: кросс-компиляция staба через zig (ставится из PyPI)
           pip install --quiet ziglang
           python youtube-studio/make_setup.py --studio youtube-studio --out YouTubeStudio-Setup.exe
+          python youtube-studio/make_zip.py --studio youtube-studio --out "$ZIP" --with-setup YouTubeStudio-Setup.exe
+          python youtube-studio/make_single_file.py --studio youtube-studio --out YouTubeStudio.bat
           ls -l "$ZIP" YouTubeStudio.bat YouTubeStudio-Setup.exe
 
       - name: Проверить архив
@@ -68,6 +70,8 @@ jobs:
           assert "YouTube-Studio/youtube_studio/updater.py" in names
           assert z.testzip() is None
           assert any(n.endswith("uninstall.bat") for n in names), names
+          assert any(n.endswith("YouTubeStudio-Setup.exe") for n in names), \
+              "в архиве должен лежать и установщик YouTubeStudio-Setup.exe"
           print("архив OK:", len(names), "файлов, версия", os.environ["VER"])
           # установщик: MZ + trailer с вложенным архивом
           exe = open("YouTubeStudio-Setup.exe", "rb").read()

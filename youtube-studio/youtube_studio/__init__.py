@@ -17,4 +17,4 @@
   cli     — запуск: python -m youtube_studio [run|demo|doctor|make|...]
 """
 
-__version__ = "1.0.5"
+__version__ = "1.0.6"

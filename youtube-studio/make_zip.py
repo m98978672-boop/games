@@ -52,8 +52,12 @@ Python ставить не обязательно: двойной клик по 
 """
 
 
-def build_zip(studio_dir: Path) -> bytes:
-    """Байты архива (детерминированные)."""
+def build_zip(studio_dir: Path, setup_exe: Path | None = None) -> bytes:
+    """Байты архива (детерминированные).
+
+    setup_exe — если указан, кладём установщик YouTubeStudio-Setup.exe внутрь архива
+    (он собирается из архива БЕЗ себя, поэтому рекурсии нет).
+    """
     studio_dir = Path(studio_dir)
     files: list[tuple[str, bytes]] = []
 
@@ -68,6 +72,11 @@ def build_zip(studio_dir: Path) -> bytes:
         if p.is_file():
             add(name, p.read_bytes())
     add("ЧИТАЙ-МЕНЯ.txt", README_TXT.encode("utf-8"))
+
+    if setup_exe:
+        exe = Path(setup_exe)
+        if exe.is_file():
+            add(exe.name, exe.read_bytes())
 
     pkg = studio_dir / "youtube_studio"
     if pkg.is_dir():
@@ -90,8 +99,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="собрать архив YouTube-Studio-1.0.0.zip")
     ap.add_argument("--studio", default=str(ROOT), help="папка youtube-studio")
     ap.add_argument("--out", default=str(OUT_DEFAULT), help="куда положить zip")
+    ap.add_argument("--with-setup", default="", help="положить внутрь архива собранный YouTubeStudio-Setup.exe")
     a = ap.parse_args(argv)
-    data = build_zip(Path(a.studio))
+    data = build_zip(Path(a.studio), Path(a.with_setup) if a.with_setup else None)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
