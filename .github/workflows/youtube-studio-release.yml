@@ -8,6 +8,13 @@ name: YouTube Studio release
 on:
   workflow_dispatch:
   push:
+    # workflow_dispatch на GitHub доступен только для файлов из default-ветки,
+    # поэтому релиз собирается сам при пуше в рабочую ветку (файлы студии/этого workflow)
+    branches:
+      - "arena/7b11a616-games"
+    paths:
+      - "youtube-studio/**"
+      - ".github/workflows/youtube-studio-release.yml"
     tags:
       - "yt-studio-v*"
 
