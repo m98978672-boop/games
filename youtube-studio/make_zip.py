@@ -1,0 +1,91 @@
+"""Сборка архива YouTube-Studio-1.0.0.zip (внутри — файл «Запуск ПО.bat»).
+
+Архив детерминированный: фиксированные даты в zip, одинаковый код → одинаковые байты.
+Используется и локально, и в GitHub Actions (workflow youtube-studio-release.yml).
+
+Использование:  python make_zip.py [--studio ..] [--out ../../YouTube-Studio-1.0.0.zip]
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+TOP = "YouTube-Studio"
+LAUNCH_NAME = "Запуск ПО.bat"  # имя файла, который пользователь видит и жмёт
+OUT_DEFAULT = ROOT.parent / f"{TOP}-1.0.0.zip"
+FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+
+README_TXT = """YouTube Studio — как запустить (ничего скачивать руками не нужно)
+
+1. Распакуйте архив в обычную папку целиком (например C:\\YouTube-Studio).
+   Не запускайте файлы прямо из окна архива — только из распакованной папки.
+2. Windows: двойной клик по «Запуск ПО.bat».   macOS / Linux: ./start.sh в папке.
+
+Python ставить не обязательно: «Запуск ПО.bat» сам найдёт Python 3.10+, а если его нет —
+поставит его (winget или официальный установщик python.org, тихо, без окон).
+Дальше откроется ОКНО УСТАНОВКИ (как в обычных программах): шаги, прогресс-бар, живой лог
+и отчёт «что установлено · сколько заняло · куда легло». Нажмите «Установить и запустить» —
+всё произойдёт само: .venv, пакеты, ffmpeg, espeak-ng, русские голоса Piper; потом студия
+запустится, а панель откроется в браузере.
+
+Если tkinter в системе нет (Linux без python3-tk) — тот же сценарий идёт в консоли, без окна.
+
+В панели: вкладка «Каталоги» — выбрать тему, «Настройки» — подключить YouTube,
+«Проверка на баги» — кнопка «Проверить всё».
+"""
+
+
+def build_zip(studio_dir: Path) -> bytes:
+    """Байты архива (детерминированные)."""
+    studio_dir = Path(studio_dir)
+    files: list[tuple[str, bytes]] = []
+
+    def add(rel: str, data: bytes) -> None:
+        files.append((f"{TOP}/{rel}", data))
+
+    # файл запуска с русским именем + те же файлы с латинскими именами
+    bat = (studio_dir / "start.bat").read_bytes()
+    add(LAUNCH_NAME, bat)
+    for name in ("start.bat", "start.ps1", "start.sh", "requirements.txt", "README_RU.md"):
+        p = studio_dir / name
+        if p.is_file():
+            add(name, p.read_bytes())
+    add("ЧИТАЙ-МЕНЯ.txt", README_TXT.encode("utf-8"))
+
+    pkg = studio_dir / "youtube_studio"
+    if pkg.is_dir():
+        for f in sorted(pkg.rglob("*.py")):
+            if "__pycache__" in f.parts:
+                continue
+            add(f.relative_to(studio_dir).as_posix(), f.read_bytes())
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, data in files:
+            info = zipfile.ZipInfo(name, date_time=FIXED_TIME)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, data)
+    return buf.getvalue()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="собрать архив YouTube-Studio-1.0.0.zip")
+    ap.add_argument("--studio", default=str(ROOT), help="папка youtube-studio")
+    ap.add_argument("--out", default=str(OUT_DEFAULT), help="куда положить zip")
+    a = ap.parse_args(argv)
+    data = build_zip(Path(a.studio))
+    out = Path(a.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    z = zipfile.ZipFile(io.BytesIO(data))
+    print(f"готово: {out} · {len(data) / 1024:.1f} КБ · файлов: {len(z.namelist())}")
+    print("  файл запуска:", [n for n in z.namelist() if LAUNCH_NAME in n] or "НЕТ!")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

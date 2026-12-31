@@ -1,0 +1,61 @@
+name: YouTube Studio release
+
+# Собирает архив YouTube-Studio-1.0.0.zip (внутри файл «Запуск ПО.bat») и один файл
+# YouTubeStudio.bat, выкладывает их ассетами релиза — ссылка вида
+# https://github.com/m98978672-boop/games/releases/download/yt-studio-v1.0.0/YouTube-Studio-1.0.0.zip
+# Запуск: вкладка Actions → «YouTube Studio release» → Run workflow (или вручную из gh).
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "yt-studio-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            youtube-studio
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Собрать архив и один файл
+        run: |
+          python youtube-studio/make_zip.py --studio youtube-studio --out YouTube-Studio-1.0.0.zip
+          python youtube-studio/make_single_file.py --studio youtube-studio --out YouTubeStudio.bat
+
+      - name: Проверить архив
+        run: |
+          python - <<'PY'
+          import zipfile
+          z = zipfile.ZipFile("YouTube-Studio-1.0.0.zip")
+          names = z.namelist()
+          assert any(n.endswith("Запуск ПО.bat") for n in names), names
+          assert "YouTube-Studio/start.ps1" in names
+          assert "YouTube-Studio/youtube_studio/gui.py" in names
+          assert z.testzip() is None
+          print("архив OK:", len(names), "файлов")
+          PY
+
+      - name: Выложить релиз с ассетами
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=yt-studio-v1.0.0
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" YouTube-Studio-1.0.0.zip YouTubeStudio.bat --clobber
+          else
+            gh release create "$TAG" YouTube-Studio-1.0.0.zip YouTubeStudio.bat \
+              --title "YouTube Studio 1.0.0 — скачать и запустить" \
+              --notes "Скачайте YouTube-Studio-1.0.0.zip, распакуйте и запустите «Запуск ПО.bat»: он сам найдёт или поставит Python, откроет окно установки (пакеты, ffmpeg, espeak-ng, голоса Piper), запустит студию и откроет панель в браузере. YouTubeStudio.bat — то же самое одним файлом." \
+              --target "$GITHUB_REF_NAME"
+          fi
