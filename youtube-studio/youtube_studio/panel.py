@@ -652,20 +652,9 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         tts = getattr(ctx, "tts", None)
         if tts is None:
             return {"ok": False, "error": "нет движка озвучки"}
-        try:
-            tts.detect()
-            info = tts.info()
-            path = Path(ctx.cfg.data_dir) / "tts" / "selftest.wav"
-            secs = float(tts.synth("Проверка голоса: YouTube Studio на связи.", path))
-            size = path.stat().st_size if path.is_file() else 0
-            peak = _wav_peak(path)
-            ready = bool(info.get("ready"))
-            ok = ready and peak > 0.02 and secs > 0.4
-            return {"ok": ok, "engine": info.get("engine"), "voice": info.get("voice"),
-                    "detail": info.get("detail"), "seconds": round(secs, 2), "bytes": size,
-                    "peak": round(peak, 3), "silent": peak <= 0.02}
-        except Exception as exc:  # noqa: BLE001
-            return {"ok": False, "error": str(exc), "engine": getattr(tts, "engine", "")}
+        # синтез (и detect, который может качать голос) — в отдельном потоке:
+        # иначе панель «замирает» на всё время проверки
+        return await _in_thread(_tts_selftest, ctx, tts)
 
     @app.post("/api/tts/voice")
     async def api_tts_voice(request: Request):
@@ -682,19 +671,9 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         voice = str((body or {}).get("voice") or "").strip()
         if voice not in PIPER_VOICES:
             return JSONResponse({"ok": False, "error": f"неизвестный голос: {voice}"}, status_code=400)
-        # выбранный голос должен реально использоваться: ставим движок piper,
-        # а если голос не скачается — detect() сам откатится на edge/espeak.
-        ctx.cfg.set("tts_voice", voice)
-        ctx.cfg.set("tts_engine", "piper")
-        ctx.cfg.save()
-        tts._download_attempted = False
-        info = tts.detect()
-        try:
-            ctx.runtime.set_engine("tts", _tts_name(tts), tts.engine != "none", tts.detail)
-            ctx.bus.info("озвучка", f"голос {voice}: {tts.detail}")
-        except Exception:  # noqa: BLE001
-            pass
-        return {"ok": bool(info.get("ready")), "voice": voice, **info}
+        # скачивание голоса (~60 МБ) и detect() — в отдельном потоке, иначе панель
+        # не отвечает, пока качается модель
+        return await _in_thread(_tts_pick_voice, ctx, tts, voice)
 
     @app.get("/api/youtube/guide")
     async def api_yt_guide():
@@ -739,8 +718,9 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         if not code or not state:
             return JSONResponse({"ok": False, "error": "в адресе нет code=… и state=…"}, status_code=400)
         try:
-            ctx.yt.finish_flow(state, code)
-            _refresh_youtube(ctx)
+            # обмен кода на токен — сетевой вызов, в отдельном потоке
+            await _in_thread(ctx.yt.finish_flow, state, code)
+            await _in_thread(_refresh_youtube, ctx)
         except Exception as exc:  # noqa: BLE001
             ctx.bus.err("youtube", f"вход по коду: {exc}")
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
@@ -762,6 +742,40 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
             return JSONResponse({"ok": False, "error": str(exc)}, status_code=500)
 
     return app
+
+
+def _tts_selftest(ctx: PanelContext, tts: Any) -> dict[str, Any]:
+    """Синтез тестовой фразы и проверка, что звук не тишина (выполняется в потоке)."""
+    try:
+        tts.detect()
+        info = tts.info()
+        path = Path(ctx.cfg.data_dir) / "tts" / "selftest.wav"
+        secs = float(tts.synth("Проверка голоса: YouTube Studio на связи.", path))
+        size = path.stat().st_size if path.is_file() else 0
+        peak = _wav_peak(path)
+        ok = bool(info.get("ready")) and peak > 0.02 and secs > 0.4
+        return {"ok": ok, "engine": info.get("engine"), "voice": info.get("voice"),
+                "detail": info.get("detail"), "seconds": round(secs, 2), "bytes": size,
+                "peak": round(peak, 3), "silent": peak <= 0.02}
+    except Exception as exc:  # noqa: BLE001
+        return {"ok": False, "error": str(exc), "engine": getattr(tts, "engine", "")}
+
+
+def _tts_pick_voice(ctx: PanelContext, tts: Any, voice: str) -> dict[str, Any]:
+    """Выбрать и скачать голос Piper (выполняется в потоке: скачивание ~60 МБ)."""
+    # выбранный голос должен реально использоваться: ставим движок piper,
+    # а если голос не скачается — detect() сам откатится на edge/espeak.
+    ctx.cfg.set("tts_voice", voice)
+    ctx.cfg.set("tts_engine", "piper")
+    ctx.cfg.save()
+    tts._download_attempted = False
+    info = tts.detect()
+    try:
+        ctx.runtime.set_engine("tts", _tts_name(tts), tts.engine != "none", tts.detail)
+        ctx.bus.info("озвучка", f"голос {voice}: {tts.detail}")
+    except Exception:  # noqa: BLE001
+        pass
+    return {"ok": bool(info.get("ready")), "voice": voice, **info}
 
 
 def _wav_peak(path: Path) -> float:

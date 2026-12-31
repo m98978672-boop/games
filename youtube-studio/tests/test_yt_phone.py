@@ -123,5 +123,29 @@ class TestYouTubePhone(unittest.TestCase):
         self.assertEqual(code, 401)
 
 
+class TestPanelStaysResponsive(unittest.TestCase):
+    """Тяжёлые операции (синтез, скачивание голоса, обмен кода на токен) — вне event loop."""
+
+    def test_heavy_endpoints_use_thread(self):
+        src = (ROOT / "youtube_studio" / "panel.py").read_text(encoding="utf-8")
+        for need in ("await _in_thread(_tts_selftest", "await _in_thread(_tts_pick_voice",
+                     "await _in_thread(ctx.yt.finish_flow"):
+            self.assertIn(need, src, f"тяжёлый вызов должен быть в потоке: {need}")
+
+    def test_port_is_remembered(self):
+        """Если панель встала на соседний порт, он должен попасть в настройки."""
+        from youtube_studio.cli import _remember_port
+        from youtube_studio.config import Config
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg = Config(td)
+            self.assertEqual(int(cfg.get("panel_port") or 0), 8780)
+            _remember_port(cfg, 8781)
+            self.assertEqual(int(cfg.get("panel_port")), 8781)
+            self.assertEqual(int(Config(td).get("panel_port")), 8781, "порт должен сохраниться на диск")
+            _remember_port(cfg, 8781)  # повторный вызов ничего не портит
+            self.assertEqual(int(cfg.get("panel_port")), 8781)
+
+
 if __name__ == "__main__":
     unittest.main()

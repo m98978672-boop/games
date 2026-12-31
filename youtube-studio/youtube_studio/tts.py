@@ -349,13 +349,16 @@ class TTS:
             except Exception:  # noqa: BLE001 — нет сети/таймаут → движок недоступен
                 return False
 
-        # поток с демоном: если сеть висит, мы всё равно не блокируем панель дольше timeout
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="edge-probe") as ex:
-            fut = ex.submit(_probe)
-            try:
-                return bool(fut.result(timeout=timeout + 2.0))
-            except Exception:  # noqa: BLE001
-                return False
+        # Поток-демон и shutdown(wait=False): контекстный менеджер ThreadPoolExecutor
+        # ждёт завершения потока на выходе, и «таймаут» не спасал бы от зависшей сети.
+        ex = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="edge-probe")
+        fut = ex.submit(_probe)
+        try:
+            return bool(fut.result(timeout=timeout + 2.0))
+        except Exception:  # noqa: BLE001
+            return False
+        finally:
+            ex.shutdown(wait=False)
 
     # ------------------------------------------------------------ espeak-ng (офлайн, робот, русский)
     def _detect_espeak(self) -> bool:

@@ -97,6 +97,21 @@ class TestUninstall(unittest.TestCase):
                      "youtube-studio-payload.zip", "winget uninstall", "Python312"):
             self.assertIn(need, text, f"удаление должно зачищать: {need}")
 
+    def test_uninstall_survives_locked_files(self):
+        """Батник не может удалить сам себя и работающий python.exe — нужен обход."""
+        text = (ROOT / "uninstall.bat").read_bytes().decode("ascii")
+        # 1) перезапуск из TEMP, чтобы папку программы можно было удалить
+        self.assertIn("%TEMP%\\yt-studio-uninstall.bat", text)
+        self.assertIn('copy /y "%~f0"', text)
+        # 2) гасим процессы студии, которые держат файлы
+        self.assertIn("YouTubeStudio*", text)
+        self.assertIn("Stop-Process", text)
+        # 3) повторные попытки удаления
+        self.assertIn("for /l %%i in (1,1,6) do", text)
+        self.assertIn(":done", text)
+        # 4) никаких русских букв: cmd.exe в OEM-кодировке их не переварит
+        self.assertTrue(all(ord(ch) < 128 for ch in text), "uninstall.bat должен быть чистым ASCII")
+
     def test_start_ps1_marks_python(self):
         data = (ROOT / "start.ps1").read_bytes()
         self.assertTrue(data.startswith(b"\xef\xbb\xbf"), "start.ps1 должен быть UTF-8 с BOM")

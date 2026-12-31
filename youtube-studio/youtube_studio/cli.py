@@ -240,6 +240,18 @@ def _stop_previous(cfg: Config) -> None:
         time.sleep(0.1)
 
 
+def _remember_port(cfg: Config, port: int) -> None:
+    """Фактический порт панели — в настройки.
+
+    Если 8780 был занят и панель встала на 8781, то redirect URI для входа в Google
+    и QR-адрес для телефона должны указывать на 8781, иначе Google/телефон стучатся
+    в закрытый порт.
+    """
+    if int(cfg.get("panel_port") or 0) != int(port):
+        cfg.set("panel_port", int(port))
+        cfg.save()
+
+
 def cmd_run(args: argparse.Namespace) -> int:
     if not args.no_install:
         _bootstrap(auto=True, data_dir=args.data_dir)
@@ -259,8 +271,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         port = int(getattr(getattr(server, "config", None), "port", port) or port)
     except Exception:  # noqa: BLE001
         pass
-    if args.port:
-        cfg.set("panel_port", port)
+    # фактический порт всегда попадает в настройки: если 8780 был занят и панель
+    # встала на 8781, то redirect URI для входа в Google и QR-адрес должны
+    # указывать на 8781, иначе телефон/Google стучатся в закрытый порт.
+    _remember_port(cfg, port)
     # как запущена студия — чтобы автообновление перезапустило её точно так же
     try:
         (cfg.data_dir / "run_args.json").write_text(

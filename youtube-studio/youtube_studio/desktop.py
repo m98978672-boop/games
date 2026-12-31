@@ -857,6 +857,14 @@ class App:
             lines.append(f"{str(e.get('at') or e.get('ts') or '')[:16]}  +{e.get('amount')}  {e.get('note') or ''}")
         self._set_readonly(self.txt_money, "\n".join(lines) or "пока нет записей")
 
+    def _append_readonly(self, widget: Any, text: str) -> None:
+        """Дописать текст в read-only поле, не теряя то, что там уже было."""
+        try:
+            current = widget.get("1.0", "end-1c")
+        except Exception:  # noqa: BLE001
+            current = ""
+        self._set_readonly(widget, (str(current).rstrip() + "\n\n" + str(text)).strip())
+
     def _set_readonly(self, widget: Any, text: str) -> None:
         try:
             widget.configure(state="normal")
@@ -1180,14 +1188,15 @@ class App:
         if res.get("ok"):
             self._log(f"голос «{key}» готов: {res.get('detail')}", "ok")
             self._set_text(self.lbl_about, f"голос «{key}» скачан и работает")
-            self._set_readonly(self.txt_about,
-                               f"{res.get('detail')}\nдвижок: {res.get('engine')}, голос: {res.get('voice')}")
+            self._append_readonly(self.txt_about,
+                                  f"ГОЛОС «{key}»\n{res.get('detail')}\n"
+                                  f"движок: {res.get('engine')}, голос: {res.get('voice')}")
             return
         self._log(f"голос «{key}» не скачан: {res.get('error') or res.get('detail')}", "err")
         self._set_text(self.lbl_about, f"голос «{key}» не скачан")
-        self._set_readonly(self.txt_about,
-                           f"не получилось: {res.get('error') or res.get('detail')}\n"
-                           "Проверь интернет (без VPN пробуются три зеркала) и нажми «Скачать голос» ещё раз.")
+        self._append_readonly(self.txt_about,
+                              f"ГОЛОС «{key}» НЕ СКАЧАН\n{res.get('error') or res.get('detail')}\n"
+                              "Проверь интернет (без VPN пробуются три зеркала) и нажми «Скачать голос» ещё раз.")
 
     def _voice_test(self) -> None:
         """Проверка озвучки: панель синтезирует фразу и сообщает, есть ли звук."""
@@ -1211,7 +1220,7 @@ class App:
             text = ("Озвучка НЕ работает: " + str(res.get("error") or
                     f"движок «{res.get('engine')}», звук тихий ({res.get('detail')})"))
             self._log("проверка голоса: звука нет", "err")
-        self._set_readonly(self.txt_about, text)
+        self._append_readonly(self.txt_about, "ПРОВЕРКА ОЗВУЧКИ\n" + text)
         self._set_text(self.lbl_about, "проверка озвучки")
 
     def _open_path(self, path: Path) -> None:
