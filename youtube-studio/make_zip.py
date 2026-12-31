@@ -9,14 +9,23 @@ from __future__ import annotations
 
 import argparse
 import io
+import re
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 TOP = "YouTube-Studio"
 LAUNCH_NAME = "Запуск ПО.bat"  # имя файла, который пользователь видит и жмёт
-OUT_DEFAULT = ROOT.parent / f"{TOP}-1.0.0.zip"
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
+
+
+def _version() -> str:
+    text = (ROOT / "youtube_studio" / "__init__.py").read_text(encoding="utf-8")
+    m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text)
+    return m.group(1) if m else "0.0.0"
+
+
+OUT_DEFAULT = ROOT.parent / f"{TOP}-{_version()}.zip"
 
 README_TXT = """YouTube Studio — как запустить (ничего скачивать руками не нужно)
 
@@ -35,6 +44,10 @@ Python ставить не обязательно: «Запуск ПО.bat» с�
 
 В панели: вкладка «Каталоги» — выбрать тему, «Настройки» — подключить YouTube,
 «Проверка на баги» — кнопка «Проверить всё».
+
+Обновления: студия сама проверяет GitHub при запуске и раз в 6 часов, скачивает новый
+архив, устанавливает его и перезапускается — без вашего участия (в панели есть кнопка
+«Обновить сейчас»).
 """
 
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import json
 import os
 import shutil
 import signal
@@ -220,6 +221,14 @@ def cmd_run(args: argparse.Namespace) -> int:
     port = int(args.port or cfg.get("panel_port") or 8780)
     if args.port:
         cfg.set("panel_port", port)
+    # как запущена студия — чтобы автообновление перезапустило её точно так же
+    try:
+        (cfg.data_dir / "run_args.json").write_text(
+            json.dumps({"port": port, "demo": bool(args.demo), "data_dir": str(cfg.data_dir)}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        pass
     host = args.host or "0.0.0.0"
     ctx.token = load_or_create_token(cfg.data_dir)
     token = ctx.token
@@ -241,6 +250,13 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     bus = ctx.bus
     bus.info("старт", f"YouTube Studio {__version__} запущена (порт {port})")
+    # автообновление с GitHub: проверка при старте и раз в 6 часов, без участия пользователя
+    try:
+        from . import updater
+
+        updater.start_background(cfg.data_dir, PROJECT_ROOT, bus=ctx.bus)
+    except Exception:  # noqa: BLE001 — обновление не должно мешать работе студии
+        pass
 
     print("=" * 62)
     print(f"  YouTube Studio {__version__} — автономная генерация видео для YouTube")
@@ -303,6 +319,20 @@ def cmd_run(args: argparse.Namespace) -> int:
             pass
     print("Студия остановлена. До связи!", flush=True)
     return 0
+
+
+def cmd_update(args: argparse.Namespace) -> int:
+    """Автообновление с GitHub: проверить / скачать / установить / перезапустить."""
+    from . import updater
+
+    if getattr(args, "restart", False):
+        return updater.do_restart(args.data_dir, PROJECT_ROOT, port=getattr(args, "port", None), demo=bool(args.demo))
+    check_only = bool(getattr(args, "check", False))
+    st = updater.run_once(PROJECT_ROOT, args.data_dir, apply=not check_only, restart=not check_only,
+                          force=bool(getattr(args, "force", False)))
+    print(json.dumps({k: st.get(k) for k in ("current", "latest", "available", "applied", "restarted",
+                                              "ok", "last_error")}, ensure_ascii=False, indent=2))
+    return 0 if st.get("ok") else 1
 
 
 def cmd_make(args: argparse.Namespace) -> int:
@@ -521,6 +551,14 @@ def main(argv: list[str] | None = None) -> int:
     p_gui.add_argument("--no-launch", action="store_true", help="только установить, не запускать студию")
     p_gui.add_argument("--force", action="store_true", help="пересобрать отчёт установки заново")
     p_gui.set_defaults(func=cmd_gui, port=0, no_launch=False, force=False)
+
+    p_upd = sub.add_parser("update", parents=[common],
+                           help="автообновление с GitHub: проверить, скачать, установить, перезапустить")
+    p_upd.add_argument("--check", action="store_true", help="только проверить, есть ли новая версия")
+    p_upd.add_argument("--force", action="store_true", help="переустановить, даже если версия та же")
+    p_upd.add_argument("--restart", action="store_true", help="служебное: остановить студию и запустить заново")
+    p_upd.add_argument("--port", type=int, default=0)
+    p_upd.set_defaults(func=cmd_update, check=False, force=False, restart=False, port=0)
 
     p_stop = sub.add_parser("stop", parents=[common], help="остановить запущенную студию")
     p_stop.set_defaults(func=cmd_stop)

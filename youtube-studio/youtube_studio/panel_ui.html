@@ -407,6 +407,8 @@ async function loadConfig() {
       <div class="sep"></div>
       <div class="card"><h3>Проверка на баги</h3><div id="checkCard"><div class="hint" style="margin-bottom:8px">Студия сама проверит окружение, голос, ffmpeg, каталоги, настройки и декодирование ролика.</div><div class="btnrow"><button class="primary" onclick="selfCheck()">Проверить всё</button></div></div></div>
       <div class="sep"></div>
+      <div class="card"><h3>Обновление с GitHub</h3><div id="updateCard"><div class="hint">Загрузка…</div></div></div>
+      <div class="sep"></div>
       <div class="card"><h3>Деньги: заработок и вывод</h3><div id="moneyCard"><div class="hint">Загрузка…</div></div></div>
       <div class="sep"></div>
       <div class="card"><h3>Установка: что · сколько · куда</h3><div id="installCard"><div class="hint">Загрузка…</div></div></div>
@@ -418,6 +420,7 @@ async function loadConfig() {
       </div>`;
     loadInstall();
     loadMoney();
+    loadUpdate();
   } catch(e) { view.innerHTML = `<div class="card">Ошибка загрузки настроек: ${esc(e.message)}</div>`; }
 }
 async function selfCheck() {
@@ -433,6 +436,36 @@ async function selfCheck() {
       <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12px"><tbody>${rows}</tbody></table></div>
       <div class="btnrow"><button onclick="selfCheck()">Проверить ещё раз</button></div>`;
   } catch(e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+}
+async function loadUpdate() {
+  const el = $('#updateCard'); if (!el) return;
+  try { updateHtml(await api('/api/update')); }
+  catch(e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+}
+function updateHtml(d) {
+  const el = $('#updateCard'); if (!el) return;
+  const cur = esc(d.current || '?'), latest = esc(d.latest || '—');
+  const avail = !!d.available;
+  const when = d.checked_at ? `проверяли: ${esc(d.checked_at)}` : 'ещё не проверяли';
+  const err = d.last_error ? `<div class="hint" style="color:var(--err);margin-top:6px">${esc(d.last_error)}</div>` : '';
+  const state = avail
+    ? `✅ есть <b>${latest}</b> — можно обновить`
+    : `✅ актуальная версия <b>${cur}</b>`;
+  el.innerHTML = `<div class="hint" style="margin-bottom:8px">Установлено: <b>${cur}</b> · на GitHub: <b>${latest}</b><br>${state} · ${when}</div>${err}
+    <div class="btnrow"><button class="primary" onclick="updateNow()">Обновить сейчас</button><button onclick="updateCheck()">Только проверить</button></div>
+    <div class="hint" style="margin-top:8px">Студия сама проверяет GitHub при запуске и раз в 6 часов: скачает новый архив, установит его и перезапустится — без вашего участия.</div>`;
+}
+async function updateCheck() {
+  const el = $('#updateCard'); if (!el) return;
+  el.innerHTML = '<div class="hint">Проверяю GitHub…</div>';
+  try { await api('/api/update', {method:'POST', body: JSON.stringify({check: true})}); setTimeout(loadUpdate, 3000); }
+  catch(e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
+}
+async function updateNow() {
+  const el = $('#updateCard'); if (!el) return;
+  el.innerHTML = '<div class="hint">Скачиваю и устанавливаю обновление… студия перезапустится сама (панель на пару секунд пропадёт)</div>';
+  try { await api('/api/update', {method:'POST', body: JSON.stringify({})}); setTimeout(loadUpdate, 5000); }
+  catch(e) { el.innerHTML = `<div class="hint">${esc(e.message)}</div>`; }
 }
 async function loadMoney() {
   const el = $('#moneyCard'); if (!el) return;

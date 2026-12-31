@@ -216,6 +216,42 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         report = await anyio.to_thread.run_sync(lambda: selfcheck.run_checks(ctx))
         return report
 
+    @app.get("/api/update")
+    async def api_update():
+        """Автообновление: что установлено, что есть на GitHub, когда проверяли."""
+        from . import updater
+
+        st = updater.load_status(cfg.data_dir)
+        st.setdefault("current", __version__)
+        st.setdefault("checked_at", "")
+        st.setdefault("latest", None)
+        st.setdefault("available", False)
+        st.setdefault("last_error", "")
+        st.setdefault("repo", updater.repo())
+        return st
+
+    @app.post("/api/update")
+    async def api_update_now(request: Request):
+        """Проверить и обновить: скачать архив, установить, перезапустить студию — в фоне."""
+        from . import updater
+
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        check_only = bool((body or {}).get("check"))
+        force = bool((body or {}).get("force"))
+
+        def _work() -> None:
+            try:
+                updater.run_once(Path(__file__).resolve().parent.parent, cfg.data_dir, bus=ctx.bus,
+                                 apply=not check_only, restart=not check_only, force=force)
+            except Exception as exc:  # noqa: BLE001
+                ctx.bus.error("update", f"обновление не удалось: {exc.__class__.__name__}: {exc}")
+
+        threading.Thread(target=_work, name="update-now", daemon=True).start()
+        return {"ok": True, "started": True, "check_only": check_only}
+
     @app.get("/api/install")
     async def api_install():
         from . import bootstrap

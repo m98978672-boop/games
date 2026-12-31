@@ -34,7 +34,8 @@ STAGES: list[tuple[str, str, int, int]] = [
     ("venv", "Виртуальное окружение .venv", 8, 16),
     ("pip", "Пакеты для работы (pip)", 16, 56),
     ("report", "Проверка ffmpeg, espeak-ng, шрифтов", 56, 62),
-    ("piper", "Русские голоса (Piper)", 62, 94),
+    ("piper", "Русские голоса (Piper)", 62, 90),
+    ("update", "Обновление с GitHub", 90, 100),
 ]
 STAGE_SPANS = {key: (lo, hi) for key, _title, lo, hi in STAGES}
 
@@ -636,6 +637,8 @@ class _App:
                     self._emit({"kind": "stage", "key": "venv", "status": "fail", "detail": ".venv не создан — ставлю в системный Python"})
             # 2) установка (пакеты, ffmpeg, espeak-ng, голоса) — отдельный процесс, события читаем построчно
             self._run_install()
+            # 2.5) автообновление с GitHub: если вышла новая версия — скачать и установить до запуска
+            self._update_step()
             # 3) запуск студии
             if not self.no_launch:
                 self._launch_studio()
@@ -672,6 +675,28 @@ class _App:
         except Exception:  # noqa: BLE001
             rc = -1
         self._emit({"kind": "log", "text": f"установка завершилась (код {rc})", "dim": True})
+
+    def _update_step(self) -> None:
+        """Автообновление: проверяем GitHub, скачиваем новый архив и ставим его (перезапуск — уже студии)."""
+        from . import updater
+
+        self._emit({"kind": "stage", "key": "update", "status": "run", "detail": "проверяю GitHub…"})
+        try:
+            st = updater.run_once(PROJECT_ROOT, self.data_dir, apply=True, restart=False, timeout=10.0)
+        except Exception as exc:  # noqa: BLE001
+            self._emit({"kind": "stage", "key": "update", "status": "fail",
+                        "detail": f"не проверить ({exc.__class__.__name__})"})
+            return
+        if st.get("applied"):
+            self._emit({"kind": "stage", "key": "update", "status": "ok",
+                        "detail": f"установлена версия {st['applied']}"})
+            self._emit({"kind": "log", "text": f"обновление: установлена версия {st['applied']} — запускаю её", "dim": True})
+        elif st.get("available"):
+            self._emit({"kind": "stage", "key": "update", "status": "fail",
+                        "detail": str(st.get("last_error") or "не скачалось")[:60]})
+        else:
+            self._emit({"kind": "stage", "key": "update", "status": "ok",
+                        "detail": f"уже последняя ({st.get('current')})"})
 
     def _launch_studio(self) -> None:
         self._emit({"kind": "log", "text": "запускаю студию и панель…", "dim": True})
