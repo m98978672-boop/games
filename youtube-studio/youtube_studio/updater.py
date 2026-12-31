@@ -20,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -181,6 +182,20 @@ def _zip_version(zf: zipfile.ZipFile) -> str:
     return ""
 
 
+def _drop_pycache(app_dir: str | os.PathLike) -> int:
+    """Удаляет __pycache__ внутри папки студии (только верхние уровни пакета). Возвращает число папок."""
+    root = Path(app_dir)
+    removed = 0
+    for pkg_dir in [root, root / "youtube_studio"]:
+        if not pkg_dir.is_dir():
+            continue
+        for cache in pkg_dir.glob("__pycache__"):
+            if cache.is_dir():
+                shutil.rmtree(cache, ignore_errors=True)
+                removed += 1
+    return removed
+
+
 def apply_zip(zip_path: str | os.PathLike, app_dir: str | os.PathLike | None = None,
               data_dir: str | os.PathLike | None = None) -> dict[str, Any]:
     """Распаковывает архив поверх папки студии (data/, .venv/, тесты и секреты не трогаем)."""
@@ -208,6 +223,10 @@ def apply_zip(zip_path: str | os.PathLike, app_dir: str | os.PathLike | None = N
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(zf.read(info))
             written.append("/".join(parts))
+    # Старый __pycache__ рядом с новыми исходниками опасен: .pyc запоминает время изменения
+    # исходника с точностью до секунды, и если файл перезаписан в ту же секунду, Python возьмёт
+    # устаревший байткод (проверено: студия после обновления снова отдавала старую версию).
+    _drop_pycache(app_dir)
     applied = {"version": version, "at": time.strftime("%Y-%m-%d %H:%M:%S"), "files": len(written),
                "zip": str(zip_path)}
     try:

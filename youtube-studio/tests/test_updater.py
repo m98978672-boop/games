@@ -158,6 +158,21 @@ class TestDownloadAndApply(unittest.TestCase):
             self.assertFalse((app / "win.py").exists())
             self.assertFalse((app / "drive.py").exists())
 
+    def test_apply_zip_drops_stale_pycache(self):
+        """Старый __pycache__ может отдать Python устаревший байткод (mtime .pyc — с точностью до секунды)."""
+        with tempfile.TemporaryDirectory() as td:
+            app = Path(td) / "app"
+            pkg = app / "youtube_studio"
+            cache = pkg / "__pycache__"
+            cache.mkdir(parents=True)
+            (pkg / "__init__.py").write_text('__version__ = "1.0.0"\n', encoding="utf-8")
+            (cache / "__init__.cpython-311.pyc").write_bytes(b"\x00stale bytecode")
+            (cache / "old_module.cpython-311.pyc").write_bytes(b"\x00stale")
+            zpath = self._make_zip(Path(td) / "YouTube-Studio-9.9.9.zip", "9.9.9")
+            updater.apply_zip(zpath, app, Path(td) / "data")
+            self.assertFalse(cache.exists(), "__pycache__ должен быть удалён после обновления")
+            self.assertTrue((pkg / "new_module.py").is_file())
+
     def test_status_roundtrip(self):
         with tempfile.TemporaryDirectory() as td:
             updater.save_status(td, {"current": "1.0.1", "latest": "1.0.2", "available": True})
