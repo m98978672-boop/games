@@ -535,17 +535,19 @@ function ytCardHtml(yt) {
     <div class="btnrow">
       ${connected
         ? `<button class="danger" onclick="ytAction('disconnect')">Отключить</button>`
-        : `<button class="primary" onclick="ytConnect('localhost')">🔗 Подключить (компьютер)</button>
+        : `<button class="primary" onclick="ytDevice()">📱 Подключить с телефона (код)</button>
+           <button onclick="ytConnect('localhost')">🔗 Подключить (компьютер)</button>
            <button onclick="ytConnect('lan')">📱 Подключить с телефона (QR)</button>
            <button onclick="ytAction('borrow')">Подхватить токен youtube-bot</button>`}
     </div>
     ${!connected ? `<div class="hint" style="margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card2)">
       <b>Как подключить — 4 шага</b><br>
       1. Студия уже запущена (это окно и есть она).<br>
-      2. <b>Google Cloud Console</b> → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать». Это бесплатно, один раз, без карты.<br>
-      3. Скачай JSON, который покажет Google → нажми <b>«Взять JSON из «Загрузок»»</b>.<br>
-      4. Нажми <b>«Подключить с телефона (QR)»</b>, отсканируй телефоном и войди под владельцем канала.
+      2. <b>Google Cloud Console</b> → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип <b>«ТВ и устройства с ограниченным вводом»</b> → «Создать». Это бесплатно, один раз, без карты; адреса вписывать не надо.<br>
+      3. Скачай JSON, который покажет Google → студия подхватит его сама из «Загрузок» (или кнопка <b>«Взять JSON из «Загрузок»»</b>).<br>
+      4. Нажми <b>«Подключить с телефона (код)»</b> → на телефоне открой <b>google.com/device</b>, введи показанный код, войди под владельцем канала. Общая Wi-Fi и брандмауэр не нужны.
     </div>
+    <div id="ytDevice"></div>
     <div id="ytGuide" class="hint"></div>
       <div class="btnrow" style="margin-top:8px">
         <button onclick="ytTakeDownloads()">Взять JSON из «Загрузок»</button>
@@ -608,6 +610,38 @@ async function ytGuideLoad() {
       ${d.firewall && d.firewall !== 'ok' && d.firewall !== 'n/a' ? `<div>⚠ брандмаутер Windows: входящее правило для TCP-порта ${esc(d.port)} не добавлено автоматически — если телефон не открывает ссылку, разреши доступ в окне брандмауэра.</div>` : ''}`;
   } catch(e) { box.textContent = 'не удалось получить подсказки: ' + e.message; }
 }
+let ytDeviceTimer = null;
+async function ytDevice() {
+  const box = document.getElementById('ytDevice');
+  if (box) box.innerHTML = '<div class="hint">Получаю код у Google…</div>';
+  try {
+    const d = await api('/api/youtube/device/start', {method:'POST', body: JSON.stringify({})});
+    if (!d.user_code) { toast('Не получилось: ' + (d.error || 'нет кода')); if (box) box.innerHTML = ''; return; }
+    if (box) box.innerHTML = `
+      <div class="hint" style="margin:8px 0;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card2)">
+        <b>1.</b> Возьми телефон. <b>2.</b> Открой в браузере <b>google.com/device</b>. <b>3.</b> Введи код:<br>
+        <div style="font:700 30px/1.2 Consolas,monospace;color:var(--ok);margin:6px 0;letter-spacing:3px">${esc(d.user_code)}</div>
+        <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+          <img alt="QR" style="max-width:200px;background:#fff;padding:6px" src="/api/qr.svg?url=${encodeURIComponent(d.qr || d.verification_url)}">
+          <div>или наведи камеру на QR — откроется google.com/device с подставленным кодом.<br>
+          <span id="ytDeviceState" style="color:var(--warn)">жду подтверждения на телефоне…</span></div>
+        </div>
+        <div style="margin-top:6px"><button onclick="ytDevice()">Показать новый код</button></div>
+      </div>`;
+    clearTimeout(ytDeviceTimer);
+    const tick = async () => {
+      try {
+        const r = await api('/api/youtube/device/poll', {method:'POST', body: JSON.stringify({device_code: d.device_code})});
+        const st = document.getElementById('ytDeviceState');
+        if (r.status === 'ok') { if (st) st.textContent = 'готово — YouTube подключён'; toast('YouTube подключён'); ytDeviceBoxClear(); poll(); return; }
+        if (r.status === 'pending') { if (st) st.textContent = 'жду подтверждения на телефоне…'; ytDeviceTimer = setTimeout(tick, 3000); return; }
+        if (st) st.textContent = (r.status === 'expired') ? 'код истёк — нажми «Показать новый код»' : ('не получилось: ' + (r.error || r.status));
+      } catch(e) { ytDeviceTimer = setTimeout(tick, 4000); }
+    };
+    ytDeviceTimer = setTimeout(tick, 3000);
+  } catch(e) { toast('Не получилось: ' + e.message); if (box) box.innerHTML = ''; }
+}
+function ytDeviceBoxClear() { const b = document.getElementById('ytDevice'); if (b) b.innerHTML = ''; }
 async function ytTakeDownloads() {
   try {
     const d = await api('/api/youtube/secrets/find');

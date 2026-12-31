@@ -387,6 +387,8 @@ class App:
                    command=self._yt_wizard).pack(side="left")
         ttk.Button(btns, text="Подключить на компьютере", style="Acc.TButton",
                    command=lambda: self._yt_connect("localhost")).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Подключить с телефона (код)", style="Acc.TButton",
+                   command=self._yt_device).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Подключить с телефона (QR)", command=lambda: self._yt_connect("lan")).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Открыть ссылку", style="Link.TButton", command=self._yt_open).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Скопировать ссылку", style="Link.TButton", command=self._yt_copy).pack(side="left", padx=(8, 0))
@@ -964,10 +966,9 @@ class App:
         self._set_text(self.lbl_yt, head)
         self._set_text(self.lbl_yt_hint,
                        "Google пускает к YouTube только программы со своим «ключом клиента» — это его "
-                       "правило, а не наше; ключ бесплатный и делается один раз. Дальше вход "
-                       "подтверждаете в Google — с компьютера или с телефона по QR. Если телефон не "
-                       "достучался до компьютера, вставь адрес из его адресной строки в поле "
-                       "«Адрес от Google» и нажми «Завершить вход по коду».")
+                       "правило, а не наше; ключ бесплатный и делается один раз. Проще всего так: "
+                       "ключ типа «ТВ и устройства с ограниченным вводом» → «Подключить с телефона (код)» "
+                       "→ вводишь код на телефоне на google.com/device. Общая Wi-Fi и брандмауэр не нужны.")
         self._yt_guide: dict[str, Any] = {}
         recent = data.get("recent") or []
         lines = [f"статус: {'подключено' if connected else 'не подключено'}"]
@@ -999,11 +1000,12 @@ class App:
         else:
             lines.append("1) файл client_secret.json: НЕТ. Это одноразовая настройка Google, 2 минуты:")
             lines.append("   а) кнопка «Google Cloud Console» → «Создать учётные данные» →")
-            lines.append("      «Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать».")
-            lines.append("   б) в «Авторизованные URI перенаправления» вставь адреса из пункта 2 и сохрани.")
-            lines.append("   в) Google покажет JSON и предложит скачать. Скачай его в «Загрузки» и нажми")
-            lines.append("      «Взять JSON из «Загрузок»» — студия сама его подхватит и положит куда надо.")
-            lines.append("      (вместо этого можно «Выбрать файл…» или «Вставить JSON из буфера»)")
+            lines.append("      «Идентификатор клиента OAuth» → тип «ТВ и устройства с ограниченным вводом»")
+            lines.append("      (TVs and Limited Input devices) → «Создать». Адреса вписывать НЕ надо.")
+            lines.append("   б) Google покажет JSON и предложит скачать — скачай в «Загрузки».")
+            lines.append("      Студия подхватит его сама (или нажми «Взять JSON из «Загрузок»»).")
+            lines.append("   в) дальше вход по коду: «Подключить с телефона (код)» → google.com/device.")
+            lines.append("   Если создавал тип «Веб-приложение» — нужны адреса из пункта 2 и вход по QR.")
             lines.append(f"   Папка программы: {guide.get('project_dir')}")
         if uris:
             lines += ["", "2) эти адреса должны быть в «Авторизованные URI перенаправления» "
@@ -1084,9 +1086,11 @@ class App:
                                       ("Запустить студию", self.start_studio, "TButton")])
         self._yt_wizard_ui["s2"] = step("2", "Создайте бесплатный ключ Google (один раз)",
                                      "Кнопка откроет Google Cloud Console. Там: «Создать учётные данные» → "
-                                     "«Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать».",
+                                     "«Идентификатор клиента OAuth» → тип «ТВ и устройства с ограниченным "
+                                     "вводом» (TVs and Limited Input devices) → «Создать». Адреса вписывать "
+                                     "не нужно — вход будет по коду с телефона.",
                                      [("Открыть Google Cloud Console", self._yt_console, "Acc.TButton"),
-                                      ("Скопировать адреса для Google", self._yt_copy_redirects, "TButton")])
+                                      ("Адреса (если тип «Веб-приложение»)", self._yt_copy_redirects, "TButton")])
         self._yt_wizard_ui["s3"] = step("3", "Скачайте JSON и отдайте его студии",
                                      "Google покажет JSON и предложит скачать — скачай в «Загрузки». "
                                      "Потом нажми первую кнопку: студия сама найдёт файл и положит куда надо.",
@@ -1094,12 +1098,13 @@ class App:
                                       ("Выбрать файл…", self._yt_pick_file, "TButton"),
                                       ("Вставить JSON из буфера", self._yt_paste_json, "TButton")])
         self._yt_wizard_ui["s4"] = step("4", "Подключите канал с телефона",
-                                     "Нажми кнопку: студия покажет QR-код. Отсканируй его телефоном, "
-                                     "войди в Google под владельцем канала и нажми «Разрешить». "
-                                     "Телефон и компьютер должны быть в одной Wi-Fi.",
-                                     [("Подключить с телефона (QR)", lambda: self._yt_connect("lan"), "Acc.TButton"),
+                                     "Нажми «Подключить с телефона (код)»: студия покажет код из 8 символов. "
+                                     "Открой на телефоне google.com/device, введи код, войди под владельцем "
+                                     "канала и нажми «Разрешить». Телефон может быть в любой сети — общая "
+                                     "Wi-Fi и брандмауэр не нужны.",
+                                     [("Подключить с телефона (код)", self._yt_device, "Acc.TButton"),
                                       ("Подключить на компьютере", lambda: self._yt_connect("localhost"), "TButton"),
-                                      ("Открыть ссылку", self._yt_open, "Link.TButton")])
+                                      ("Подключить с телефона (QR)", lambda: self._yt_connect("lan"), "TButton")])
 
         self._yt_wizard_ui["hint"] = tk.Label(win, text="", bg=BG, fg=TXT, font=("Segoe UI", 11, "bold"),
                                            anchor="w", justify="left", wraplength=800)
@@ -1187,7 +1192,7 @@ class App:
         if connected:
             hint = "Готово: канал подключён. Можно публиковать."
         elif has_secret:
-            hint = "Шаг 3: нажми «Подключить с телефона (QR)» и отсканируй код телефоном."
+            hint = "Шаг 4: нажми «Подключить с телефона (код)» и введи код на телефоне."
         elif alive:
             hint = "Шаг 2–3: создай ключ в Google, скачай JSON и нажми «Взять JSON из «Загрузок»»."
         else:
@@ -1369,6 +1374,164 @@ class App:
             self._show_youtube(data)
             return
         self.root.after(3000, self._yt_poll_tick)
+
+    # ---------- вход по коду: телефон сам по себе, сеть между телефоном и ПК не нужна
+    def _yt_device(self) -> None:
+        """Просит у Google код; пользователь вводит его на телефоне, студия ждёт подтверждения."""
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/youtube/device/start")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._yt_device_fail, f"не удалось получить код: {exc}")
+                return
+            if not isinstance(res, dict) or not res.get("user_code"):
+                self.root.after(0, self._yt_device_fail,
+                                str((res or {}).get("error") or "Google не дал код для входа"))
+                return
+            self.root.after(0, self._show_yt_device, res)
+
+        self._bg(work)
+
+    def _yt_device_fail(self, msg: str) -> None:
+        self._log(f"вход по коду: {msg}", "err")
+        self._set_text(self.lbl_yt_hint, f"Не получилось: {msg}")
+        try:
+            from tkinter import messagebox
+
+            messagebox.showwarning("YouTube", msg, parent=self.root)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _show_yt_device(self, res: dict[str, Any]) -> None:
+        tk, ttk = self.tk, self.ttk
+        self._yt_device_close()
+        win = tk.Toplevel(self.root)
+        self._yt_device_win = win
+        self._yt_device_ui: dict[str, Any] = {
+            "device_code": str(res.get("device_code") or ""),
+            "code": str(res.get("user_code") or ""),
+            "deadline": time.time() + int(res.get("expires_in") or 600),
+        }
+        try:
+            win.title("YouTube: вход с телефона по коду")
+            win.geometry("660x560")
+            win.configure(bg=BG)
+        except Exception:  # noqa: BLE001
+            pass
+        tk.Label(win, text="Вход с телефона — по коду", bg=BG, fg=TXT,
+                 font=("Segoe UI", 15, "bold")).pack(pady=(14, 4))
+        tk.Label(win, text="1. Возьми телефон.  2. Открой в браузере google.com/device.  "
+                           "3. Введи этот код:", bg=BG, fg=TXT, font=("Segoe UI", 11)).pack()
+        tk.Label(win, text=str(res.get("user_code") or ""), bg=BG, fg="#22c55e",
+                 font=("Consolas", 36, "bold")).pack(pady=10)
+        tk.Label(win, text="или наведи камеру телефона на этот QR — он откроет google.com/device "
+                           "с уже подставленным кодом:", bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9)).pack()
+        qr = _ascii_qr(str(res.get("qr") or res.get("verification_url") or ""))
+        if qr:
+            tk.Label(win, text=qr, bg="#ffffff", fg="#000000", font=("Consolas", 7),
+                     justify="left").pack(pady=6)
+        self._yt_device_ui["status"] = tk.Label(win, text="жду подтверждения на телефоне…",
+                                                bg=BG, fg=WARN, font=("Segoe UI", 11, "bold"))
+        self._yt_device_ui["status"].pack(pady=(6, 2))
+        tk.Label(win, text="Телефон может быть в любой сети: интернет ему нужен только до Google. "
+                           "В компьютер ничего вводить не надо — студия сама дождётся.",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9), wraplength=580,
+                 justify="center").pack(padx=16)
+        btns = tk.Frame(win, bg=BG)
+        btns.pack(pady=10)
+        ttk.Button(btns, text="Скопировать код", command=self._yt_device_copy).pack(side="left", padx=(0, 6))
+        ttk.Button(btns, text="Открыть google.com/device", style="Link.TButton",
+                   command=self._yt_device_open).pack(side="left", padx=(0, 6))
+        ttk.Button(btns, text="Закрыть", command=self._yt_device_close).pack(side="left")
+        self._yt_device_tick()
+
+    def _yt_device_set(self, text: str, color: str = WARN) -> None:
+        ui = getattr(self, "_yt_device_ui", None) or {}
+        lbl = ui.get("status")
+        if lbl is None:
+            return
+        try:
+            lbl.configure(text=text, fg=color)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _yt_device_done(self) -> None:
+        ui = getattr(self, "_yt_device_ui", None)
+        if isinstance(ui, dict):
+            ui["done"] = True
+
+    def _yt_device_copy(self) -> None:
+        ui = getattr(self, "_yt_device_ui", None) or {}
+        code = str(ui.get("code") or "")
+        if not code:
+            return
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(code)
+            self._log(f"код {code} скопирован", "ok")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не скопировать код: {exc}", "err")
+
+    def _yt_device_open(self) -> None:
+        import webbrowser
+
+        try:
+            webbrowser.open("https://www.google.com/device")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не открыть google.com/device: {exc}", "err")
+
+    def _yt_device_close(self) -> None:
+        win = getattr(self, "_yt_device_win", None)
+        self._yt_device_win = None
+        self._yt_device_ui = {}
+        try:
+            if win is not None:
+                win.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _yt_device_tick(self) -> None:
+        ui = getattr(self, "_yt_device_ui", None) or {}
+        win = getattr(self, "_yt_device_win", None)
+        if not ui or win is None or not ui.get("device_code") or ui.get("done"):
+            return
+        if time.time() > float(ui.get("deadline") or 0):
+            self._yt_device_set("код истёк — нажми кнопку ещё раз", WARN)
+            self._yt_device_done()
+            return
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/youtube/device/poll", {"device_code": ui["device_code"]})
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._yt_device_set, f"нет связи с панелью: {exc}", ERR)
+                return
+            self.root.after(0, self._yt_device_result, res if isinstance(res, dict) else {})
+
+        self._bg(work)
+        try:
+            self.root.after(3000, self._yt_device_tick)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _yt_device_result(self, res: dict[str, Any]) -> None:
+        status = str(res.get("status") or "")
+        if status == "ok":
+            self._yt_device_set("готово — YouTube подключён", OK)
+            self._yt_device_done()
+            self._log("YouTube подключён по коду с телефона", "ok")
+            self._yt_guide = {}
+            self._load_youtube()
+            self._yt_wizard_tick()
+        elif status == "pending":
+            self._yt_device_set("жду подтверждения на телефоне…", WARN)
+        elif status == "expired":
+            self._yt_device_set("код истёк — нажми кнопку ещё раз", WARN)
+            self._yt_device_done()
+        else:
+            self._yt_device_set(f"не получилось: {res.get('error') or status}", ERR)
+            self._yt_device_done()
 
     def _yt_connect(self, host: str) -> None:
         def work() -> None:

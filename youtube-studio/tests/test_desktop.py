@@ -185,6 +185,30 @@ class TestDesktopLogic(unittest.TestCase):
         app._yt_wizard_close()
         self.assertIsNone(app._yt_wizard_win)
 
+    def test_device_window_shows_code(self):
+        app = self._app()
+        app._show_yt_device({"user_code": "ABCD-EFGH", "device_code": "dc-1", "expires_in": 600,
+                             "verification_url": "https://www.google.com/device",
+                             "qr": "https://www.google.com/device?user_code=ABCD-EFGH"})
+        self.assertEqual(app._yt_device_ui["code"], "ABCD-EFGH")
+        self.assertEqual(app._yt_device_ui["device_code"], "dc-1")
+        app._yt_device_result({"status": "pending"})
+        self.assertIn("жду", app._yt_device_ui["status"].kw["text"])
+        app._yt_device_result({"status": "ok"})
+        self.assertTrue(app._yt_device_ui.get("done"))
+        self.assertIn("готово", app._yt_device_ui["status"].kw["text"])
+        app._yt_device_close()
+        self.assertIsNone(app._yt_device_win)
+
+    def test_device_error_is_shown_not_swallowed(self):
+        app = self._app()
+        app._show_yt_device({"user_code": "ABCD-EFGH", "device_code": "dc-1", "expires_in": 600,
+                             "verification_url": "https://www.google.com/device", "qr": "https://x"})
+        app._yt_device_fail("нет файла client_secret.json")
+        self.assertIn("нет файла", app.lbl_yt_hint.kw["text"])
+        app._yt_device_result({"status": "error", "error": "invalid_client"})
+        self.assertIn("invalid_client", app._yt_device_ui["status"].kw["text"])
+
     def test_builds_and_applies_state(self):
         app = self._app()
         app._on_state(self._app().panel.payload, "")

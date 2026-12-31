@@ -11,6 +11,7 @@ import os
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import zlib
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,35 @@ SCOPES = MIN_SCOPES + COMMENT_SCOPES
 
 _OAUTH_FLOWS: dict[str, tuple[Any, float]] = {}
 _OAUTH_LOCK = threading.Lock()
+
+# Вход «по коду» (OAuth 2.0 for limited-input devices): телефон открывает
+# google.com/device и вводит код — компьютер при этом НИЧЕГО не принимает из сети,
+# поэтому работает и с мобильного интернета, и без общей Wi-Fi, и без брандмауэра.
+DEVICE_CODE_URL = "https://oauth2.googleapis.com/device/code"
+DEVICE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+_DEVICE_FLOWS: dict[str, dict[str, Any]] = {}
+
+
+def _form_post(url: str, fields: dict[str, str], timeout: float = 20.0) -> tuple[int, dict[str, Any]]:
+    body = urllib.parse.urlencode(fields).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method="POST",
+                                 headers={"Content-Type": "application/x-www-form-urlencoded",
+                                          "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", "replace")
+            return int(resp.status), (json.loads(raw) if raw else {})
+    except urllib.error.HTTPError as exc:
+        raw = ""
+        try:
+            raw = exc.read().decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            return int(exc.code), (json.loads(raw) if raw else {})
+        except Exception:  # noqa: BLE001
+            return int(exc.code), {"error": (raw or str(exc.reason))[:200]}
 
 
 class YouTubeError(RuntimeError):
@@ -152,6 +182,96 @@ class YouTubeClient:
         with _OAUTH_LOCK:
             _OAUTH_FLOWS[state] = (flow, time.time() + 900)
         return auth_url, state
+
+    def client_info(self) -> tuple[str, str]:
+        """(client_id, client_secret) из client_secret.json — для входа по коду."""
+        secrets = self.cfg.yt_client_secrets_path
+        if not secrets.is_file():
+            raise YouTubeError("нет файла client_secret.json — скачай JSON из Google Cloud Console "
+                               "и нажми «Взять JSON из «Загрузок»»")
+        try:
+            data = json.loads(secrets.read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            raise YouTubeError(f"client_secret.json не читается: {exc}") from exc
+        client = data.get("installed") or data.get("web") or {}
+        client_id = str(client.get("client_id") or "")
+        client_secret = str(client.get("client_secret") or "")
+        if not client_id:
+            raise YouTubeError("в client_secret.json нет client_id")
+        return client_id, client_secret
+
+    def device_start(self) -> dict[str, Any]:
+        """Просит у Google код для входа с телефона (работает без сети между телефоном и ПК)."""
+        client_id, client_secret = self.client_info()
+        status, data = _form_post(DEVICE_CODE_URL, {"client_id": client_id, "scope": " ".join(SCOPES)})
+        if status != 200 or not data.get("device_code"):
+            err = str(data.get("error") or data.get("error_description") or f"HTTP {status}")
+            if "invalid_client" in err or "unauthorized_client" in err:
+                raise YouTubeError(
+                    "этот ключ не подходит для входа по коду. Создай в Google Cloud Console ключ "
+                    "типа «ТВ и устройства с ограниченным вводом» (TVs and Limited Input devices) — "
+                    "тогда вход будет по коду с телефона, без Wi-Fi и без адресов."
+                )
+            raise YouTubeError(f"Google не дал код для входа: {err}")
+        entry = {
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "expires": time.time() + int(data.get("expires_in") or 1800),
+            "interval": max(3, int(data.get("interval") or 5)),
+            "device_code": str(data["device_code"]),
+        }
+        with _OAUTH_LOCK:
+            _DEVICE_FLOWS[entry["device_code"]] = entry
+        return {
+            "user_code": str(data.get("user_code") or ""),
+            "verification_url": str(data.get("verification_url") or "https://www.google.com/device"),
+            "expires_in": int(data.get("expires_in") or 1800),
+            "interval": entry["interval"],
+            "device_code": entry["device_code"],
+        }
+
+    def device_poll(self, device_code: str) -> dict[str, Any]:
+        """Опрашивает Google: подтвердил ли пользователь вход на телефоне."""
+        with _OAUTH_LOCK:
+            entry = _DEVICE_FLOWS.get(str(device_code or ""))
+        if not entry:
+            return {"status": "expired"}
+        if time.time() > entry["expires"]:
+            with _OAUTH_LOCK:
+                _DEVICE_FLOWS.pop(entry["device_code"], None)
+            return {"status": "expired"}
+        status, data = _form_post(DEVICE_TOKEN_URL, {
+            "client_id": entry["client_id"],
+            "client_secret": entry["client_secret"],
+            "device_code": entry["device_code"],
+            "grant_type": DEVICE_GRANT,
+        })
+        err = str(data.get("error") or "")
+        if status == 200 and data.get("access_token"):
+            payload = {
+                "token": data.get("access_token"),
+                "refresh_token": data.get("refresh_token") or "",
+                "token_uri": DEVICE_TOKEN_URL,
+                "client_id": entry["client_id"],
+                "client_secret": entry["client_secret"],
+                "scopes": list(SCOPES),
+                "expiry": (datetime.now(timezone.utc)
+                           + timedelta(seconds=int(data.get("expires_in") or 3600))).isoformat(),
+            }
+            atomic_write_text(self.cfg.yt_token_path, json.dumps(payload, ensure_ascii=False, indent=2), mode=0o600)
+            self._service_cache = None
+            with _OAUTH_LOCK:
+                _DEVICE_FLOWS.pop(entry["device_code"], None)
+            if self.bus:
+                self.bus.ok("youtube", "YouTube подключен по коду с телефона, токен сохранён")
+            return {"status": "ok", "channel": ""}
+        if err in ("authorization_pending", "slow_down"):
+            return {"status": "pending"}
+        if err in ("access_denied", "expired_token", "invalid_grant", "invalid_client", "unauthorized_client"):
+            with _OAUTH_LOCK:
+                _DEVICE_FLOWS.pop(entry["device_code"], None)
+            return {"status": "error", "error": err}
+        return {"status": "error", "error": err or f"HTTP {status}"}
 
     def finish_flow(self, state: str, code: str) -> None:
         with _OAUTH_LOCK:

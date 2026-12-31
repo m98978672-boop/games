@@ -629,6 +629,33 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
                                  "console_url": "https://console.cloud.google.com/apis/credentials"},
                                 status_code=400)
 
+    @app.post("/api/youtube/device/start")
+    async def api_yt_device_start():
+        """Вход по коду: Google даёт код, пользователь вводит его на телефоне."""
+        try:
+            info = await _in_thread(ctx.yt.device_start)
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        out = dict(info)
+        out["ok"] = True
+        out["qr"] = f"{info.get('verification_url') or 'https://www.google.com/device'}?user_code={info.get('user_code') or ''}"
+        return out
+
+    @app.post("/api/youtube/device/poll")
+    async def api_yt_device_poll(request: Request):
+        """Проверяет, подтвердил ли пользователь вход на телефоне."""
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        code = str((body or {}).get("device_code") or "")
+        if not code:
+            return JSONResponse({"ok": False, "status": "error", "error": "нет device_code"}, status_code=400)
+        res = await _in_thread(ctx.yt.device_poll, code)
+        if isinstance(res, dict) and res.get("status") == "ok":
+            _refresh_youtube(ctx)
+        return res if isinstance(res, dict) else {"status": "error", "error": "пустой ответ"}
+
     @app.post("/api/youtube/borrow")
     async def api_yt_borrow():
         ok = await _in_thread(ctx.yt._try_borrow_token)
@@ -909,6 +936,61 @@ def _refresh_images(ctx: PanelContext) -> None:
     ctx.runtime.set_engine("images", "ИИ-иллюстрации" if info["ready"] else "факт-карточки (локально)", info["ready"], info["detail"])
 
 
+def find_downloaded_secret() -> dict[str, Any] | None:
+    """Ищет в «Загрузках» файл, похожий на client_secret.json из Google."""
+    home = Path(os.environ.get("USERPROFILE") or Path.home())
+    seen: set[str] = set()
+    for folder in (home / "Downloads", home / "Загрузки"):
+        try:
+            files = sorted((p for p in folder.glob("*.json") if p.is_file()),
+                           key=lambda x: x.stat().st_mtime, reverse=True)
+        except OSError:
+            continue
+        for path in files[:40]:
+            key = str(path).lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                if path.stat().st_size > 200_000:
+                    continue
+                data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+            except Exception:  # noqa: BLE001
+                continue
+            client = data.get("installed") or data.get("web")
+            if isinstance(client, dict) and client.get("client_id"):
+                return {"path": str(path), "name": path.name, "client_id": str(client.get("client_id")),
+                        "type": "installed" if "installed" in data else "web"}
+    return None
+
+
+def start_secret_watcher(ctx: PanelContext) -> None:
+    """Фон: как только Google-JSON появился в «Загрузках» — сам кладём его в программу."""
+    if os.environ.get("STUDIO_YT_WATCH", "1") == "0":
+        return
+
+    def loop() -> None:
+        target = project_root() / "client_secret.json"
+        while True:
+            time.sleep(6)
+            try:
+                if target.is_file():
+                    continue
+                found = find_downloaded_secret()
+                if not found:
+                    continue
+                data = json.loads(Path(found["path"]).read_text(encoding="utf-8", errors="replace"))
+                target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+                try:
+                    ctx.bus.ok("youtube", f"подхвачен {found['name']} из «Загрузок» — client_secret.json готов")
+                except Exception:  # noqa: BLE001
+                    pass
+            except Exception:  # noqa: BLE001
+                continue
+
+    threading.Thread(target=loop, name="yt-secret-watch", daemon=True).start()
+
+
 def _refresh_youtube(ctx: PanelContext) -> None:
     st = ctx.yt.status()
     ctx.runtime.set_engine("youtube", "YouTube подключен" if st.get("connected") else "YouTube не подключен", bool(st.get("connected")), st.get("detail") or "")
@@ -937,6 +1019,7 @@ def start_server(ctx: PanelContext, host: str = "0.0.0.0", port: int | None = No
 
     import uvicorn
 
+    start_secret_watcher(ctx)
     app = create_app(ctx)
     base = int(port or ctx.cfg.get("panel_port") or 8780)
     server = None

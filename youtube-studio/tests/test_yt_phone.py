@@ -188,6 +188,93 @@ class TestSecretsIntake(unittest.TestCase):
         self.assertEqual(code, 401)
 
 
+class TestDeviceFlow(unittest.TestCase):
+    """Вход по коду: телефон сам по себе, сеть между телефоном и ПК не нужна."""
+
+    def setUp(self):
+        from unittest import mock
+
+        self._mock = mock
+        self._td = tempfile.TemporaryDirectory()
+        self.data = Path(self._td.name)
+        self.secrets = self.data / "client_secret.json"
+        self.secrets.write_text(json.dumps({"installed": {
+            "client_id": "cid.apps.googleusercontent.com",
+            "client_secret": "sec",
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+        }}), encoding="utf-8")
+        self.ctx = build_context(self._td.name, demo=True)
+        self.ctx.cfg.set("youtube_client_secrets", str(self.secrets))
+        self.ctx.cfg.set("yt_token_file", str(self.data / "yt_token.json"))
+        self.token = load_or_create_token(self.ctx.cfg.data_dir)
+        self.ctx.token = self.token
+        self.port = _free_port()
+        self.server = start_server(self.ctx, host="127.0.0.1", port=self.port)
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def tearDown(self):
+        try:
+            self.server.should_exit = True
+        except Exception:  # noqa: BLE001
+            pass
+        self._td.cleanup()
+
+    def _post(self, path, payload=None):
+        return _req(f"{self.base}{path}?k={self.token}", "POST", payload or {})
+
+    def test_start_returns_code_and_qr(self):
+        from youtube_studio import youtube as yt
+
+        with self._mock.patch.object(yt, "_form_post", return_value=(200, {
+                "device_code": "dc-1", "user_code": "ABCD-EFGH",
+                "verification_url": "https://www.google.com/device",
+                "expires_in": 600, "interval": 5})):
+            code, data = self._post("/api/youtube/device/start")
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data.get("user_code"), "ABCD-EFGH")
+        self.assertIn("user_code=ABCD-EFGH", str(data.get("qr")))
+
+    def test_poll_pending_then_ok_saves_token(self):
+        from youtube_studio import youtube as yt
+
+        with self._mock.patch.object(yt, "_form_post", return_value=(200, {
+                "device_code": "dc-1", "user_code": "ABCD-EFGH",
+                "verification_url": "https://www.google.com/device",
+                "expires_in": 600, "interval": 5})):
+            self._post("/api/youtube/device/start")
+        with self._mock.patch.object(yt, "_form_post", return_value=(400, {"error": "authorization_pending"})):
+            code, data = self._post("/api/youtube/device/poll", {"device_code": "dc-1"})
+            self.assertEqual(data.get("status"), "pending", data)
+        with self._mock.patch.object(yt, "_form_post", return_value=(200, {
+                "access_token": "at", "refresh_token": "rt", "expires_in": 3600, "scope": "x"})):
+            code, data = self._post("/api/youtube/device/poll", {"device_code": "dc-1"})
+        self.assertEqual(data.get("status"), "ok", data)
+        token_file = self.data / "yt_token.json"
+        self.assertTrue(token_file.is_file(), "токен должен сохраниться")
+        saved = json.loads(token_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved.get("refresh_token"), "rt")
+        self.assertEqual(saved.get("client_id"), "cid.apps.googleusercontent.com")
+
+    def test_start_without_secrets_asks_for_json(self):
+        self.secrets.unlink()
+        code, data = self._post("/api/youtube/device/start")
+        self.assertEqual(code, 400, data)
+        self.assertIn("client_secret.json", str(data.get("error")))
+
+    def test_wrong_client_type_explains_what_to_create(self):
+        from youtube_studio import youtube as yt
+
+        with self._mock.patch.object(yt, "_form_post", return_value=(401, {"error": "invalid_client"})):
+            code, data = self._post("/api/youtube/device/start")
+        self.assertEqual(code, 400, data)
+        self.assertIn("ТВ и устройства", str(data.get("error")))
+
+    def test_poll_needs_device_code(self):
+        code, data = self._post("/api/youtube/device/poll", {})
+        self.assertEqual(code, 400, data)
+
+
 class TestPanelStaysResponsive(unittest.TestCase):
     """Тяжёлые операции (синтез, скачивание голоса, обмен кода на токен) — вне event loop."""
 
