@@ -396,6 +396,12 @@ class App:
                    command=self._yt_console).pack(side="left")
         ttk.Button(btns2, text="Папка программы", style="Link.TButton",
                    command=lambda: self._open_path(PROJECT_ROOT)).pack(side="left", padx=(8, 0))
+        ttk.Button(btns2, text="Взять JSON из «Загрузок»", style="Link.TButton",
+                   command=self._yt_take_downloads).pack(side="left", padx=(8, 0))
+        ttk.Button(btns2, text="Выбрать файл…", style="Link.TButton",
+                   command=self._yt_pick_file).pack(side="left", padx=(8, 0))
+        ttk.Button(btns2, text="Вставить JSON из буфера", style="Link.TButton",
+                   command=self._yt_paste_json).pack(side="left", padx=(8, 0))
         ttk.Button(btns2, text="Проверить client_secret.json", style="Link.TButton",
                    command=self.refresh_youtube).pack(side="left", padx=(8, 0))
         self.txt_yt = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
@@ -955,9 +961,11 @@ class App:
             head += f" — {st['detail']}"
         self._set_text(self.lbl_yt, head)
         self._set_text(self.lbl_yt_hint,
-                       "Вход подтверждаете в Google — с компьютера или с телефона по QR. "
-                       "Если телефон не достучался до компьютера, вставь адрес из его адресной "
-                       "строки в поле «Адрес от Google» и нажми «Завершить вход по коду».")
+                       "Google пускает к YouTube только программы со своим «ключом клиента» — это его "
+                       "правило, а не наше; ключ бесплатный и делается один раз. Дальше вход "
+                       "подтверждаете в Google — с компьютера или с телефона по QR. Если телефон не "
+                       "достучался до компьютера, вставь адрес из его адресной строки в поле "
+                       "«Адрес от Google» и нажми «Завершить вход по коду».")
         self._yt_guide: dict[str, Any] = {}
         recent = data.get("recent") or []
         lines = [f"статус: {'подключено' if connected else 'не подключено'}"]
@@ -987,12 +995,14 @@ class App:
         if secrets.get("found"):
             lines.append(f"1) файл client_secret.json: НАЙДЕН — {secrets.get('path')}")
         else:
-            lines.append("1) файл client_secret.json: НЕТ — без него вход в Google невозможен.")
-            lines.append("   Создай бесплатный OAuth-клиент: https://console.cloud.google.com/apis/credentials")
-            lines.append("   → «Создать учётные данные» → «Идентификатор клиента OAuth» → тип «Веб-приложение».")
-            lines.append("   → в «Авторизованные URI перенаправления» добавь адреса из пункта 2, скачай JSON")
-            lines.append(f"   и положи его как client_secret.json в папку программы: {guide.get('project_dir')}")
-            lines.append("   (или в data рядом с ней). Кнопка «Папка программы» откроет её.")
+            lines.append("1) файл client_secret.json: НЕТ. Это одноразовая настройка Google, 2 минуты:")
+            lines.append("   а) кнопка «Google Cloud Console» → «Создать учётные данные» →")
+            lines.append("      «Идентификатор клиента OAuth» → тип «Веб-приложение» → «Создать».")
+            lines.append("   б) в «Авторизованные URI перенаправления» вставь адреса из пункта 2 и сохрани.")
+            lines.append("   в) Google покажет JSON и предложит скачать. Скачай его в «Загрузки» и нажми")
+            lines.append("      «Взять JSON из «Загрузок»» — студия сама его подхватит и положит куда надо.")
+            lines.append("      (вместо этого можно «Выбрать файл…» или «Вставить JSON из буфера»)")
+            lines.append(f"   Папка программы: {guide.get('project_dir')}")
         if uris:
             lines += ["", "2) эти адреса должны быть в «Авторизованные URI перенаправления» "
                           "у клиента в Google Cloud Console:"]
@@ -1013,6 +1023,87 @@ class App:
             if self._yt_host != "localhost":
                 lines += ["", "QR ДЛЯ ТЕЛЕФОНА:", _ascii_qr(self.yt_url)]
         self._set_readonly(self.txt_yt, "\n".join(lines))
+
+    # ---------- client_secret.json: из «Загрузок», из файла или из буфера
+    def _yt_take_downloads(self) -> None:
+        def work() -> None:
+            try:
+                res = self.panel.get("/api/youtube/secrets/find")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"поиск в «Загрузках»: {exc}", "err")
+                return
+            found = (res or {}).get("found") or []
+            if not found:
+                self.root.after(0, self._yt_no_downloads)
+                return
+            best = found[0]
+
+            def save() -> None:
+                try:
+                    out = self.panel.post("/api/youtube/secrets", {"path": best["path"]})
+                except Exception as exc:  # noqa: BLE001
+                    self.root.after(0, self._log, f"не принять файл: {exc}", "err")
+                    return
+                self.root.after(0, self._show_secrets, out if isinstance(out, dict) else {}, best["name"])
+
+            self._bg(save)
+
+        self._bg(work)
+
+    def _yt_no_downloads(self) -> None:
+        self._log("в «Загрузках» нет файла с client_id — скачай JSON из Google и нажми ещё раз", "warn")
+        self._set_text(self.lbl_yt_hint, "Скачай JSON из Google Cloud Console в «Загрузки» и нажми "
+                                        "«Взять JSON из «Загрузок»» — студия подхватит его сама.")
+
+    def _yt_pick_file(self) -> None:
+        from tkinter import filedialog
+
+        path = filedialog.askopenfilename(title="Файл client_secret.json из Google",
+                                          filetypes=[("JSON", "*.json"), ("Все файлы", "*.*")])
+        if not path:
+            return
+
+        def work() -> None:
+            try:
+                out = self.panel.post("/api/youtube/secrets", {"path": path})
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"не принять файл: {exc}", "err")
+                return
+            self.root.after(0, self._show_secrets, out if isinstance(out, dict) else {}, Path(path).name)
+
+        self._bg(work)
+
+    def _yt_paste_json(self) -> None:
+        try:
+            self.root.update()
+            raw = str(self.root.clipboard_get() or "").strip()
+        except Exception:  # noqa: BLE001
+            raw = ""
+        if not raw:
+            self._log("в буфере пусто — скопируй JSON из Google", "warn")
+            return
+
+        def work() -> None:
+            try:
+                out = self.panel.post("/api/youtube/secrets", {"json": raw})
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"не принять JSON: {exc}", "err")
+                return
+            self.root.after(0, self._show_secrets, out if isinstance(out, dict) else {}, "из буфера")
+
+        self._bg(work)
+
+    def _show_secrets(self, res: dict[str, Any], name: str) -> None:
+        if res.get("ok"):
+            self._log(f"client_secret.json принят ({name}) — можно подключать", "ok")
+            self._set_text(self.lbl_yt_hint, "Файл принят. Теперь нажми «Подключить с телефона (QR)» "
+                                               "или «Подключить на компьютере».")
+            self._yt_poll_deadline = 0.0
+            self._load_guide()
+            self._load_youtube()
+        else:
+            self._log(f"не получилось: {res.get('error')}", "err")
+            self._set_text(self.lbl_yt_hint, f"не получилось: {res.get('error')}")
 
     def _yt_console(self) -> None:
         import webbrowser

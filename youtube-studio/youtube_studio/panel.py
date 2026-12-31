@@ -675,6 +675,77 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         # не отвечает, пока качается модель
         return await _in_thread(_tts_pick_voice, ctx, tts, voice)
 
+    @app.post("/api/youtube/secrets")
+    async def api_yt_secrets(request: Request):
+        """Принять client_secret.json — текстом из буфера или файлом с диска."""
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        raw = str((body or {}).get("json") or "").strip()
+        path = str((body or {}).get("path") or "").strip()
+        if not raw and path:
+            try:
+                raw = Path(path).read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                return JSONResponse({"ok": False, "error": f"не прочитать файл: {exc}"}, status_code=400)
+        if not raw:
+            return JSONResponse({"ok": False, "error": "пусто — вставь JSON"}, status_code=400)
+        try:
+            data = json.loads(raw)
+        except Exception as exc:  # noqa: BLE001
+            return JSONResponse({"ok": False, "error": f"это не JSON: {exc}"}, status_code=400)
+        client = data.get("web") or data.get("installed")
+        if not isinstance(client, dict) or not client.get("client_id"):
+            return JSONResponse({"ok": False, "error": "в JSON нет client_id — нужен файл "
+                                                        "«Идентификатор клиента OAuth»"}, status_code=400)
+        target = project_root() / "client_secret.json"
+        try:
+            target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        except OSError as exc:
+            return JSONResponse({"ok": False, "error": f"не записать файл: {exc}"}, status_code=400)
+        port = int(ctx.cfg.get("panel_port") or 8780)
+        uris = [f"http://localhost:{port}/oauth2callback", f"http://{lan_ip()}:{port}/oauth2callback"]
+        try:
+            ctx.bus.ok("youtube", f"client_secret.json сохранён ({client.get('client_id')})")
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": True, "path": str(target), "client_id": str(client.get("client_id")),
+                "redirect_uris": uris}
+
+    @app.get("/api/youtube/secrets/find")
+    async def api_yt_secrets_find():
+        """Ищет скачанный из Google client_secret.json в папке «Загрузки»."""
+        home = Path(os.environ.get("USERPROFILE") or Path.home())
+        found: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        for folder in (home / "Downloads", home / "Загрузки"):
+            try:
+                files = [p for p in folder.glob("*.json") if p.is_file()]
+            except OSError:
+                continue
+            files.sort(key=lambda x: x.stat().st_mtime, reverse=True)
+            for path in files[:40]:
+                key = str(path).lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    if path.stat().st_size > 200_000:
+                        continue
+                    data = json.loads(path.read_text(encoding="utf-8", errors="replace"))
+                except Exception:  # noqa: BLE001
+                    continue
+                client = data.get("web") or data.get("installed")
+                if not isinstance(client, dict) or not client.get("client_id"):
+                    continue
+                found.append({"path": str(path), "name": path.name,
+                              "client_id": str(client.get("client_id")),
+                              "type": "web" if "web" in data else "installed",
+                              "mtime": int(path.stat().st_mtime)})
+        found.sort(key=lambda c: c["mtime"], reverse=True)
+        return {"ok": True, "found": found[:5]}
+
     @app.get("/api/youtube/guide")
     async def api_yt_guide():
         """Что нужно сделать, чтобы подключить канал (файл, адреса, фаервол)."""

@@ -541,9 +541,13 @@ function ytCardHtml(yt) {
     </div>
     ${!connected ? `<div id="ytGuide" class="hint"></div>
       <div class="btnrow" style="margin-top:8px">
+        <button onclick="ytTakeDownloads()">Взять JSON из «Загрузок»</button>
+        <button onclick="ytPasteJson()">Вставить JSON из буфера</button>
+        <button onclick="ytGuideLoad()">Проверить, что готово</button>
+      </div>
+      <div class="btnrow" style="margin-top:8px">
         <input id="ytCodeUrl" placeholder="вставь адрес, на который Google отправил телефон" style="flex:1;min-width:260px">
         <button onclick="ytFinish()">Завершить вход по коду</button>
-        <button onclick="ytGuideLoad()">Проверить, что готово</button>
       </div>
       <div id="ytLink" class="hint" style="margin-top:8px"></div>` : ''}`;
   setTimeout(ytGuideLoad, 0);
@@ -596,6 +600,26 @@ async function ytGuideLoad() {
       <div>Консоль: <a href="${esc(d.console_url || 'https://console.cloud.google.com/apis/credentials')}" target="_blank" rel="noopener">console.cloud.google.com/apis/credentials</a></div>
       ${d.firewall && d.firewall !== 'ok' && d.firewall !== 'n/a' ? `<div>⚠ брандмаутер Windows: входящее правило для TCP-порта ${esc(d.port)} не добавлено автоматически — если телефон не открывает ссылку, разреши доступ в окне брандмауэра.</div>` : ''}`;
   } catch(e) { box.textContent = 'не удалось получить подсказки: ' + e.message; }
+}
+async function ytTakeDownloads() {
+  try {
+    const d = await api('/api/youtube/secrets/find');
+    const found = d.found || [];
+    if (!found.length) { toast('В «Загрузках» нет файла с client_id — скачай JSON из Google'); return; }
+    const r = await api('/api/youtube/secrets', {method:'POST', body: JSON.stringify({path: found[0].path})});
+    if (r.ok) { toast('client_secret.json принят: ' + found[0].name); ytGuideLoad(); poll(); }
+    else toast('Не получилось: ' + (r.error || 'ошибка'));
+  } catch(e) { toast('Не получилось: ' + e.message); }
+}
+async function ytPasteJson() {
+  let raw = '';
+  try { raw = await navigator.clipboard.readText(); } catch(e) { raw = ''; }
+  if (!raw) { toast('Буфер пуст или браузер не дал доступ — нажми «Взять JSON из «Загрузок»»'); return; }
+  try {
+    const r = await api('/api/youtube/secrets', {method:'POST', body: JSON.stringify({json: raw})});
+    if (r.ok) { toast('client_secret.json принят'); ytGuideLoad(); poll(); }
+    else toast('Не получилось: ' + (r.error || 'ошибка'));
+  } catch(e) { toast('Не получилось: ' + e.message); }
 }
 async function ytConnect(host) {
   try {

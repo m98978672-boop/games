@@ -123,6 +123,71 @@ class TestYouTubePhone(unittest.TestCase):
         self.assertEqual(code, 401)
 
 
+class TestSecretsIntake(unittest.TestCase):
+    """client_secret.json можно принять текстом/файлом — без ручного перекладывания."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.data = Path(self._td.name)
+        self.ctx = build_context(self._td.name, demo=True)
+        self.token = load_or_create_token(self.ctx.cfg.data_dir)
+        self.ctx.token = self.token
+        self.port = _free_port()
+        self.server = start_server(self.ctx, host="127.0.0.1", port=self.port)
+        self.base = f"http://127.0.0.1:{self.port}"
+        self.target = ROOT / "client_secret.json"
+        self._existed = self.target.is_file()
+        self._backup = self.target.read_bytes() if self._existed else None
+
+    def tearDown(self):
+        try:
+            self.server.should_exit = True
+        except Exception:  # noqa: BLE001
+            pass
+        self._td.cleanup()
+        if self._existed and self._backup is not None:
+            self.target.write_bytes(self._backup)
+        else:
+            try:
+                self.target.unlink()
+            except OSError:
+                pass
+
+    def test_accept_json_text(self):
+        code, data = _req(f"{self.base}/api/youtube/secrets?k={self.token}", "POST", {"json": FAKE_SECRETS})
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"), data)
+        self.assertEqual(data.get("client_id"), "test-client-id.apps.googleusercontent.com")
+        self.assertTrue(self.target.is_file(), "файл должен лежать в папке программы")
+        self.assertEqual(len(data.get("redirect_uris") or []), 2)
+
+    def test_accept_file(self):
+        path = self.data / "downloaded.json"
+        path.write_text(FAKE_SECRETS, encoding="utf-8")
+        code, data = _req(f"{self.base}/api/youtube/secrets?k={self.token}", "POST", {"path": str(path)})
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"), data)
+
+    def test_reject_garbage(self):
+        code, data = _req(f"{self.base}/api/youtube/secrets?k={self.token}", "POST", {"json": "не json"})
+        self.assertEqual(code, 400)
+        self.assertFalse(data.get("ok"))
+        code, data = _req(f"{self.base}/api/youtube/secrets?k={self.token}", "POST",
+                          {"json": json.dumps({"type": "service_account", "client_id": "x"})})
+        self.assertEqual(code, 400)
+        self.assertIn("client_id", str(data.get("error")))
+
+    def test_find_downloads_endpoint(self):
+        code, data = _req(f"{self.base}/api/youtube/secrets/find?k={self.token}")
+        self.assertEqual(code, 200, data)
+        self.assertTrue(data.get("ok"))
+        self.assertIsInstance(data.get("found"), list)
+
+    def test_secrets_need_token(self):
+        code, _ = _req(f"{self.base}/api/youtube/secrets", "POST", {"json": FAKE_SECRETS})
+        self.assertEqual(code, 401)
+
+
 class TestPanelStaysResponsive(unittest.TestCase):
     """Тяжёлые операции (синтез, скачивание голоса, обмен кода на токен) — вне event loop."""
 
