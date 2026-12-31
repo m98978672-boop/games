@@ -12,7 +12,9 @@ import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import urllib.request
 import wave
 from pathlib import Path
 from typing import Any
@@ -39,6 +41,111 @@ EDGE_VOICES = {
     "ru-RU-DmitryNeural": "ru-RU-DmitryNeural",
 }
 ESPEAK_VOICES = {"ru": "ru", "русский": "ru", "russian": "ru", "ru-RU": "ru"}
+
+# ------------------------------------------------------------------ зеркала голосов Piper
+# Голоса Piper живут на huggingface.co — в России он без VPN не открывается, поэтому
+# качаем по цепочке: официальный HF → зеркало hf-mirror.com → архив на GitHub
+# (релиз sherpa-onnx, те же модели, раздаётся с github.com — он доступен без VPN).
+PIPER_HF_HOSTS = (
+    "https://huggingface.co/rhasspy/piper-voices/resolve/main/",
+    "https://hf-mirror.com/rhasspy/piper-voices/resolve/main/",
+)
+PIPER_GITHUB_ARCHIVE = ("https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/"
+                        "vits-piper-{voice}.tar.bz2")
+PIPER_TIMEOUT_S = 20.0
+
+
+def piper_hf_path(voice: str) -> str:
+    """Путь голоса внутри репозитория rhasspy/piper-voices: ru_RU-irina-medium → ru/ru_RU/irina/medium/..."""
+    bits = voice.split("-")
+    if len(bits) < 3:
+        return ""
+    lang, speaker = bits[0], bits[1]
+    quality = "-".join(bits[2:])
+    return f"{lang.split('_')[0]}/{lang}/{speaker}/{quality}/{voice}"
+
+
+def _fetch(url: str, dest: Path, timeout: float = PIPER_TIMEOUT_S) -> None:
+    """Скачать файл в dest (через .part, чтобы недокачанный не остался моделью)."""
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "youtube-studio"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp, open(tmp, "wb") as fh:
+        shutil.copyfileobj(resp, fh, 1 << 20)
+    tmp.replace(dest)
+
+
+def _extract_from_archive(blob: Path, voice: str, tts_dir: Path) -> bool:
+    """Достать <voice>.onnx и <voice>.onnx.json из tar.bz2 (sherpa-onnx) в tts_dir."""
+    model = tts_dir / f"{voice}.onnx"
+    cfg = tts_dir / f"{voice}.onnx.json"
+    got_model = got_cfg = False
+    with tarfile.open(blob, "r:bz2") as tf:
+        for member in tf.getmembers():
+            if not member.isfile():
+                continue
+            name = Path(member.name).name
+            if name == f"{voice}.onnx" and not got_model:
+                src = tf.extractfile(member)
+                if src is None:
+                    continue
+                with open(model.with_name(model.name + ".part"), "wb") as fh:
+                    shutil.copyfileobj(src, fh, 1 << 20)
+                model.with_name(model.name + ".part").replace(model)
+                got_model = True
+            elif name in (f"{voice}.onnx.json", f"{voice}.json") and not got_cfg:
+                src = tf.extractfile(member)
+                if src is None:
+                    continue
+                with open(cfg.with_name(cfg.name + ".part"), "wb") as fh:
+                    shutil.copyfileobj(src, fh, 1 << 20)
+                cfg.with_name(cfg.name + ".part").replace(cfg)
+                got_cfg = True
+    return got_model and got_cfg
+
+
+def download_piper_voice(voice: str, tts_dir: Path) -> str:
+    """Скачать русский голос Piper и вернуть имя сработавшего источника.
+
+    Порядок: huggingface.co → hf-mirror.com → архив GitHub (sherpa-onnx).
+    Бросает RuntimeError с перечнем причин, если не вышло нигде.
+    """
+    tts_dir = Path(tts_dir)
+    ensure_dir(tts_dir)
+    model = tts_dir / f"{voice}.onnx"
+    cfg = tts_dir / f"{voice}.onnx.json"
+    if model.is_file() and cfg.is_file():
+        return "уже скачан"
+    errors: list[str] = []
+    rel = piper_hf_path(voice)
+    if rel:
+        for host in PIPER_HF_HOSTS:
+            try:
+                _fetch(f"{host}{rel}.onnx", model)
+                _fetch(f"{host}{rel}.onnx.json", cfg)
+                return host.split("/")[2]
+            except Exception as exc:  # noqa: BLE001 — пробуем следующее зеркало
+                errors.append(f"{host.split('/')[2]}: {exc}")
+                for tmp in (model, cfg, model.with_name(model.name + ".part"),
+                            cfg.with_name(cfg.name + ".part")):
+                    try:
+                        tmp.unlink()
+                    except OSError:
+                        pass
+    url = PIPER_GITHUB_ARCHIVE.format(voice=voice)
+    blob = tts_dir / f"vits-piper-{voice}.tar.bz2"
+    try:
+        _fetch(url, blob, timeout=30.0)
+        if _extract_from_archive(blob, voice, tts_dir):
+            return "github.com (sherpa-onnx)"
+        errors.append("github.com: в архиве не нашлось файлов голоса")
+    except Exception as exc:  # noqa: BLE001
+        errors.append(f"github.com: {exc}")
+    finally:
+        try:
+            blob.unlink()
+        except OSError:
+            pass
+    raise RuntimeError("; ".join(errors) or "нет доступа к зеркалам голосов")
 CHARS_PER_SECOND = 14.5  # средняя скорость русской речи для оценки длительности
 
 
@@ -164,9 +271,8 @@ class TTS:
                 return False
             self._download_attempted = True
             try:
-                from piper_tts.download_voices import download_voice  # type: ignore
-
-                download_voice(voice, tts_dir)
+                source = download_piper_voice(voice, tts_dir)
+                self._voice_note = f"скачан с {source}"
             except Exception as exc:  # нет интернета/голоса — не беда
                 self.detail = f"Piper: голос {voice} не скачан ({exc})"
                 return False

@@ -146,7 +146,8 @@ class TestDesktopLogic(unittest.TestCase):
                      "StringVar", "BooleanVar", "IntVar"):
             setattr(tk_mod, name, _FakeWidget)
         ttk_mod = types.ModuleType("tkinter.ttk")
-        for name in ("Style", "Notebook", "Frame", "Label", "Button", "Entry", "Checkbutton", "Progressbar"):
+        for name in ("Style", "Notebook", "Frame", "Label", "Button", "Entry", "Checkbutton", "Progressbar",
+                     "Combobox"):
             setattr(ttk_mod, name, _FakeWidget)
         tk_mod.ttk = ttk_mod
         sys.modules["tkinter"] = tk_mod

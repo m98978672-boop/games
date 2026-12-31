@@ -129,7 +129,7 @@ CONFIG_SPEC: dict[str, dict[str, Any]] = {
         "label": "Голос",
         "type": "str",
         "default": "",
-        "help": "Пусто = авто, русский голос. Piper: irina, denis, dmitri, ruslan. edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural. espeak-ng: ru.",
+        "help": "Пусто = авто, русский голос. Piper: irina, denis, dmitri, ruslan (качается сам: huggingface → hf-mirror → github, без VPN). edge-tts: ru-RU-SvetlanaNeural, ru-RU-DmitryNeural. espeak-ng: ru.",
     },
     "tts_russian_only": {
         "label": "Озвучка только на русском",

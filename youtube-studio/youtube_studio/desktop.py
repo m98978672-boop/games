@@ -138,6 +138,10 @@ def _dir_size(path: Path) -> str:
     return f"{total:.1f} ГБ"
 
 
+VOICE_LABELS = ("Ирина (жен.)", "Денис (муж.)", "Дмитрий (муж.)", "Руслан (муж.)")
+VOICE_KEYS = {"Ирина (жен.)": "irina", "Денис (муж.)": "denis", "Дмитрий (муж.)": "dmitri", "Руслан (муж.)": "ruslan"}
+
+
 # ------------------------------------------------------------------ приложение
 class App:
     def __init__(self, root: Any, panel: Panel, data_dir: Path, port: int) -> None:
@@ -396,6 +400,15 @@ class App:
                    command=lambda: self._open_path(self.data_dir)).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Проверить голос", style="Link.TButton", command=self._voice_test).pack(side="left", padx=(8, 0))
         ttk.Button(btns, text="Удалить всё…", style="Link.TButton", command=self._uninstall_all).pack(side="left", padx=(8, 0))
+        row = tk.Frame(tab, bg=BG)
+        row.pack(fill="x", padx=12, pady=(8, 0))
+        tk.Label(row, text="Русский голос Piper:", bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(side="left")
+        self.cmb_voice = ttk.Combobox(row, values=list(VOICE_LABELS), state="readonly", width=18)
+        self.cmb_voice.current(0)
+        self.cmb_voice.pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="Скачать голос", style="Link.TButton", command=self._voice_download).pack(side="left", padx=(8, 0))
+        tk.Label(row, text="(качается с зеркал: huggingface → hf-mirror → github)", bg=BG, fg=MUTED,
+                 font=("Segoe UI", 8)).pack(side="left", padx=(8, 0))
         self.txt_about = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
                                  highlightbackground=LINE, font=("Consolas", 9), wrap="word",
                                  padx=8, pady=6, state="disabled")
@@ -998,6 +1011,34 @@ class App:
     def _show_about(self, rows: list[str]) -> None:
         self._set_text(self.lbl_about, "куда всё скачивается")
         self._set_readonly(self.txt_about, "\n".join(rows))
+
+    def _voice_download(self) -> None:
+        """Скачать выбранный русский голос Piper (зеркала) и проверить его."""
+        label = str(self.cmb_voice.get() or "")
+        key = VOICE_KEYS.get(label, "irina")
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/tts/voice", {"voice": key}, timeout=300)
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"скачать голос: {exc}", "err")
+                return
+            self.root.after(0, self._show_voice_dl, key, res if isinstance(res, dict) else {})
+
+        self._bg(work)
+
+    def _show_voice_dl(self, key: str, res: dict[str, Any]) -> None:
+        if res.get("ok"):
+            self._log(f"голос «{key}» готов: {res.get('detail')}", "ok")
+            self._set_text(self.lbl_about, f"голос «{key}» скачан и работает")
+            self._set_readonly(self.txt_about,
+                               f"{res.get('detail')}\nдвижок: {res.get('engine')}, голос: {res.get('voice')}")
+            return
+        self._log(f"голос «{key}» не скачан: {res.get('error') or res.get('detail')}", "err")
+        self._set_text(self.lbl_about, f"голос «{key}» не скачан")
+        self._set_readonly(self.txt_about,
+                           f"не получилось: {res.get('error') or res.get('detail')}\n"
+                           "Проверь интернет (без VPN пробуются три зеркала) и нажми «Скачать голос» ещё раз.")
 
     def _voice_test(self) -> None:
         """Проверка озвучки: панель синтезирует фразу и сообщает, есть ли звук."""

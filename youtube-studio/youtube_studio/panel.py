@@ -621,6 +621,32 @@ a{{color:#7dd3fc}}code{{background:#1f2937;padding:2px 6px;border-radius:6px;wor
         except Exception as exc:  # noqa: BLE001
             return {"ok": False, "error": str(exc), "engine": getattr(tts, "engine", "")}
 
+    @app.post("/api/tts/voice")
+    async def api_tts_voice(request: Request):
+        """Скачать выбранный русский голос Piper: HF → hf-mirror.com → архив GitHub."""
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = {}
+        tts = getattr(ctx, "tts", None)
+        if tts is None:
+            return {"ok": False, "error": "нет движка озвучки"}
+        from .tts import PIPER_VOICES
+
+        voice = str((body or {}).get("voice") or "").strip()
+        if voice not in PIPER_VOICES:
+            return JSONResponse({"ok": False, "error": f"неизвестный голос: {voice}"}, status_code=400)
+        ctx.cfg.set("tts_voice", voice)
+        ctx.cfg.save()
+        tts._download_attempted = False
+        info = tts.detect()
+        try:
+            ctx.runtime.set_engine("tts", _tts_name(tts), tts.engine != "none", tts.detail)
+            ctx.bus.info("озвучка", f"голос {voice}: {tts.detail}")
+        except Exception:  # noqa: BLE001
+            pass
+        return {"ok": bool(info.get("ready")), "voice": voice, **info}
+
     @app.get("/api/qr")
     async def api_qr():
         url = _panel_url(ctx)
