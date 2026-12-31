@@ -398,6 +398,9 @@ class _App:
         self.btn_stop.pack(side="left", padx=(8, 0))
         self.btn_log = ttk.Button(btns, text="Скопировать лог", style="Link.TButton", command=self._copy_log)
         self.btn_log.pack(side="left", padx=(8, 0))
+        self.btn_desktop = ttk.Button(btns, text="Настольная панель", style="Link.TButton",
+                                      command=self._open_desktop, state="disabled")
+        self.btn_desktop.pack(side="left", padx=(8, 0))
         self.btn_close = ttk.Button(btns, text="Закрыть", command=self._on_close, state="disabled")
         self.btn_close.pack(side="right")
 
@@ -466,6 +469,10 @@ class _App:
                         pass
         elif kind == "launched":
             self.btn_stop.configure(state="normal")
+            try:
+                self.btn_desktop.configure(state="normal")
+            except Exception:  # noqa: BLE001
+                pass
             self._log("студия запущена. Управлять ею можно в панели или отсюда: «Остановить студию».", "ok")
         elif kind == "error":
             self._log(str(ev.get("text") or "ошибка"), "err")
@@ -533,6 +540,24 @@ class _App:
                     self.bar.configure(mode="determinate")
         except Exception:  # noqa: BLE001
             pass
+
+    def _open_desktop(self) -> None:
+        """Открывает настольную панель (tkinter-окно) вместо браузера."""
+        py = venv_python(PROJECT_ROOT) or Path(sys.executable)
+        cmd = [str(py), "-m", "youtube_studio", "desktop", "--data-dir", str(self.data_dir),
+               "--port", str(self.port)]
+        kwargs: dict[str, Any] = {"cwd": str(PROJECT_ROOT), "env": _install_env(),
+                                  "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
+                                  "stderr": subprocess.DEVNULL}
+        if os.name == "nt":
+            kwargs["creationflags"] = _no_window_flag() | 0x00000200  # без консоли, своя группа
+        else:
+            kwargs["start_new_session"] = True
+        try:
+            subprocess.Popen(cmd, **kwargs)
+            self._log("открыл настольную панель (окно без браузера)", "ok")
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не удалось открыть настольную панель: {exc}", "err")
 
     def _copy_log(self) -> None:
         """Кладёт в буфер обмена хвост лога студии и текст из окна — чтобы ошибку можно было прислать."""

@@ -1,0 +1,823 @@
+"""Настольное приложение YouTube Studio (tkinter) — панель без браузера.
+
+Запуск:
+    python -m youtube_studio desktop
+    python -m youtube_studio desktop --port 8780 --data-dir data
+
+Окно общается с локальной панелью студии (http://127.0.0.1:<port>) по тому же
+HTTP API, что и браузерная версия, но выглядит как обычное окно Windows: без
+адресной строки, вкладок и панели браузера. Если студия ещё не запущена, окно
+запустит её само (кнопка «Запустить студию»).
+
+Вкладки: Обзор, Каталоги, Видео, Комментарии, Деньги, Обновление.
+
+Работает на чистом Python (tkinter + urllib из стандартной библиотеки) — пакеты
+студии для самого окна не нужны.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DATA_DIR = PROJECT_ROOT / "data"
+DEFAULT_PORT = 8780
+
+BG = "#000000"
+CARD = "#101010"
+FIELD = "#0b0b0b"
+TXT = "#e5e7eb"
+MUTED = "#9ca3af"
+LINE = "#262626"
+ACC = "#cc0000"
+OK = "#22c55e"
+ERR = "#ef4444"
+WARN = "#f59e0b"
+LINK = "#8ab4f8"
+
+
+# ------------------------------------------------------------------ связь с панелью
+class PanelError(RuntimeError):
+    pass
+
+
+def read_token(data_dir: Path | str) -> str:
+    """Ключ доступа к панели (data/panel_token.txt)."""
+    try:
+        return (Path(data_dir) / "panel_token.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+class Panel:
+    """Минимальный HTTP-клиент локальной панели студии."""
+
+    def __init__(self, port: int = DEFAULT_PORT, token: str = "") -> None:
+        self.port = int(port)
+        self.token = str(token or "")
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def _url(self, path: str) -> str:
+        if not self.token:
+            return f"{self.base}{path}"
+        sep = "&" if "?" in path else "?"
+        return f"{self.base}{path}{sep}k={self.token}"
+
+    def _request(self, path: str, data: bytes | None = None, timeout: float = 6.0) -> Any:
+        headers = {"Accept": "application/json"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(self._url(path), data=data, headers=headers,
+                                     method="POST" if data is not None else "GET")
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", "replace")
+            return json.loads(raw) if raw else {}
+        except urllib.error.HTTPError as exc:
+            body = ""
+            try:
+                body = exc.read().decode("utf-8", "replace")[:300]
+            except Exception:  # noqa: BLE001
+                pass
+            raise PanelError(f"HTTP {exc.code}: {body or exc.reason}") from exc
+        except Exception as exc:  # noqa: BLE001
+            raise PanelError(f"{exc.__class__.__name__}: {exc}") from exc
+
+    def get(self, path: str, timeout: float = 6.0) -> Any:
+        return self._request(path, None, timeout)
+
+    def post(self, path: str, payload: dict[str, Any] | None = None, timeout: float = 10.0) -> Any:
+        return self._request(path, json.dumps(payload or {}, ensure_ascii=False).encode("utf-8"), timeout)
+
+    def alive(self, timeout: float = 1.5) -> bool:
+        try:
+            return bool(self.get("/health", timeout=timeout).get("ok"))
+        except Exception:  # noqa: BLE001
+            return False
+
+
+# ------------------------------------------------------------------ приложение
+class App:
+    def __init__(self, root: Any, panel: Panel, data_dir: Path, port: int) -> None:
+        self.root = root
+        self.panel = panel
+        self.data_dir = Path(data_dir)
+        self.port = int(port)
+        self.last_event_id = -1
+        self.videos: list[dict[str, Any]] = []
+        self.comments: list[dict[str, Any]] = []
+        self.catalogs: list[tuple[str, str]] = []
+        self._polling = False
+        self._refreshing: set[str] = set()
+        self._build()
+        self._poll()
+
+    # ---------- построение окна
+    def _build(self) -> None:
+        import tkinter as tk
+        from tkinter import ttk
+
+        self.tk = tk
+        self.ttk = ttk
+        root = self.root
+        root.title("YouTube Studio — настольная панель")
+        root.configure(bg=BG)
+        root.geometry("1020x720")
+        root.minsize(880, 580)
+
+        style = ttk.Style(root)
+        try:
+            style.theme_use("clam")
+        except Exception:  # noqa: BLE001
+            pass
+        style.configure(".", background=BG, foreground=TXT, fieldbackground=FIELD)
+        style.configure("TFrame", background=BG)
+        style.configure("Card.TFrame", background=CARD)
+        style.configure("TLabel", background=BG, foreground=TXT)
+        style.configure("Muted.TLabel", background=BG, foreground=MUTED)
+        style.configure("Card.TLabel", background=CARD, foreground=TXT)
+        style.configure("CardMuted.TLabel", background=CARD, foreground=MUTED)
+        style.configure("Head.TLabel", background=BG, foreground=TXT, font=("Segoe UI", 15, "bold"))
+        style.configure("TButton", background=CARD, foreground=TXT, bordercolor=LINE,
+                        lightcolor=LINE, darkcolor=LINE, padding=(12, 6))
+        style.map("TButton", background=[("disabled", FIELD), ("pressed", "#1c1c1c"), ("active", "#1c1c1c")],
+                  foreground=[("disabled", "#555555")])
+        style.configure("Acc.TButton", background=ACC, foreground="#ffffff", bordercolor=ACC,
+                        lightcolor=ACC, darkcolor=ACC, padding=(12, 6))
+        style.map("Acc.TButton", background=[("disabled", "#5a1010"), ("pressed", "#a30000"), ("active", "#e00000")],
+                  foreground=[("disabled", "#c9a0a0")])
+        style.configure("Link.TButton", background=FIELD, foreground=LINK, bordercolor=LINE,
+                        lightcolor=LINE, darkcolor=LINE, padding=(12, 6))
+        style.map("Link.TButton", background=[("disabled", FIELD), ("active", "#111111")],
+                  foreground=[("disabled", "#3a4a5a")])
+        style.configure("TNotebook", background=BG, bordercolor=LINE, tabmargins=(0, 6, 0, 0))
+        style.configure("TNotebook.Tab", background=CARD, foreground=MUTED, padding=(16, 8))
+        style.map("TNotebook.Tab", background=[("selected", ACC)], foreground=[("selected", "#ffffff")])
+
+        outer = tk.Frame(root, bg=BG)
+        outer.pack(fill="both", expand=True, padx=16, pady=12)
+
+        head = tk.Frame(outer, bg=BG)
+        head.pack(fill="x")
+        tk.Label(head, text="YouTube Studio", bg=BG, fg=TXT, font=("Segoe UI", 16, "bold")).pack(side="left")
+        self.lbl_ver = tk.Label(head, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9))
+        self.lbl_ver.pack(side="left", padx=(10, 0))
+        self.lbl_dot = tk.Label(head, text="●", bg=BG, fg=MUTED, font=("Segoe UI", 12))
+        self.lbl_dot.pack(side="right")
+        self.lbl_state = tk.Label(head, text="проверяю панель…", bg=BG, fg=MUTED, font=("Segoe UI", 10))
+        self.lbl_state.pack(side="right", padx=(0, 8))
+        tk.Frame(outer, bg=LINE, height=2).pack(fill="x", pady=(8, 10))
+
+        self.nb = ttk.Notebook(outer)
+        self.nb.pack(fill="both", expand=True)
+        self.tab_overview = ttk.Frame(self.nb, style="TFrame")
+        self.tab_catalogs = ttk.Frame(self.nb, style="TFrame")
+        self.tab_videos = ttk.Frame(self.nb, style="TFrame")
+        self.tab_comments = ttk.Frame(self.nb, style="TFrame")
+        self.tab_money = ttk.Frame(self.nb, style="TFrame")
+        self.tab_update = ttk.Frame(self.nb, style="TFrame")
+        for name, tab in (("Обзор", self.tab_overview), ("Каталоги", self.tab_catalogs),
+                          ("Видео", self.tab_videos), ("Комментарии", self.tab_comments),
+                          ("Деньги", self.tab_money), ("Обновление", self.tab_update)):
+            self.nb.add(tab, text=name)
+        self.nb.bind("<<NotebookTabChanged>>", self._on_tab)
+
+        self._build_overview()
+        self._build_catalogs()
+        self._build_videos()
+        self._build_comments()
+        self._build_money()
+        self._build_update()
+
+    def _build_overview(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_overview
+        card = tk.Frame(tab, bg=CARD, highlightbackground=LINE, highlightthickness=1)
+        card.pack(fill="x", padx=12, pady=(12, 8))
+        self.lbl_stats = tk.Label(card, text="—", bg=CARD, fg=TXT, font=("Segoe UI", 10), justify="left", anchor="w")
+        self.lbl_stats.pack(fill="x", padx=12, pady=(10, 2))
+        self.lbl_catalog = tk.Label(card, text="—", bg=CARD, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w")
+        self.lbl_catalog.pack(fill="x", padx=12, pady=(0, 2))
+        self.lbl_engines = tk.Label(card, text="—", bg=CARD, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w")
+        self.lbl_engines.pack(fill="x", padx=12, pady=(0, 10))
+
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12, pady=(0, 8))
+        self.btn_start = ttk.Button(btns, text="Старт", style="Acc.TButton",
+                                    command=lambda: self._control("start"))
+        self.btn_start.pack(side="left")
+        self.btn_stop = ttk.Button(btns, text="Стоп", command=lambda: self._control("stop"))
+        self.btn_stop.pack(side="left", padx=(8, 0))
+        self.btn_make = ttk.Button(btns, text="Сделать видео", command=lambda: self._control("produce"))
+        self.btn_make.pack(side="left", padx=(8, 0))
+        self.btn_launch = ttk.Button(btns, text="Запустить студию", style="Link.TButton",
+                                     command=self.start_studio, state="disabled")
+        self.btn_launch.pack(side="left", padx=(8, 0))
+        self.btn_browser = ttk.Button(btns, text="Открыть в браузере", style="Link.TButton",
+                                      command=self._open_browser, state="disabled")
+        self.btn_browser.pack(side="left", padx=(8, 0))
+        self.btn_quit = ttk.Button(btns, text="Выйти", command=self._on_close)
+        self.btn_quit.pack(side="right")
+
+        self.log = tk.Text(tab, bg=FIELD, fg=TXT, insertbackground=TXT, relief="flat", bd=0,
+                           highlightthickness=1, highlightbackground=LINE, font=("Consolas", 9),
+                           wrap="word", padx=8, pady=6, state="disabled")
+        self.log.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self.log.tag_configure("ok", foreground=OK)
+        self.log.tag_configure("err", foreground=ERR)
+        self.log.tag_configure("warn", foreground=WARN)
+        self.log.tag_configure("dim", foreground=MUTED)
+
+    def _build_catalogs(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_catalogs
+        self.lbl_cat_cur = tk.Label(tab, text="текущая тема: —", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w")
+        self.lbl_cat_cur.pack(fill="x", padx=12, pady=(12, 6))
+        box = tk.Frame(tab, bg=BG)
+        box.pack(fill="both", expand=True, padx=12)
+        self.lb_cat = tk.Listbox(box, bg=FIELD, fg=TXT, selectbackground=ACC, selectforeground="#ffffff",
+                                 relief="flat", highlightthickness=1, highlightbackground=LINE,
+                                 font=("Segoe UI", 10), exportselection=False, activestyle="none")
+        sb = tk.Scrollbar(box, orient="vertical", command=self.lb_cat.yview)
+        self.lb_cat.configure(yscrollcommand=sb.set)
+        self.lb_cat.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12, pady=10)
+        ttk.Button(btns, text="Выбрать тему", style="Acc.TButton", command=self._catalog_select).pack(side="left")
+        ttk.Button(btns, text="Сделать видео по теме", command=self._catalog_make).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Обновить список", style="Link.TButton", command=self.refresh_catalogs).pack(side="left", padx=(8, 0))
+
+    def _build_videos(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_videos
+        self.lbl_videos = tk.Label(tab, text="роликов: —", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w")
+        self.lbl_videos.pack(fill="x", padx=12, pady=(12, 6))
+        box = tk.Frame(tab, bg=BG)
+        box.pack(fill="both", expand=True, padx=12)
+        self.lb_videos = tk.Listbox(box, bg=FIELD, fg=TXT, selectbackground=ACC, selectforeground="#ffffff",
+                                    relief="flat", highlightthickness=1, highlightbackground=LINE,
+                                    font=("Segoe UI", 10), exportselection=False, activestyle="none")
+        sb = tk.Scrollbar(box, orient="vertical", command=self.lb_videos.yview)
+        self.lb_videos.configure(yscrollcommand=sb.set)
+        self.lb_videos.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12, pady=10)
+        ttk.Button(btns, text="Обновить", style="Acc.TButton", command=self.refresh_videos).pack(side="left")
+        ttk.Button(btns, text="Открыть файл", command=self._video_open).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Перезалить", command=self._video_reupload).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Удалить", command=self._video_delete).pack(side="left", padx=(8, 0))
+
+    def _build_comments(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_comments
+        self.lbl_comments = tk.Label(tab, text="комментариев: —", bg=BG, fg=MUTED, font=("Segoe UI", 9), anchor="w")
+        self.lbl_comments.pack(fill="x", padx=12, pady=(12, 6))
+        box = tk.Frame(tab, bg=BG)
+        box.pack(fill="both", expand=True, padx=12)
+        self.lb_comments = tk.Listbox(box, bg=FIELD, fg=TXT, selectbackground=ACC, selectforeground="#ffffff",
+                                      relief="flat", highlightthickness=1, highlightbackground=LINE,
+                                      font=("Segoe UI", 10), exportselection=False, activestyle="none")
+        sb = tk.Scrollbar(box, orient="vertical", command=self.lb_comments.yview)
+        self.lb_comments.configure(yscrollcommand=sb.set)
+        self.lb_comments.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12, pady=10)
+        ttk.Button(btns, text="Обновить", style="Acc.TButton", command=self.refresh_comments).pack(side="left")
+        ttk.Button(btns, text="Проверить новые", command=lambda: self._comments_action("comments/check")).pack(side="left", padx=(8, 0))
+        ttk.Button(btns, text="Ответить всем", command=lambda: self._comments_action("comments/reply_all")).pack(side="left", padx=(8, 0))
+
+    def _build_money(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_money
+        self.lbl_money = tk.Label(tab, text="всего: —", bg=BG, fg=TXT, font=("Segoe UI", 13, "bold"), anchor="w")
+        self.lbl_money.pack(fill="x", padx=12, pady=(12, 2))
+        self.lbl_payout = tk.Label(tab, text="", bg=BG, fg=MUTED, font=("Segoe UI", 9), justify="left", anchor="w")
+        self.lbl_payout.pack(fill="x", padx=12, pady=(0, 8))
+        row = tk.Frame(tab, bg=BG)
+        row.pack(fill="x", padx=12, pady=(0, 8))
+        self.en_amount = ttk.Entry(row, width=12)
+        self.en_amount.pack(side="left")
+        self.en_note = ttk.Entry(row, width=40)
+        self.en_note.pack(side="left", padx=(8, 0))
+        self.en_note.insert(0, "выплата AdSense")
+        ttk.Button(row, text="Добавить", style="Acc.TButton", command=self._money_add).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text="Обновить", style="Link.TButton", command=self.refresh_money).pack(side="left", padx=(8, 0))
+        self.txt_money = tk.Text(tab, bg=FIELD, fg=TXT, relief="flat", bd=0, highlightthickness=1,
+                                 highlightbackground=LINE, font=("Consolas", 9), wrap="word",
+                                 padx=8, pady=6, state="disabled")
+        self.txt_money.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+    def _build_update(self) -> None:
+        tk, ttk = self.tk, self.ttk
+        tab = self.tab_update
+        self.lbl_update = tk.Label(tab, text="—", bg=BG, fg=TXT, font=("Segoe UI", 10), justify="left", anchor="w")
+        self.lbl_update.pack(fill="x", padx=12, pady=(12, 8))
+        btns = tk.Frame(tab, bg=BG)
+        btns.pack(fill="x", padx=12)
+        ttk.Button(btns, text="Проверить и обновить", style="Acc.TButton", command=self._update_now).pack(side="left")
+        ttk.Button(btns, text="Обновить", style="Link.TButton", command=self.refresh_update).pack(side="left", padx=(8, 0))
+
+    # ---------- опрос панели
+    def _poll(self) -> None:
+        if self._polling:
+            return
+        self._polling = True
+
+        def work() -> None:
+            data = None
+            err = ""
+            try:
+                data = self.panel.get(f"/api/state?since={self.last_event_id}", timeout=4.0)
+            except Exception as exc:  # noqa: BLE001
+                err = str(exc)
+            self.root.after(0, self._on_state, data, err)
+
+        threading.Thread(target=work, daemon=True).start()
+        self.root.after(3000, self._poll)
+
+    def _on_state(self, data: Any, err: str) -> None:
+        self._polling = False
+        if not isinstance(data, dict):
+            self.lbl_dot.configure(fg=ERR)
+            self.lbl_state.configure(text="студия не запущена")
+            self.lbl_ver.configure(text="")
+            self.btn_start.configure(state="disabled")
+            self.btn_stop.configure(state="disabled")
+            self.btn_make.configure(state="disabled")
+            self.btn_browser.configure(state="disabled")
+            self.btn_launch.configure(state="normal")
+            self._set_text(self.lbl_stats, "Панель недоступна" + (f": {err}" if err else ""))
+            return
+
+        self.lbl_dot.configure(fg=OK)
+        self.lbl_state.configure(text="студия работает")
+        srv = data.get("server") if isinstance(data.get("server"), dict) else {}
+        ver = str(srv.get("version") or "")
+        if not ver:
+            try:
+                from . import __version__ as _ver
+
+                ver = str(_ver)
+            except Exception:  # noqa: BLE001
+                ver = ""
+        self.lbl_ver.configure(text=f"v{ver}" if ver else "")
+        self.btn_start.configure(state="normal")
+        self.btn_stop.configure(state="normal")
+        self.btn_make.configure(state="normal")
+        self.btn_browser.configure(state="normal")
+        self.btn_launch.configure(state="disabled")
+
+        stats = data.get("stats") if isinstance(data.get("stats"), dict) else {}
+        cat = data.get("catalog") if isinstance(data.get("catalog"), dict) else {}
+        engines = data.get("engines") if isinstance(data.get("engines"), dict) else {}
+        state = data.get("state") if isinstance(data.get("state"), dict) else {}
+
+        cm = data.get("comments") if isinstance(data.get("comments"), dict) else {}
+        line1 = (f"роликов: {stats.get('total', 0)} (shorts {stats.get('shorts', 0)}, длинные {stats.get('longs', 0)}) · "
+                 f"опубликовано {stats.get('published', 0)} · ошибок {stats.get('error', 0)} · "
+                 f"комментарии: новых {cm.get('new', 0)} · диск свободно {stats.get('disk_free_gb', '?')} ГБ")
+        self._set_text(self.lbl_stats, line1)
+        self._set_text(self.lbl_catalog, f"тема: {cat.get('label', '—')}")
+        eng_bits = []
+        for key in ("llm", "tts", "images", "youtube"):
+            e = engines.get(key)
+            if isinstance(e, dict):
+                mark = "✓" if e.get("ready") else "…"
+                eng_bits.append(f"{e.get('name', key)}: {mark} {str(e.get('detail') or '')[:60]}")
+        self._set_text(self.lbl_engines, " · ".join(eng_bits) or "движки: —")
+
+        for ev in data.get("new_events") or []:
+            if isinstance(ev, dict):
+                self._append_event(ev)
+        lid = data.get("last_event_id")
+        if isinstance(lid, int):
+            self.last_event_id = lid
+
+        if isinstance(state, dict) and state:
+            st = str(state.get("status") or "")
+            label = str(state.get("stage_label") or state.get("detail") or "")
+            bits = " · ".join(x for x in (st, label) if x)
+            self.lbl_state.configure(text=("студия работает · " + bits) if bits else "студия работает")
+
+    def _append_event(self, ev: dict[str, Any]) -> None:
+        level = str(ev.get("level") or "info")
+        tag = {"ok": "ok", "success": "ok", "error": "err", "err": "err", "warn": "warn"}.get(level, "dim")
+        ts = str(ev.get("ts") or "")[11:19]
+        text = f"[{ts}] {ev.get('stage', '')}: {ev.get('message', '')}"
+        self._log(text, tag)
+
+    def _set_text(self, widget: Any, text: str) -> None:
+        try:
+            widget.configure(text=text)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _log(self, text: str, tag: str = "dim") -> None:
+        try:
+            self.log.configure(state="normal")
+            self.log.insert("end", time.strftime("[%H:%M:%S] ") + text + "\n", (tag,))
+            lines = int(self.log.index("end-1c").split(".")[0])
+            if lines > 900:
+                self.log.delete("1.0", "100.0")
+            self.log.see("end")
+            self.log.configure(state="disabled")
+        except Exception:  # noqa: BLE001
+            pass
+
+    # ---------- действия
+    def _bg(self, fn: Any, *args: Any) -> None:
+        def run() -> None:
+            try:
+                fn(*args)
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"ошибка: {exc}", "err")
+        threading.Thread(target=run, daemon=True).start()
+
+    def _control(self, action: str) -> None:
+        self._log(f"действие: {action}", "dim")
+
+        def work() -> None:
+            try:
+                self.panel.post("/api/control", {"action": action})
+                self.root.after(0, self._log, f"{action}: ок", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"{action}: {exc}", "err")
+            self.root.after(0, self._poll)
+
+        self._bg(work)
+
+    def start_studio(self) -> None:
+        """Запускает студию (если панель ещё не поднята) — как это делает окно установки."""
+        from . import gui as gui_mod
+
+        self.btn_launch.configure(state="disabled")
+        self._log("запускаю студию…", "dim")
+
+        def work() -> None:
+            try:
+                gui_mod.launch_studio(PROJECT_ROOT, self.data_dir, port=self.port)
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"не удалось запустить студию: {exc}", "err")
+                self.root.after(0, self.btn_launch.configure, state="normal")
+                return
+            for _ in range(120):
+                if self.panel.alive():
+                    self.root.after(0, self._log, "студия запущена", "ok")
+                    self.root.after(0, self._poll)
+                    return
+                time.sleep(0.5)
+            self.root.after(0, self._log, "студия не ответила за 60 с — смотрите data/studio.log", "err")
+            self.root.after(0, self.btn_launch.configure, state="normal")
+
+        self._bg(work)
+
+    def _open_browser(self) -> None:
+        import webbrowser
+        try:
+            webbrowser.open(self.panel._url("/"))
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не удалось открыть браузер: {exc}", "err")
+
+    def _on_close(self) -> None:
+        try:
+            self.root.destroy()
+        except Exception:  # noqa: BLE001
+            pass
+
+    # ---------- вкладки
+    def _on_tab(self, _event: Any = None) -> None:
+        try:
+            idx = self.nb.index(self.nb.select())
+        except Exception:  # noqa: BLE001
+            return
+        name = self.nb.tab(idx, "text")
+        if name == "Каталоги":
+            self.refresh_catalogs()
+        elif name == "Видео":
+            self.refresh_videos()
+        elif name == "Комментарии":
+            self.refresh_comments()
+        elif name == "Деньги":
+            self.refresh_money()
+        elif name == "Обновление":
+            self.refresh_update()
+
+    def _once(self, key: str, fn: Any) -> None:
+        """Не запускать одну и ту же загрузку параллельно."""
+        if key in self._refreshing:
+            return
+        self._refreshing.add(key)
+        try:
+            fn()
+        finally:
+            self._refreshing.discard(key)
+
+    def refresh_catalogs(self) -> None:
+        self._once("catalogs", self._load_catalogs)
+
+    def _load_catalogs(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/catalogs")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"каталоги: {exc}", "err")
+                return
+            tree = data.get("tree") if isinstance(data, dict) else []
+            items: list[tuple[str, str]] = []
+            for node in tree or []:
+                for kid in (node.get("children") or []):
+                    items.append((str(kid.get("id") or ""), f"{node.get('label', '')} → {kid.get('label', '')}"))
+            cur = data.get("current") if isinstance(data, dict) else {}
+            self.root.after(0, self._show_catalogs, items, cur)
+
+        self._bg(work)
+
+    def _show_catalogs(self, items: list[tuple[str, str]], cur: dict[str, Any]) -> None:
+        self.catalogs = items
+        self.lb_cat.delete(0, "end")
+        for _cid, label in items:
+            self.lb_cat.insert("end", label)
+        self._set_text(self.lbl_cat_cur, f"текущая тема: {cur.get('label', '—')}")
+
+    def _catalog_sel(self) -> str:
+        sel = self.lb_cat.curselection()
+        if not sel:
+            self._log("сначала выберите тему в списке", "warn")
+            return ""
+        return self.catalogs[sel[0]][0]
+
+    def _catalog_select(self) -> None:
+        cid = self._catalog_sel()
+        if not cid:
+            return
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/catalog/select", {"id": cid})
+                self.root.after(0, self._log, f"тема выбрана: {res.get('label', cid)}", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"тема: {exc}", "err")
+            self.root.after(0, self._load_catalogs)
+
+        self._bg(work)
+
+    def _catalog_make(self) -> None:
+        cid = self._catalog_sel()
+        if not cid:
+            return
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/catalog/make", {"id": cid})
+                self.root.after(0, self._log, f"запрошен ролик: {res.get('kind', '')}", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"ролик: {exc}", "err")
+
+        self._bg(work)
+
+    def refresh_videos(self) -> None:
+        self._once("videos", self._load_videos)
+
+    def _load_videos(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/videos?limit=80")
+                items = data.get("videos") if isinstance(data, dict) else []
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"видео: {exc}", "err")
+                return
+            self.root.after(0, self._show_videos, items or [])
+
+        self._bg(work)
+
+    def _show_videos(self, items: list[dict[str, Any]]) -> None:
+        self.videos = items
+        self.lb_videos.delete(0, "end")
+        for v in items:
+            self.lb_videos.insert("end", f"#{v.get('id')} · {v.get('status')} · {str(v.get('title') or '')[:70]}")
+        self._set_text(self.lbl_videos, f"роликов: {len(items)}")
+
+    def _video_sel(self) -> dict[str, Any] | None:
+        sel = self.lb_videos.curselection()
+        if not sel or sel[0] >= len(self.videos):
+            self._log("сначала выберите ролик в списке", "warn")
+            return None
+        return self.videos[sel[0]]
+
+    def _video_open(self) -> None:
+        v = self._video_sel()
+        if not v:
+            return
+        path = str(v.get("path") or "")
+        if not path or not Path(path).is_file():
+            self._log("файла ролика нет на диске", "warn")
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(path)  # type: ignore[attr-defined]
+            else:
+                subprocess.Popen(["xdg-open", path])
+        except Exception as exc:  # noqa: BLE001
+            self._log(f"не открыть файл: {exc}", "err")
+
+    def _video_reupload(self) -> None:
+        v = self._video_sel()
+        if not v:
+            return
+        vid = int(v.get("id") or 0)
+
+        def work() -> None:
+            try:
+                res = self.panel.post(f"/api/videos/{vid}/reupload", {})
+                self.root.after(0, self._log, f"перезалить #{vid}: {res.get('ok')}", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"перезалить: {exc}", "err")
+            self.root.after(0, self._load_videos)
+
+        self._bg(work)
+
+    def _video_delete(self) -> None:
+        v = self._video_sel()
+        if not v:
+            return
+        vid = int(v.get("id") or 0)
+        from tkinter import messagebox
+        if not messagebox.askyesno("YouTube Studio", f"Удалить ролик #{vid}?"):
+            return
+
+        def work() -> None:
+            try:
+                self.panel.post(f"/api/videos/{vid}/delete", {})
+                self.root.after(0, self._log, f"ролик #{vid} удалён", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"удалить: {exc}", "err")
+            self.root.after(0, self._load_videos)
+
+        self._bg(work)
+
+    def refresh_comments(self) -> None:
+        self._once("comments", self._load_comments)
+
+    def _load_comments(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/comments?limit=80")
+                items = data.get("items") if isinstance(data, dict) else None
+                if items is None and isinstance(data, dict):
+                    items = data.get("comments") or []
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"комментарии: {exc}", "err")
+                return
+            self.root.after(0, self._show_comments, items or [])
+
+        self._bg(work)
+
+    def _show_comments(self, items: list[dict[str, Any]]) -> None:
+        self.comments = items
+        self.lb_comments.delete(0, "end")
+        for c in items:
+            self.lb_comments.insert("end", f"#{c.get('id')} · {c.get('status')} · {str(c.get('text') or c.get('author') or '')[:80]}")
+        self._set_text(self.lbl_comments, f"комментариев: {len(items)}")
+
+    def _comments_action(self, path: str) -> None:
+        def work() -> None:
+            try:
+                res = self.panel.post(f"/api/{path}", {})
+                self.root.after(0, self._log, f"{path}: {res}", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"{path}: {exc}", "err")
+            self.root.after(0, self._load_comments)
+
+        self._bg(work)
+
+    def refresh_money(self) -> None:
+        self._once("money", self._load_money)
+
+    def _load_money(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/money")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"деньги: {exc}", "err")
+                return
+            self.root.after(0, self._show_money, data if isinstance(data, dict) else {})
+
+        self._bg(work)
+
+    def _show_money(self, data: dict[str, Any]) -> None:
+        money = data.get("money") if isinstance(data.get("money"), dict) else {}
+        payout = data.get("payout") if isinstance(data.get("payout"), dict) else {}
+        total = money.get("total", 0)
+        self._set_text(self.lbl_money, f"всего: {total} ({money.get('count', 0)} записей)")
+        self._set_text(self.lbl_payout, str(payout.get("where") or ""))
+        lines = []
+        for e in money.get("entries") or []:
+            lines.append(f"{str(e.get('at') or e.get('ts') or '')[:16]}  +{e.get('amount')}  {e.get('note') or ''}")
+        self._set_readonly(self.txt_money, "\n".join(lines) or "пока нет записей")
+
+    def _set_readonly(self, widget: Any, text: str) -> None:
+        try:
+            widget.configure(state="normal")
+            widget.delete("1.0", "end")
+            widget.insert("end", text)
+            widget.configure(state="disabled")
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _money_add(self) -> None:
+        try:
+            amount = float(str(self.en_amount.get()).replace(",", ".").strip())
+        except ValueError:
+            self._log("сумма должна быть числом", "warn")
+            return
+        note = str(self.en_note.get()).strip()
+
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/money", {"amount": amount, "note": note})
+                if isinstance(res, dict) and res.get("ok") is False:
+                    self.root.after(0, self._log, f"деньги: {res.get('error')}", "err")
+                else:
+                    self.root.after(0, self._log, f"добавлено {amount} ({note})", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"деньги: {exc}", "err")
+            self.root.after(0, self._load_money)
+
+        self._bg(work)
+
+    def refresh_update(self) -> None:
+        self._once("update", self._load_update)
+
+    def _load_update(self) -> None:
+        def work() -> None:
+            try:
+                data = self.panel.get("/api/update")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"обновление: {exc}", "err")
+                return
+            self.root.after(0, self._show_update, data if isinstance(data, dict) else {})
+
+        self._bg(work)
+
+    def _show_update(self, data: dict[str, Any]) -> None:
+        bits = [
+            f"установлено: {data.get('current')}",
+            f"на GitHub: {data.get('latest') or '—'}",
+            f"проверяли: {data.get('checked_at') or '—'}",
+            f"доступно обновление: {'да' if data.get('available') else 'нет'}",
+        ]
+        if data.get("last_error"):
+            bits.append(f"ошибка: {data['last_error']}")
+        self._set_text(self.lbl_update, "\n".join(bits))
+
+    def _update_now(self) -> None:
+        def work() -> None:
+            try:
+                res = self.panel.post("/api/update", {})
+                self.root.after(0, self._log, f"обновление запущено: {res}", "ok")
+            except Exception as exc:  # noqa: BLE001
+                self.root.after(0, self._log, f"обновление: {exc}", "err")
+            self.root.after(0, self._load_update)
+
+        self._bg(work)
+
+
+# ------------------------------------------------------------------ запуск
+def run_desktop(data_dir: Path | str = DEFAULT_DATA_DIR, port: int = DEFAULT_PORT) -> int:
+    """Открывает окно настольной панели. Возвращает код выхода."""
+    try:
+        import tkinter as tk
+    except Exception as exc:  # noqa: BLE001
+        print(f"tkinter недоступен ({exc}). Откройте панель в браузере: "
+              f"http://127.0.0.1:{int(port)}/?k={read_token(Path(data_dir))}")
+        return 2
+    token = read_token(Path(data_dir))
+    panel = Panel(int(port), token)
+    root = tk.Tk()
+    App(root, panel, Path(data_dir), int(port))
+    root.mainloop()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="youtube_studio desktop",
+                                 description="настольная панель YouTube Studio (окно, без браузера)")
+    ap.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR))
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    a = ap.parse_args(argv)
+    return run_desktop(a.data_dir, int(a.port))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
