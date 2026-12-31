@@ -126,7 +126,17 @@ def create_app(ctx: PanelContext):
     # ------------------------------------------------------------ страницы
     @app.get("/")
     async def index():
-        return HTMLResponse(PANEL_HTML.read_text(encoding="utf-8"))
+        try:
+            return HTMLResponse(PANEL_HTML.read_text(encoding="utf-8"))
+        except OSError:
+            return HTMLResponse(
+                "<meta charset='utf-8'><body style='background:#0b0e14;color:#e5e7eb;"
+                "font-family:system-ui;padding:32px'><h2>YouTube Studio</h2>"
+                "<p>Не найден файл панели <code>panel_ui.html</code> — студия распакована не полностью.</p>"
+                "<p>Что делать: запустите установщик ещё раз (он докачает недостающие файлы) "
+                "или нажмите в панели «Обновить сейчас».</p></body>",
+                status_code=500,
+            )
 
     @app.get("/qr")
     async def qr_page():

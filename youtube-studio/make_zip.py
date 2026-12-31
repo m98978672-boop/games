@@ -83,8 +83,10 @@ def build_zip(studio_dir: Path, setup_exe: Path | None = None, flat: bool = Fals
 
     pkg = studio_dir / "youtube_studio"
     if pkg.is_dir():
-        for f in sorted(pkg.rglob("*.py")):
-            if "__pycache__" in f.parts:
+        # НЕ только *.py: панель читает youtube_studio/panel_ui.html — без него
+        # главная страница падала с FileNotFoundError (так было в 1.0.9)
+        for f in sorted(pkg.rglob("*")):
+            if not f.is_file() or "__pycache__" in f.parts or f.suffix == ".pyc":
                 continue
             add(f.relative_to(studio_dir).as_posix(), f.read_bytes())
 

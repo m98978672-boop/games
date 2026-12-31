@@ -21,7 +21,8 @@ class TestZip(unittest.TestCase):
         names = z.namelist()
         self.assertIn(LAUNCH, names)
         for need in ("YouTube-Studio/start.bat", "YouTube-Studio/start.ps1",
-                     "YouTube-Studio/youtube_studio/gui.py", "YouTube-Studio/requirements.txt"):
+                     "YouTube-Studio/youtube_studio/gui.py", "YouTube-Studio/requirements.txt",
+                     "YouTube-Studio/youtube_studio/panel_ui.html"):
             self.assertIn(need, names)
         # «Запуск ПО.bat» — тот же ASCII-лаунчер с CRLF
         bat = z.read(LAUNCH)

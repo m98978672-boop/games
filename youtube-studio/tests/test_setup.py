@@ -105,6 +105,8 @@ class TestSetupExe(unittest.TestCase):
             names = zipfile.ZipFile(io.BytesIO(data)).namelist()
             self.assertIn("start.ps1", names)
             self.assertIn("youtube_studio/gui.py", names)
+            self.assertIn("youtube_studio/panel_ui.html", names,
+                          "без html панели главная страница падает (FileNotFoundError в 1.0.9)")
             self.assertFalse(any(n.startswith("YouTube-Studio/") for n in names),
                              "в установщике не должно быть верхней папки YouTube-Studio/")
             self.assertNotIn("YouTube-Studio/", names)

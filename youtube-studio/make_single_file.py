@@ -81,8 +81,9 @@ def payload_zip(studio_dir: Path) -> bytes:
             files.append((name, p.read_bytes()))
     pkg = Path(studio_dir) / "youtube_studio"
     if pkg.is_dir():
-        for f in sorted(pkg.rglob("*.py")):
-            if "__pycache__" in f.parts:
+        # все файлы пакета, не только .py: панели нужен panel_ui.html
+        for f in sorted(pkg.rglob("*")):
+            if not f.is_file() or "__pycache__" in f.parts or f.suffix == ".pyc":
                 continue
             files.append((f.relative_to(studio_dir).as_posix(), f.read_bytes()))
     files.append(("ЧИТАЙ-МЕНЯ.txt", README_TXT.encode("utf-8")))
