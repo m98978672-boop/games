@@ -13,8 +13,14 @@ local OWNED_ATTRIBUTE = "CastleBarbariansOwned"
 local GENERATOR_NAME = "CastleBarbariansGenerator"
 local MAP_NAME = "CastleBarbariansMap"
 local ASSETS_NAME = "CastleBarbariansAssets"
+-- Authoring coordinates describe the original 900 x 900 layout. The finished
+-- world is proportionally normalized to 180 x 180 so a standard R6 character
+-- remains a normal size relative to buildings, fields and paths.
 local MAP_WIDTH = 900
 local MAP_DEPTH = 900
+local MAP_SCALE = 0.2
+local WORLD_MAP_WIDTH = MAP_WIDTH * MAP_SCALE
+local WORLD_MAP_DEPTH = MAP_DEPTH * MAP_SCALE
 
 -- The layout helpers below use a readable Z-up authoring convention:
 -- X/Y are the ground plane and Z is height. Roblox itself is Y-up.
@@ -129,14 +135,17 @@ return function()
 
 	local map = make("Folder", MAP_NAME, Workspace)
 	map:SetAttribute("Generator", GENERATOR_NAME)
-	map:SetAttribute("MapWidth", MAP_WIDTH)
-	map:SetAttribute("MapDepth", MAP_DEPTH)
-	map:SetAttribute("CastleInteriorWidth", 348)
-	map:SetAttribute("CastleInteriorDepth", 348)
-	map:SetAttribute("CastleOuterWidth", 380)
-	map:SetAttribute("CastleOuterDepth", 380)
-	map:SetAttribute("WallHeight", 48)
-	map:SetAttribute("GateWidth", 48)
+	map:SetAttribute("MapWidth", WORLD_MAP_WIDTH)
+	map:SetAttribute("MapDepth", WORLD_MAP_DEPTH)
+	map:SetAttribute("AuthoringMapWidth", MAP_WIDTH)
+	map:SetAttribute("AuthoringMapDepth", MAP_DEPTH)
+	map:SetAttribute("MapScale", MAP_SCALE)
+	map:SetAttribute("CastleInteriorWidth", 348 * MAP_SCALE)
+	map:SetAttribute("CastleInteriorDepth", 348 * MAP_SCALE)
+	map:SetAttribute("CastleOuterWidth", 380 * MAP_SCALE)
+	map:SetAttribute("CastleOuterDepth", 380 * MAP_SCALE)
+	map:SetAttribute("WallHeight", 48 * MAP_SCALE)
+	map:SetAttribute("GateWidth", 48 * MAP_SCALE)
 
 	local assets = make("Folder", ASSETS_NAME, ServerStorage)
 	assets:SetAttribute("Generator", GENERATOR_NAME)
@@ -318,8 +327,10 @@ return function()
 	local fields = make("Folder", "Fields", castle)
 	local function makeField(name, cx, cy)
 		local field = make("Folder", name, fields)
-		field:SetAttribute("Width", 140)
-		field:SetAttribute("Depth", 90)
+		field:SetAttribute("Width", 140 * MAP_SCALE)
+		field:SetAttribute("Depth", 90 * MAP_SCALE)
+		field:SetAttribute("AuthoringWidth", 140)
+		field:SetAttribute("AuthoringDepth", 90)
 		boxAt(field, name .. "_Soil", cx, cy, 0.3, 140, 90, 0.6, C.Soil, {
 			canCollide = false,
 			canQuery = false,
@@ -927,9 +938,32 @@ return function()
 		finishTool(handle)
 	end
 
+	-- Normalize only the environment. R6 templates and Tools were built at
+	-- standard character scale and must not be shrunk with the map. SpawnLocation
+	-- volumes are gameplay objects too, so keep PlayerSpawn usable at ground level.
+	local function normalizeMapScale(root, scale)
+		for _, descendant in ipairs(root:GetDescendants()) do
+			if descendant:IsA("SpawnLocation") then
+				-- PlayerSpawn is at the origin and intentionally keeps its standard
+				-- 4 x 1 x 4 volume; class spawns are created at the same scale later.
+			elseif descendant:IsA("BasePart") then
+				local cf = descendant.CFrame
+				local oldPosition = cf.Position
+				local rotation = CFrame.new(oldPosition):Inverse() * cf
+				descendant.CFrame = CFrame.new(oldPosition * scale) * rotation
+				descendant.Size = descendant.Size * scale
+			elseif descendant:IsA("Attachment") then
+				descendant.Position = descendant.Position * scale
+			elseif descendant:IsA("PointLight") then
+				descendant.Range = descendant.Range * scale
+			end
+		end
+	end
+	normalizeMapScale(map, MAP_SCALE)
+
 	print(string.format(
-		"[CastleBarbarians] Generated %s (%dx%d) and %s with 5 R6 templates and 7 Tools.",
-		MAP_NAME, MAP_WIDTH, MAP_DEPTH, ASSETS_NAME
+		"[CastleBarbarians] Generated %s (%gx%g) and %s with 5 R6 templates and 7 Tools.",
+		MAP_NAME, WORLD_MAP_WIDTH, WORLD_MAP_DEPTH, ASSETS_NAME
 	))
 	print("[CastleBarbarians] Save the place in Studio after generation. Run CastleBarbariansDiagnostics to verify it.")
 end

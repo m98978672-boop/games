@@ -9,6 +9,7 @@ local ServerStorage = game:GetService("ServerStorage")
 return function()
 	local map = Workspace:FindFirstChild("CastleBarbariansMap")
 	local assets = ServerStorage:FindFirstChild("CastleBarbariansAssets")
+	local mapScale = map and map:GetAttribute("MapScale") or 1
 	local missing = {}
 
 	local function fail(path)
@@ -170,9 +171,9 @@ return function()
 		local field = findRelative(map, "Castle/Fields/" .. fieldName)
 		local soil = field and field:FindFirstChild(fieldName .. "_Soil")
 		if soil and soil:IsA("BasePart") then
-			if soil.Size.X < 140 or soil.Size.Z < 90 then
-				fail(string.format("Workspace.CastleBarbariansMap/Castle/Fields/%s/%s_Soil (expected at least 140 x 90 on X/Z, got %s)",
-					fieldName, fieldName, tostring(soil.Size)))
+			if soil.Size.X + 0.01 < 140 * mapScale or soil.Size.Z + 0.01 < 90 * mapScale then
+				fail(string.format("Workspace.CastleBarbariansMap/Castle/Fields/%s/%s_Soil (expected at least %g x %g on X/Z, got %s)",
+					fieldName, fieldName, 140 * mapScale, 90 * mapScale, tostring(soil.Size)))
 			end
 		elseif field then
 			fail("Workspace.CastleBarbariansMap/Castle/Fields/" .. fieldName .. "/" .. fieldName .. "_Soil")
@@ -182,12 +183,17 @@ return function()
 	-- Catch the former Z-up ground regression as well as a missing Ground.
 	local ground = findRelative(map, "Ground")
 	if ground and ground:IsA("BasePart") then
-		if math.abs(ground.Size.X - 900) > 0.01 or math.abs(ground.Size.Y - 4) > 0.01 or math.abs(ground.Size.Z - 900) > 0.01 then
-			fail("Workspace.CastleBarbariansMap/Ground (expected a 900 x 4 x 900 Y-up ground part, got " .. tostring(ground.Size) .. ")")
+		if math.abs(ground.Size.X - 900 * mapScale) > 0.01
+			or math.abs(ground.Size.Y - 4 * mapScale) > 0.01
+			or math.abs(ground.Size.Z - 900 * mapScale) > 0.01 then
+			fail("Workspace.CastleBarbariansMap/Ground (expected a " .. tostring(900 * mapScale) .. " x "
+				.. tostring(4 * mapScale) .. " x " .. tostring(900 * mapScale) .. " Y-up ground part, got "
+				.. tostring(ground.Size) .. ")")
 		end
 		local groundPosition = ground.CFrame.Position
-		if math.abs(groundPosition.X) > 0.01 or math.abs(groundPosition.Y + 2) > 0.01 or math.abs(groundPosition.Z) > 0.01 then
-			fail("Workspace.CastleBarbariansMap/Ground (expected center (0, -2, 0), got " .. tostring(groundPosition) .. ")")
+		if math.abs(groundPosition.X) > 0.01 or math.abs(groundPosition.Y + 2 * mapScale) > 0.01 or math.abs(groundPosition.Z) > 0.01 then
+			fail("Workspace.CastleBarbariansMap/Ground (expected center (0, " .. tostring(-2 * mapScale) .. ", 0), got "
+				.. tostring(groundPosition) .. ")")
 		end
 	end
 	local playerSpawn = findRelative(map, "Points/Spawns/PlayerSpawn")
