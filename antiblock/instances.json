@@ -1,49 +1,45 @@
 {
- "updated": "2026-12-31T20:01:11.305Z",
+ "updated": "2027-01-01T07:19:37.110Z",
  "invidious": [
   {
    "url": "https://invidious.tiekoetter.com",
-   "ms": 731
+   "ms": 532
   },
   {
    "url": "https://inv.nadeko.net",
-   "ms": 1288
+   "ms": 1085
   }
  ],
  "piped": [
   {
    "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 42
-  },
-  {
-   "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 77
+   "ms": 39
   },
   {
    "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 83
+   "ms": 73
+  },
+  {
+   "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 80
   }
  ],
  "pipedApis": [
   {
    "url": "https://pipedapi.ducks.party",
-   "ms": 563
+   "ms": 554
   },
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 1440
+   "ms": 1553
   }
  ],
- "player": {
-  "https://pipedapi.ducks.party": {
-   "p": 1,
-   "h": false
-  }
- },
+ "player": {},
  "stale": [],
  "notes": [
   "официальный API Piped не ответил",
-  "фронтенды переключены на запасной API https://pipedapi.ducks.party"
+  "фронтенды переключены на запасной API https://pipedapi.ducks.party",
+  "ни один инстанс не отдал потоки встроенному плееру"
  ],
  "pipedApi": "https://pipedapi.ducks.party"
 }
