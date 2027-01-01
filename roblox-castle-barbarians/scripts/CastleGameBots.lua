@@ -117,7 +117,18 @@ return function(core, combat)
 				tool:SetAttribute("CastleNPC", true)
 				tool:SetAttribute("CastleBot", true)
 				tool:SetAttribute("CastleGameManaged", true)
+				tool.CanBeDropped = false
 				tool.Parent = backpack
+				local handle = tool:FindFirstChild("Handle")
+				local rightArm = model:FindFirstChild("Right Arm")
+				if handle and rightArm then
+					handle.CFrame = rightArm.CFrame * CFrame.new(0, -1, 0)
+					local grip = Instance.new("WeldConstraint")
+					grip.Name = "CastleBotGrip"
+					grip.Part0 = handle
+					grip.Part1 = rightArm
+					grip.Parent = handle
+				end
 			end
 		end
 

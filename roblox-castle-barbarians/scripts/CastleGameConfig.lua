@@ -65,7 +65,7 @@ for _, class in pairs(classes) do
 end
 
 return {
-	Version = 2,
+	Version = 3,
 	DefaultClass = "Worker",
 	ClassOrder = { "Worker", "Guard", "King", "Barbarian", "BarbarianKing" },
 	Classes = classes,
