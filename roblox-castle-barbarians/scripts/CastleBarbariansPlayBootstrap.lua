@@ -16,6 +16,23 @@ else
 	warn(string.format("[CastleBarbarians] Play bootstrap finished with %d diagnostic failure(s).", #missing))
 end
 
+-- Start the server-authoritative class system after the existing map/assets
+-- have been generated. Keep the original prototype playable if this optional
+-- module is not installed yet.
+local castleGameFolder = ServerScriptService:FindFirstChild("CastleGame")
+local castleGameModule = castleGameFolder and castleGameFolder:FindFirstChild("CastleGameServer")
+if castleGameModule then
+	local gameOk, gameError = pcall(function()
+		local castleGame = require(castleGameModule)
+		castleGame.start()
+	end)
+	if not gameOk then
+		warn("[CastleGame] Could not start class system: " .. tostring(gameError))
+	end
+else
+	warn("[CastleGame] CastleGameServer is not installed; class system is disabled.")
+end
+
 -- Simple classic-R6 facial animation. The face parts are created by the
 -- generator and welded to each Head. This is blinking/mouth motion, not a
 -- dynamic-head facial rig (which would require an external head asset).

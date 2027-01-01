@@ -5,8 +5,8 @@
 
 - [`scripts/CastleBarbariansGenerator.lua`](scripts/CastleBarbariansGenerator.lua) — карта, точки, персонажи и инструменты;
 - [`scripts/CastleBarbariansDiagnostics.lua`](scripts/CastleBarbariansDiagnostics.lua) — проверка важных объектов в Output;
-- [`scripts/CastleBarbariansToolTester.lua`](scripts/CastleBarbariansToolTester.lua) — тестовая выдача всех инструментов;
-- [`scripts/CastleBarbariansPlayBootstrap.lua`](scripts/CastleBarbariansPlayBootstrap.lua) — перегенерация и диагностика при server Play.
+- [`scripts/CastleBarbariansToolTester.lua`](scripts/CastleBarbariansToolTester.lua) — тестовая выдача всех инструментов; в готовом place отключён, чтобы не мешать классовой системе;
+- [`scripts/CastleBarbariansPlayBootstrap.lua`](scripts/CastleBarbariansPlayBootstrap.lua) — перегенерация, диагностика и запуск классовой системы при server Play;
 
 ## Готовый place-файл
 
@@ -14,9 +14,9 @@
 
 У R6-шаблонов и `StarterCharacter` есть простое процедурное лицо: два глаза и рот, приваренные к `Head`. `CastleBarbariansPlayBootstrap` добавляет моргание и лёгкое движение рта. Это не dynamic-head мимика: настоящие мимические анимации требуют отдельного dynamic head. Для использования пользовательского `StarterCharacter` у `StarterPlayer.LoadCharacterAppearance` стоит `false`.
 
-Откройте файл в Roblox Studio через **File → Open from File**. При нажатии **Play** встроенный `CastleBarbariansPlayBootstrap` запускает генератор и диагностику; `CastleBarbariansToolTester` остаётся включённым. В игровом чате также доступна команда `/givealltools`.
+Откройте файл в Roblox Studio через **File → Open from File**. При нажатии **Play** встроенный `CastleBarbariansPlayBootstrap` запускает генератор, диагностику и систему классов. В готовом place старый `CastleBarbariansToolTester` отключён; для отдельной проверки его можно включить вручную.
 
-> **Статус проверки:** XML разобран `rbx-dom`, referents, ссылки, attributes и вложенность проверены; все встроенные источники прошли Luau syntax check; mock-тесты генерации, структуры, ownership, `TouchInterest` и выдачи Tools прошли. Пользовательский Playtest выявил ошибки `TouchInterest` и `PlayerChatted`; после их исправления нужен повторный Playtest для проверки physics, replication, анимации лица и визуального grip.
+> **Статус проверки:** XML разобран `rbx-dom`, referents, ссылки, attributes, типы свойств и вложенность проверены; все встроенные источники прошли Luau syntax check; mock-тесты генерации, структуры, ownership, `TouchInterest`, выдачи Tools и классовой системы прошли. Это не заменяет Roblox Studio: открыть place, проверить replication, физику, респавн, grips и анимацию лица в реальном Playtest пока необходимо.
 
 ## Почему мир кажется большим
 
@@ -163,7 +163,7 @@ ServerStorage
 
 ## 5. Тестовая выдача всех семи инструментов
 
-В готовом place тестер уже встроен и включён. Ниже — ручной вариант для другого place.
+В готовом place тестер уже встроен, но отключён, чтобы не выдавать все Tools одновременно с классовой системой. Ниже — ручной вариант для другого place или отдельной проверки.
 
 1. В `ServerScriptService` вставьте **Script** (не ModuleScript) с именем `CastleBarbariansToolTester`.
 2. Вставьте весь [`scripts/CastleBarbariansToolTester.lua`](scripts/CastleBarbariansToolTester.lua).
@@ -333,3 +333,56 @@ ServerStorage.CastleBarbariansAssets/Tools/Sickle
 ```
 
 У каждого Tool полный путь к handle: добавьте `/Handle` к пути инструмента.
+
+## Часть 1 — классы, стороны и конфигурация
+
+В place добавлены следующие объекты (карта не перестраивается заново):
+
+```text
+ReplicatedStorage.CastleGame/Config                         ModuleScript, общие настройки
+ReplicatedStorage.CastleGame/Remotes/SelectClass            RemoteFunction
+ReplicatedStorage.CastleGame/Remotes/GetState               RemoteFunction
+ReplicatedStorage.CastleGame/Remotes/ClassChanged           RemoteEvent
+ReplicatedStorage.CastleGame/Remotes/Notice                 RemoteEvent
+ServerScriptService.CastleGame/CastleGameServer             серверный ModuleScript
+StarterPlayer.StarterPlayerScripts/CastleGameClient          LocalScript с выбором класса
+Workspace.CastleGameRuntime                                 создаётся сервером при Play
+Teams.CastleKingdom / Teams.BarbarianCamp                   создаётся сервером при Play
+```
+
+Исходные файлы находятся в `scripts/CastleGameConfig.lua`,
+`scripts/CastleGameServer.lua` и `scripts/CastleGameClient.lua`.
+`CastleBarbariansPlayBootstrap` запускает `CastleGameServer` после генератора карты.
+Старый `CastleBarbariansToolTester` оставлен для справки, но его `Enabled` выключен:
+он больше не должен выдавать все семь Tools вместе с классовой системой.
+
+Стартовый баланс:
+
+| Класс | Сторона | Здоровье | Скорость | Tools |
+|---|---|---:|---:|---|
+| Worker | Королевство | 75 | 16 | Hoe, Sickle |
+| Guard | Королевство | 150 | 14 | Sword, Spear |
+| King | Королевство | 200 | 15 | BattleAxe, Dagger |
+| Barbarian | Варвары | 100 | 18 | Club, Dagger |
+| BarbarianKing | Варвары | 225 | 16 | BattleAxe, Club |
+
+Сервер проверяет название класса, доступность короля и кулдаун смены класса.
+При смерти используется `Player.RespawnLocation`; при смене класса старое снаряжение
+из семи известных Tools удаляется и выдаётся заново. Runtime SpawnLocation создаются
+на основе существующих маркеров `Points/Spawns/*`, поэтому новые точки на карте не нужны.
+
+### Проверка Part 1 в Studio
+
+1. Откройте готовый place и нажмите **Play** минимум с двумя клиентами.
+2. Проверьте Output: ошибок запуска `CastleGameServer` и `MISSING` для обязательных
+   объектов быть не должно.
+3. Выберите Worker, Guard, King, Barbarian и BarbarianKing по очереди. Проверяются
+   сторона, здоровье, скорость и Tools; старый классовый Tool удаляется.
+4. Попытайтесь выбрать второго King или BarbarianKing другим игроком: сервер должен
+   отклонить выбор. После смены класса роли освобождаются.
+5. Проверьте повторное появление после смерти и смену класса после двухсекундного
+   кулдауна. Сторону и класс должен определять только сервер.
+
+**Зависимости следующих частей:** экономика, указы, темница, бой и боты пока не
+реализованы. Передача королевской роли от бота реальному игроку будет добавлена
+в части с ботами; сейчас вторая королевская роль отклоняется сервером.
