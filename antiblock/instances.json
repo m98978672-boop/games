@@ -1,5 +1,5 @@
 {
- "updated": "2027-01-01T07:19:37.110Z",
+ "updated": "2027-01-01T20:08:47.079Z",
  "invidious": [
   {
    "url": "https://invidious.tiekoetter.com",
@@ -13,30 +13,33 @@
  "piped": [
   {
    "url": "https://do.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 39
-  },
-  {
-   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 73
+   "ms": 71
   },
   {
    "url": "https://piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
-   "ms": 80
+   "ms": 101
+  },
+  {
+   "url": "https://cf.piped.video/?instance=https%3A%2F%2Fpipedapi.ducks.party",
+   "ms": 105
   }
  ],
  "pipedApis": [
   {
    "url": "https://pipedapi.ducks.party",
-   "ms": 554
+   "ms": 482
   },
   {
    "url": "https://api.piped.private.coffee",
-   "ms": 1553
+   "ms": 1003
   }
  ],
  "player": {},
- "stale": [],
+ "stale": [
+  "invidious"
+ ],
  "notes": [
+  "API Invidious недоступен или пуст",
   "официальный API Piped не ответил",
   "фронтенды переключены на запасной API https://pipedapi.ducks.party",
   "ни один инстанс не отдал потоки встроенному плееру"
