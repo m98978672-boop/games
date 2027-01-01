@@ -1,4 +1,4 @@
--- Client-only class selection UI for the Castle & Barbarians prototype.
+-- Client-only old-style UI for the Castle & Barbarians prototype.
 -- Insert as a LocalScript in StarterPlayer.StarterPlayerScripts.
 
 local Players = game:GetService("Players")
@@ -11,6 +11,11 @@ local selectClassRemote = remotes:WaitForChild("SelectClass")
 local getStateRemote = remotes:WaitForChild("GetState")
 local classChangedRemote = remotes:WaitForChild("ClassChanged")
 local noticeRemote = remotes:WaitForChild("Notice")
+local workRemote = remotes:WaitForChild("Work")
+local depositRemote = remotes:WaitForChild("Deposit")
+local decreeRemote = remotes:WaitForChild("IssueDecree")
+local arrestRemote = remotes:WaitForChild("Arrest")
+local releaseRemote = remotes:WaitForChild("Release")
 local playerGui = player:WaitForChild("PlayerGui")
 
 if playerGui:FindFirstChild("CastleGameUI") then
@@ -22,35 +27,114 @@ gui.Name = "CastleGameUI"
 gui.ResetOnSpawn = false
 gui.Parent = playerGui
 
-local panel = Instance.new("Frame")
-panel.Name = "ClassPanel"
-panel.Position = UDim2.fromOffset(10, 10)
-panel.Size = UDim2.fromOffset(260, 260)
-panel.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-panel.BorderColor3 = Color3.fromRGB(210, 170, 70)
-panel.BorderSizePixel = 2
-panel.Parent = gui
+local function frame(name, x, y, width, height)
+	local object = Instance.new("Frame")
+	object.Name = name
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(width, height)
+	object.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+	object.BorderColor3 = Color3.fromRGB(210, 170, 70)
+	object.BorderSizePixel = 2
+	object.Parent = gui
+	return object
+end
 
-local title = Instance.new("TextLabel")
-title.Name = "Title"
-title.Position = UDim2.fromOffset(8, 6)
-title.Size = UDim2.fromOffset(244, 26)
-title.BackgroundTransparency = 1
-title.Text = "Выбор класса"
-title.TextColor3 = Color3.fromRGB(255, 225, 130)
-title.TextScaled = true
-title.Parent = panel
+local function label(parent, name, x, y, width, height, text)
+	local object = Instance.new("TextLabel")
+	object.Name = name
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(width, height)
+	object.BackgroundTransparency = 1
+	object.Text = text
+	object.TextColor3 = Color3.new(1, 1, 1)
+	object.TextWrapped = true
+	object.TextScaled = true
+	object.Parent = parent
+	return object
+end
 
-local status = Instance.new("TextLabel")
-status.Name = "Status"
-status.Position = UDim2.fromOffset(8, 214)
-status.Size = UDim2.fromOffset(244, 40)
-status.BackgroundTransparency = 1
-status.Text = "Загрузка…"
-status.TextColor3 = Color3.new(1, 1, 1)
-status.TextWrapped = true
-status.TextScaled = true
-status.Parent = panel
+local function button(parent, name, x, y, width, height, text)
+	local object = Instance.new("TextButton")
+	object.Name = name
+	object.Position = UDim2.fromOffset(x, y)
+	object.Size = UDim2.fromOffset(width, height)
+	object.BackgroundColor3 = Color3.fromRGB(70, 90, 120)
+	object.Text = text
+	object.TextColor3 = Color3.new(1, 1, 1)
+	object.TextScaled = true
+	object.Parent = parent
+	return object
+end
+
+local classPanel = frame("ClassPanel", 10, 10, 260, 260)
+label(classPanel, "Title", 8, 6, 244, 26, "Выбор класса").TextColor3 = Color3.fromRGB(255, 225, 130)
+local stateLabel = label(classPanel, "State", 8, 214, 244, 40, "Загрузка…")
+
+local actionPanel = frame("ActionPanel", 280, 10, 300, 290)
+label(actionPanel, "Title", 8, 6, 284, 26, "Действия").TextColor3 = Color3.fromRGB(255, 225, 130)
+local messageLabel = label(actionPanel, "Message", 8, 258, 284, 28, "")
+
+local function showResult(result)
+	if type(result) == "table" and result.Ok then
+		messageLabel.Text = result.Message or "Готово."
+	elseif type(result) == "table" then
+		messageLabel.Text = result.Message or "Действие отклонено сервером."
+	else
+		messageLabel.Text = tostring(result)
+	end
+end
+
+local function invoke(remote, ...)
+	local args = { ... }
+	local ok, result = pcall(function()
+		return remote:Invoke(table.unpack(args))
+	end)
+	if ok then
+		showResult(result)
+	else
+		messageLabel.Text = "Ошибка сервера: " .. tostring(result)
+	end
+end
+
+for index, className in ipairs(Config.ClassOrder) do
+	local class = Config.Classes[className]
+	local classButton = button(classPanel, className .. "Button", 8, 36 + (index - 1) * 34, 244, 30, class.Label)
+	classButton.MouseButton1Click:Connect(function()
+		invoke(selectClassRemote, className)
+	end)
+end
+
+local actionButtons = {
+	{ "WorkButton", "Работать на поле", workRemote },
+	{ "DepositButton", "Сдать урожай", depositRemote },
+	{ "ArrestButton", "Арестовать у камеры", arrestRemote },
+	{ "ReleaseButton", "Освободить из камеры", releaseRemote },
+}
+for index, data in ipairs(actionButtons) do
+	local actionButton = button(actionPanel, data[1], 8, 36 + (index - 1) * 34, 284, 30, data[2])
+	actionButton.MouseButton1Click:Connect(function()
+		invoke(data[3])
+	end)
+end
+
+local decreeAssignments = {}
+local decreeButtons = {}
+for index = 1, 3 do
+	local decreeButton = button(actionPanel, "DecreeButton" .. index, 8, 176 + (index - 1) * 28, 284, 24, "")
+	decreeButton.Visible = false
+	decreeButtons[index] = decreeButton
+	decreeButton.MouseButton1Click:Connect(function()
+		local decreeName = decreeAssignments[decreeButton]
+		if decreeName then
+			invoke(decreeRemote, decreeName)
+		end
+	end)
+end
+
+local decreeSets = {
+	King = { "Defense", "Harvest", "Release" },
+	BarbarianKing = { "Rally", "Gather" },
+}
 
 local function updateState(state)
 	if type(state) ~= "table" then
@@ -58,43 +142,31 @@ local function updateState(state)
 	end
 	local className = state.ClassName or "—"
 	local side = state.Side or "—"
-	status.Text = string.format("Класс: %s\nСторона: %s", className, side)
-end
-
-local function showResult(result)
-	if type(result) == "table" and result.Ok then
-		status.Text = "Выбран класс: " .. tostring(result.ClassName)
-	else
-		status.Text = type(result) == "table" and result.Message or "Не удалось выбрать класс."
-	end
-end
-
-for index, className in ipairs(Config.ClassOrder) do
-	local class = Config.Classes[className]
-	local button = Instance.new("TextButton")
-	button.Name = className .. "Button"
-	button.Position = UDim2.fromOffset(8, 36 + (index - 1) * 34)
-	button.Size = UDim2.fromOffset(244, 30)
-	button.BackgroundColor3 = Color3.fromRGB(70, 90, 120)
-	button.Text = class.Label
-	button.TextColor3 = Color3.new(1, 1, 1)
-	button.TextScaled = true
-	button.Parent = panel
-	button.MouseButton1Click:Connect(function()
-		local ok, result = pcall(function()
-			return selectClassRemote:Invoke(className)
-		end)
-		if ok then
-			showResult(result)
-		else
-			status.Text = "Ошибка сервера: " .. tostring(result)
+	local resources = state.Resources or {}
+	local prisonerText = state.PrisonerCell and ("\nКамера: " .. tostring(state.PrisonerCell)) or ""
+	stateLabel.Text = string.format(
+		"Класс: %s\nСторона: %s | Урожай: %s | Ресурсы K/B: %s/%s%s",
+		className,
+		side,
+		tostring(state.CarriedHarvest or 0),
+		tostring(resources.Kingdom or 0),
+		tostring(resources.Barbarians or 0),
+		prisonerText
+	)
+	local set = decreeSets[className] or {}
+	for index, decreeButton in ipairs(decreeButtons) do
+		local decreeName = set[index]
+		decreeAssignments[decreeButton] = decreeName
+		decreeButton.Visible = decreeName ~= nil
+		if decreeName then
+			decreeButton.Text = Config.Decrees.Types[decreeName].Label
 		end
-	end)
+	end
 end
 
 classChangedRemote.OnClientEvent:Connect(updateState)
 noticeRemote.OnClientEvent:Connect(function(message)
-	status.Text = tostring(message)
+	messageLabel.Text = tostring(message)
 end)
 
 task.spawn(function()
@@ -104,6 +176,6 @@ task.spawn(function()
 	if ok then
 		updateState(state)
 	else
-		status.Text = "Не удалось получить состояние: " .. tostring(state)
+		messageLabel.Text = "Не удалось получить состояние: " .. tostring(state)
 	end
 end)

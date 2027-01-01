@@ -65,7 +65,7 @@ for _, class in pairs(classes) do
 end
 
 return {
-	Version = 1,
+	Version = 2,
 	DefaultClass = "Worker",
 	ClassOrder = { "Worker", "Guard", "King", "Barbarian", "BarbarianKing" },
 	Classes = classes,
@@ -82,6 +82,35 @@ return {
 			TeamName = "BarbarianCamp",
 			TeamColor = "Red",
 		},
+	},
+	-- These values are prototype defaults, kept here so balance changes do not
+	-- require edits to gameplay scripts. The original prompt did not specify
+	-- numerical economy/decree/dungeon values.
+	Economy = {
+		WorkRange = 6,
+		DepositRange = 6,
+		WorkCooldown = 1,
+		DepositCooldown = 1,
+		GrowthDuration = 15,
+		HarvestPerWork = 1,
+		CarryCapacity = 5,
+	},
+	Decrees = {
+		Range = 7,
+		Cooldown = 5,
+		Types = {
+			Defense = { Label = "Оборона замка", Side = "Kingdom", Duration = 30 },
+			Harvest = { Label = "Сбор урожая", Side = "Kingdom", Duration = 30 },
+			Release = { Label = "Освободить заключённых", Side = "Kingdom", Duration = 0, Effect = "Release" },
+			Rally = { Label = "Сбор варваров", Side = "Barbarians", Duration = 30 },
+			Gather = { Label = "Сбор в лагере", Side = "Barbarians", Duration = 30 },
+		},
+	},
+	Dungeon = {
+		ArrestRange = 7,
+		TargetRange = 7,
+		ReleaseRange = 7,
+		SentenceDuration = 30,
 	},
 	MapName = "CastleBarbariansMap",
 	AssetsName = "CastleBarbariansAssets",

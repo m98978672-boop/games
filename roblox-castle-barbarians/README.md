@@ -383,6 +383,58 @@ Teams.CastleKingdom / Teams.BarbarianCamp                   создаётся �
 5. Проверьте повторное появление после смерти и смену класса после двухсекундного
    кулдауна. Сторону и класс должен определять только сервер.
 
-**Зависимости следующих частей:** экономика, указы, темница, бой и боты пока не
-реализованы. Передача королевской роли от бота реальному игроку будет добавлена
-в части с ботами; сейчас вторая королевская роль отклоняется сервером.
+**Дальше:** серверный бой, урон и ремонт ворот, PathfindingService-боты, передача
+королевской роли от бота реальному игроку и preset quick chat. Сейчас вторая
+королевская роль всё ещё отклоняется сервером до появления ботов.
+
+## Часть 2 — экономика, указы и темница
+
+Добавлены серверные RemoteFunction:
+
+```text
+ReplicatedStorage.CastleGame/Remotes/Work
+ReplicatedStorage.CastleGame/Remotes/Deposit
+ReplicatedStorage.CastleGame/Remotes/IssueDecree
+ReplicatedStorage.CastleGame/Remotes/Arrest
+ReplicatedStorage.CastleGame/Remotes/Release
+```
+
+Используются только существующие объекты карты; новых путей и asset ID не введено:
+
+```text
+Workspace.CastleBarbariansMap/Points/Work/FieldWork1 … FieldWork4
+Workspace.CastleBarbariansMap/Points/Work/HarvestDropoff
+Workspace.CastleBarbariansMap/Points/Castle/DecreeBoardPlace
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianKingPlace
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell1Front
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell1Inside
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell2Front
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell2Inside
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell1/Cell1Door
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell2/Cell2Door
+```
+
+Отдельного release-point в карте нет. Освобождение использует уже существующие
+`Cell1Front` и `Cell2Front`; это не выдуманный новый объект.
+
+- `Work` разрешен только Worker у field work point. Сервер выдаёт ограниченное
+  количество урожая и ставит поле на growth-таймер.
+- `Deposit` разрешен только Worker у `HarvestDropoff`; клиент не передаёт ни
+  количество урожая, ни результат.
+- `IssueDecree` разрешен только King у `DecreeBoardPlace` и BarbarianKing у
+  `BarbarianKingPlace`. King может выдать `Defense`, `Harvest`, `Release`;
+  BarbarianKing — `Rally`, `Gather`.
+- `Arrest` разрешен только Guard у cell front. Сервер сам выбирает nearest
+  подходящего противника около камеры, телепортирует его в `CellInside`,
+  блокирует движение и закрывает дверь.
+- `Release` разрешен Guard у камеры; сервер сам выбирает заключённого. Срок
+  заключения и royal `Release` также обрабатываются сервером.
+
+Числовые значения economy/decrees/dungeon находятся в
+`scripts/CastleGameConfig.lua`. Это явно помеченные prototype defaults, потому что
+в присланном тексте точные числа не были указаны. Указы пока сохраняют server-side
+состояние; их влияние на ботов будет добавлено в следующем этапе.
+
+Интерфейс `CastleGameClient` получил вторую прямоугольную панель `ActionPanel`.
+Проверка в Studio после обновления place обязательна: mock-тесты не заменяют
+телепортацию, collision дверей и replication.
