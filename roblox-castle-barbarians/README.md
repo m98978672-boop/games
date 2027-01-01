@@ -1,0 +1,335 @@
+# Castle & Barbarians — Roblox Studio прототип
+
+Полный Luau-генератор карты, блочных R6-шаблонов и семи настоящих `Tool`.
+Исходные скрипты находятся в `scripts/`, без пропусков и псевдокода:
+
+- [`scripts/CastleBarbariansGenerator.lua`](scripts/CastleBarbariansGenerator.lua) — карта, точки, персонажи и инструменты;
+- [`scripts/CastleBarbariansDiagnostics.lua`](scripts/CastleBarbariansDiagnostics.lua) — проверка важных объектов в Output;
+- [`scripts/CastleBarbariansToolTester.lua`](scripts/CastleBarbariansToolTester.lua) — тестовая выдача всех инструментов;
+- [`scripts/CastleBarbariansPlayBootstrap.lua`](scripts/CastleBarbariansPlayBootstrap.lua) — перегенерация и диагностика при server Play.
+
+## Готовый place-файл
+
+[`CastleBarbarians.rbxlx`](CastleBarbarians.rbxlx) — реальный XML place, а не только Lua-код. В нём уже сохранены `Workspace.CastleBarbariansMap` (900 × 900), пять R6-шаблонов и семь Tools в `ServerStorage.CastleBarbariansAssets`, стандартный starter character и все четыре скрипта. Внешние модели, меши, текстуры и asset ID не требуются.
+
+У R6-шаблонов и `StarterCharacter` есть простое процедурное лицо: два глаза и рот, приваренные к `Head`. `CastleBarbariansPlayBootstrap` добавляет моргание и лёгкое движение рта. Это не dynamic-head мимика: настоящие мимические анимации требуют отдельного dynamic head. Для использования пользовательского `StarterCharacter` у `StarterPlayer.LoadCharacterAppearance` стоит `false`.
+
+Откройте файл в Roblox Studio через **File → Open from File**. При нажатии **Play** встроенный `CastleBarbariansPlayBootstrap` запускает генератор и диагностику; `CastleBarbariansToolTester` остаётся включённым. В игровом чате также доступна команда `/givealltools`.
+
+> **Статус проверки:** XML разобран `rbx-dom`, referents, ссылки, attributes и вложенность проверены; все встроенные источники прошли Luau syntax check; mock-тесты генерации, структуры, ownership, `TouchInterest` и выдачи Tools прошли. Пользовательский Playtest выявил ошибки `TouchInterest` и `PlayerChatted`; после их исправления нужен повторный Playtest для проверки physics, replication, анимации лица и визуального grip.
+
+## Почему мир кажется большим
+
+Это не ошибка преобразования координат. Карта намеренно задана как **900 × 900 studs**, а стандартный R6-персонаж имеет высоту примерно **5 studs**. Поэтому поперёк карты примерно 180 высот персонажа; стены имеют высоту 48 studs, а поля — 140 × 90 studs. Такой мир действительно выглядит огромным рядом с R6.
+
+Карта не уменьшалась, чтобы сохранить исходное требование 900 × 900. Для более привычного масштаба можно отдельно уменьшить карту и все её координаты (например, в 5 раз до 180 × 180), но это уже изменение дизайнерского размера карты, а не исправление лица или скриптов.
+
+Прямого доступа к Roblox Studio и его Toolbox из этого рабочего места нет. Поэтому обязательные объекты создаются стандартными классами Roblox (`Part`, `Model`, `Tool`, `Motor6D`, `WeldConstraint`) и не зависят от Toolbox. Внешние модели, меши, текстуры и вымышленные ID не используются. Если в Studio есть подходящий блочный объект из Toolbox, его можно добавить вручную как украшение, но для прототипа он не нужен.
+
+## 1. План карты сверху
+
+Итоговый размер карты: **900 × 900 studs**. В плане ниже используются удобные authoring-координаты **Z-up**: X/Y — плоскость земли, Z — высота. В Roblox Studio используется **Y-up**, поэтому генератор преобразует позицию `(x, y, z) → (x, z, -y)`, а размеры `(sx, sy, sz) → (sx, sz, sy)`. Например, `Ground` имеет Studio-размер `(900, 4, 900)` и центр `(0, -2, 0)`; его плоскость — X/Z. Координаты в ASCII-схеме относятся к authoring-осям, а не напрямую к Studio world Z.
+
+```text
+                         СЕВЕР / Y+
+             горы, горы, горы, горы, горы
+
+ ЗАМОК                         ЛЕС                         ЛАГЕРЬ ВАРВАРОВ
+ X -420…-40                    X -40…190                   X 190…410
+ Y -190…190                    Y -240…240                  Y -110…110
+
+ • стены 380 × 380             • основная дорога Y=0       • 3 палатки
+ • внутренний двор 348 × 348   • боковые тропы Y=±120      • костёр
+ • поля 2 × (140 × 90)         • деревья, кусты, камни     • трон короля
+ • амбар                       • точки патрулей            • спавны варваров
+ • оружейная                   • точки сбора               • точка атаки
+ • темница с 2 камерами
+
+             ГОРЫ И НЕВИДИМЫЕ ГРАНИЦЫ ПО ВСЕМ ЧЕТЫРЁМ КРАЯМ
+                         ЮГ / Y-
+
+Направление главного маршрута: ЗАМОК → ЛЕС → ЛАГЕРЬ.
+Внешние стены замка: 380 × 380. Внутреннее свободное пространство: 348 × 348.
+Каждое поле: 140 × 90; вместе они образуют два больших участка с проходами.
+Высота кирпичных стен: 48. Ширина главного проёма ворот: 48.
+```
+
+## 2. Структура в Explorer
+
+```text
+Workspace
+└── CastleBarbariansMap
+    ├── Ground
+    ├── Boundaries
+    ├── Mountains
+    ├── Castle
+    │   ├── Walls
+    │   ├── Gate
+    │   │   ├── MainGate
+    │   │   ├── MainGateArch
+    │   │   ├── MainGateLeftDoor
+    │   │   └── MainGateRightDoor
+    │   ├── Paths
+    │   ├── Fields
+    │   │   ├── Field1 / Field1_Soil
+    │   │   └── Field2 / Field2_Soil
+    │   ├── Barn
+    │   │   ├── Building
+    │   │   └── Furniture / HarvestCounter, HarvestDropoffPad
+    │   ├── Armory
+    │   │   ├── Building
+    │   │   └── Furniture
+    │   │       ├── KingThrone
+    │   │       ├── DecreeBoard
+    │   │       ├── GuardBench1, GuardBench2
+    │   │       └── WeaponRackLeft, WeaponRackRight
+    │   ├── Dungeon
+    │   │   ├── Building
+    │   │   └── Cells
+    │   │       ├── Cell1 / Bars
+    │   │       ├── Cell1 / Cell1Door
+    │   │       ├── Cell2 / Bars
+    │   │       └── Cell2 / Cell2Door
+    │   └── Decorations
+    ├── Forest
+    │   ├── Paths / MainRoad, SidePathNorth, SidePathSouth
+    │   ├── Trees, Bushes, Rocks, Logs
+    ├── Camp
+    │   ├── CampGround
+    │   ├── Tents / Tent1, Tent2, Tent3
+    │   ├── Campfire
+    │   ├── BarbarianKingThroneArea / BarbarianKingThrone
+    │   └── Decorations
+    └── Points
+        ├── Spawns
+        ├── Work
+        ├── Castle
+        ├── Dungeon
+        ├── Forest
+        ├── Camp
+        └── Path
+
+ServerStorage
+└── CastleBarbariansAssets
+    ├── Characters
+    │   ├── Worker
+    │   ├── Guard
+    │   ├── King
+    │   ├── Barbarian
+    │   └── BarbarianKing
+    └── Tools
+        ├── Sword, Spear, BattleAxe, Club, Dagger, Hoe, Sickle
+```
+
+Точки — невидимые `BasePart` с атрибутом `PointType` (обычные `Part`, а `PlayerSpawn` — `SpawnLocation`). Их можно найти в Explorer по полному пути ниже. У точек появления классов атрибут `ClassName` содержит имя класса.
+
+## 3. Запуск генерации и сохранение
+
+В готовом `CastleBarbarians.rbxlx` эти скрипты уже встроены в `ServerScriptService`; ниже описан ручной вариант для другого place.
+
+1. Откройте место в Roblox Studio.
+2. В `ServerScriptService` вставьте **ModuleScript** и назовите его точно `CastleBarbariansGenerator`.
+3. Скопируйте весь [`scripts/CastleBarbariansGenerator.lua`](scripts/CastleBarbariansGenerator.lua) в его редактор. Это ModuleScript, а не Script.
+4. Откройте `View → Command Bar` и выполните одну строку:
+
+   ```luau
+   require(game:GetService("ServerScriptService").CastleBarbariansGenerator)()
+   ```
+
+   Команда выполняет генератор в режиме редактора Studio; Play для создания карты не нужен.
+5. Дождитесь в Output сообщения `[CastleBarbarians] Generated ...`.
+6. Сохраните место: `File → Save` или `File → Save to File As`. Созданные объекты находятся в `Workspace` и `ServerStorage`, поэтому они сохраняются вместе с местом. Не публикуйте место, пока не пройдёте Playtest.
+
+### Повторный запуск
+
+Повторите ту же команду Command Bar. Генератор удаляет и создаёт заново только корни с атрибутом `CastleBarbariansOwned = true`:
+
+- `Workspace.CastleBarbariansMap`;
+- `ServerStorage.CastleBarbariansAssets`.
+
+Посторонние объекты проекта не трогаются. Если объект с таким же именем существует, но не принадлежит генератору, или внутри owned-папки появился ваш незамеченный объект, генератор останавливается с ошибкой вместо удаления. Это защита пользовательского содержимого.
+
+## 4. Диагностика
+
+1. В `ServerScriptService` вставьте ModuleScript с именем `CastleBarbariansDiagnostics`.
+2. Вставьте весь [`scripts/CastleBarbariansDiagnostics.lua`](scripts/CastleBarbariansDiagnostics.lua).
+3. В Command Bar выполните:
+
+   ```luau
+   require(game:GetService("ServerScriptService").CastleBarbariansDiagnostics)()
+   ```
+
+В Output будут `MISSING` для отсутствующих или некорректных объектов и итог `DIAGNOSTICS OK`, если структурные проверки прошли. Скрипт проверяет размер полей и ground, Y-up-положение `PlayerSpawn`, стандартные части и точные `C0/C1` суставов R6, grip-attachments, а у каждого Tool — один непосредственный `Handle`, `Anchored = false` и связность всех видимых частей с Handle через weld-граф. Это статические проверки, а не тест физики, replication или анимации.
+
+## 5. Тестовая выдача всех семи инструментов
+
+В готовом place тестер уже встроен и включён. Ниже — ручной вариант для другого place.
+
+1. В `ServerScriptService` вставьте **Script** (не ModuleScript) с именем `CastleBarbariansToolTester`.
+2. Вставьте весь [`scripts/CastleBarbariansToolTester.lua`](scripts/CastleBarbariansToolTester.lua).
+3. Оставьте флажок `Enabled` включённым и нажмите **Play**. Тестер по умолчанию автоматически выдаёт все инструменты при присоединении.
+4. Если вы уже находитесь в игре, можно также написать в игровом чате:
+
+   ```text
+   /givealltools
+   ```
+
+Инструменты клонируются из `ServerStorage` в ваш `Backpack`. Откройте рюкзак и выберите инструмент иконкой или клавишей. Повторная команда не создаёт дубликаты с тем же именем. Для проверки именно R6 используйте стандартный R6 в `StarterPlayer → StarterCharacter` или клонируйте туда шаблон `Worker`.
+
+Чтобы отключить тестер, снимите флажок `Enabled` у `CastleBarbariansToolTester`. Уже выданные инструменты останутся в рюкзаке; их можно удалить вручную. Для выдачи только по команде установите `AUTO_GIVE_ON_JOIN = false` в тестовом Script.
+
+У каждого шаблона есть непосредственный дочерний `Part` с именем `Handle`, `RequiresHandle = true`, невидимый handle и видимые блоки, приваренные к нему. Модели направлены по локальному `+Y`, а `Tool.Grip` оставлен стандартным единичным CFrame (identity). У классического R6 `LeftGripAttachment` и `RightGripAttachment` также имеют identity-ориентацию; поворот `-90°` по X относится к R15 и в R6-шаблон не копируется. Повторная команда `/givealltools` учитывает инструменты и в Backpack, и в экипированном Character, поэтому не создаёт дубликат. Визуальный угол конкретного Tools всё равно проверьте в Playtest; при нестандартном базовом R6 его можно подправить в Properties выбранного Tool → `Grip`.
+
+## 6. R6-шаблоны: код и ручной резервный способ
+
+Генератор создаёт пять блочных R6-моделей с стандартными именами частей и суставов: `HumanoidRootPart`, `Torso`, `Head`, `Left Arm`, `Right Arm`, `Left Leg`, `Right Leg`, `RootJoint`, `Neck`, `Left/Right Shoulder`, `Left/Right Hip`. `HumanoidRootPart` имеет размер `(2, 2, 1)`, конечности имеют `CanCollide = false`, а суставы — классические R6 `C0/C1` и `MaxVelocity = 0.1`. Одежда и головные уборы сделаны из цветных блоков, без ID одежды. Стандартные collar/waist/grip-attachments также присутствуют.
+
+Шаблоны содержат rig, но **не содержат анимаций**: для player character нужно сохранить или добавить стандартный `Animate`/`Animator` и анимации. Перед публикацией клонируйте один шаблон в тестового NPC и проверьте, что Humanoid видит R6, а инструмент прикрепляется к `Right Arm`. Модель имеет pivot в центре torso; ступни находятся на 3 studs ниже неё. NPC-маркеры `WorkerSpawn`, `GuardSpawn` и остальные классовые спавны находятся на высоте torso (`Y = 3` в world), поэтому для них можно использовать:
+
+```luau
+local spawnPoint = workspace.CastleBarbariansMap.Points.Spawns.WorkerSpawn
+npc:PivotTo(spawnPoint.CFrame)
+```
+
+`PlayerSpawn` — отдельный `SpawnLocation` для игрока с центром `Y = 0.5`; его не нужно использовать как pivot NPC.
+
+Если в вашем Studio программно созданный rig ведёт себя нестабильно, надёжный ручной вариант — дублировать стандартный R6:
+
+1. Найдите `StarterPlayer → StarterCharacter` (стандартный R6). Если его нет, сначала создайте стандартный R6 через официальный шаблон в Toolbox или используйте сгенерированную модель.
+2. Сделайте пять копий и назовите их `Worker`, `Guard`, `King`, `Barbarian`, `BarbarianKing`.
+3. Перенесите копии в `ServerStorage → CastleBarbariansAssets → Characters`.
+4. Сохраните стандартные имена частей и суставов. Перекрасьте Torso/arms/legs; добавьте блоковый шлем Guard, корону King, грубую одежду Barbarian и головной убор BarbarianKing.
+5. Не вставляйте выдуманные ID одежды или аксессуаров. Блочные аксессуары можно приварить к соответствующей части.
+
+## 7. Ручная проверка в Roblox Studio
+
+Сначала проверьте статическую структуру:
+
+- [ ] Большие поля находятся внутри стен замка, каждый имеет размер не меньше 140 × 90.
+- [ ] Рядом с полями находятся амбар и заметная `HarvestDropoff`.
+- [ ] В оружейной есть трон короля, доска указов, места стражи, стойки и стол.
+- [ ] В темнице есть две отдельные камеры, решётки, двери, коридор и все точки заключения.
+- [ ] Лес находится между замком и лагерем.
+- [ ] По главной тропе можно пройти от лагеря к воротам замка; деревья и камни не стоят на дороге.
+- [ ] У варваров и их короля есть отдельные спавны в лагере, не на костре и не внутри объектов.
+- [ ] Горы и невидимые границы закрывают края карты.
+- [ ] Существуют все пять атакующих и два рабочих Tool.
+- [ ] Подготовлены модели и точки появления всех пяти классов.
+- [ ] Диагностика выводит `DIAGNOSTICS OK`.
+
+Затем выполните Playtest и сохраните место только после него:
+
+- [ ] Игрок появляется на земле, не падает сквозь `Ground` и может пройти от замка через лес к лагерю.
+- [ ] Клонированные R6-шаблоны не разваливаются, суставы сохраняют начальную позу, а humanoid распознаёт R6.
+- [ ] Стандартные R6-анимации (если добавлены) двигают руки и ноги без перекоса модели.
+- [ ] Каждый из семи Tools можно выбрать, экипировать и снять; видимые части остаются приваренными к `Handle`.
+- [ ] Sword, Spear, BattleAxe, Club, Dagger, Hoe и Sickle видны в руке и не проходят через тело; при необходимости отдельно отрегулируйте `Tool.Grip`.
+- [ ] Повторный `/givealltools` не создаёт дубликаты ни в Backpack, ни при экипированном Tool.
+- [ ] Изменения видно другим клиентам: replication и ссылки weld/Motor6D после `Clone` работают в Studio.
+
+На этом этапе урон, добыча ресурсов, арест, экономика, указы и ИИ намеренно не добавлены.
+
+## 8. Точные пути важных объектов
+
+Все пути ниже начинаются с `Workspace.CastleBarbariansMap`, если не указано иное.
+
+### Карта и замок
+
+```text
+Workspace.CastleBarbariansMap
+Workspace.CastleBarbariansMap/Ground
+Workspace.CastleBarbariansMap/Boundaries
+Workspace.CastleBarbariansMap/Mountains
+Workspace.CastleBarbariansMap/Castle/Walls
+Workspace.CastleBarbariansMap/Castle/Gate/MainGate
+Workspace.CastleBarbariansMap/Castle/Gate/MainGateArch
+Workspace.CastleBarbariansMap/Castle/Gate/MainGateLeftDoor
+Workspace.CastleBarbariansMap/Castle/Gate/MainGateRightDoor
+Workspace.CastleBarbariansMap/Castle/Fields/Field1
+Workspace.CastleBarbariansMap/Castle/Fields/Field1/Field1_Soil
+Workspace.CastleBarbariansMap/Castle/Fields/Field2
+Workspace.CastleBarbariansMap/Castle/Fields/Field2/Field2_Soil
+Workspace.CastleBarbariansMap/Castle/Barn/Furniture/HarvestCounter
+Workspace.CastleBarbariansMap/Castle/Barn/Furniture/HarvestDropoffPad
+Workspace.CastleBarbariansMap/Castle/Armory/Furniture/KingThrone
+Workspace.CastleBarbariansMap/Castle/Armory/Furniture/DecreeBoard
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell1/Bars
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell1/Cell1Door
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell2/Bars
+Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell2/Cell2Door
+```
+
+### Точки появления и работы
+
+```text
+Workspace.CastleBarbariansMap/Points/Spawns/WorkerSpawn
+Workspace.CastleBarbariansMap/Points/Spawns/GuardSpawn
+Workspace.CastleBarbariansMap/Points/Spawns/KingSpawn
+Workspace.CastleBarbariansMap/Points/Spawns/BarbarianSpawn
+Workspace.CastleBarbariansMap/Points/Spawns/BarbarianKingSpawn
+Workspace.CastleBarbariansMap/Points/Work/FieldWork1
+Workspace.CastleBarbariansMap/Points/Work/FieldWork2
+Workspace.CastleBarbariansMap/Points/Work/FieldWork3
+Workspace.CastleBarbariansMap/Points/Work/FieldWork4
+Workspace.CastleBarbariansMap/Points/Work/HarvestDropoff
+Workspace.CastleBarbariansMap/Points/Castle/DungeonEntrance
+Workspace.CastleBarbariansMap/Points/Castle/KingThronePlace
+Workspace.CastleBarbariansMap/Points/Castle/DecreeBoardPlace
+```
+
+### Темница
+
+```text
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell1Front
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell1Inside
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell2Front
+Workspace.CastleBarbariansMap/Points/Dungeon/Cell2Inside
+Workspace.CastleBarbariansMap/Points/Dungeon/GuardSpot
+```
+
+### Лес, лагерь и путь
+
+```text
+Workspace.CastleBarbariansMap/Forest/Paths/MainRoad
+Workspace.CastleBarbariansMap/Forest/Paths/SidePathNorth
+Workspace.CastleBarbariansMap/Forest/Paths/SidePathSouth
+Workspace.CastleBarbariansMap/Forest/Trees
+Workspace.CastleBarbariansMap/Camp/Tents
+Workspace.CastleBarbariansMap/Camp/Campfire
+Workspace.CastleBarbariansMap/Camp/BarbarianKingThroneArea/BarbarianKingThrone
+Workspace.CastleBarbariansMap/Points/Forest/Patrol1
+Workspace.CastleBarbariansMap/Points/Forest/Patrol2
+Workspace.CastleBarbariansMap/Points/Forest/Patrol3
+Workspace.CastleBarbariansMap/Points/Forest/Patrol4
+Workspace.CastleBarbariansMap/Points/Forest/BarbarianGather1
+Workspace.CastleBarbariansMap/Points/Forest/BarbarianGather2
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianGather1
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianGather2
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianGather3
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianRally
+Workspace.CastleBarbariansMap/Points/Camp/BarbarianKingPlace
+Workspace.CastleBarbariansMap/Points/Path/CampToCastle1
+Workspace.CastleBarbariansMap/Points/Path/CampToCastle2
+Workspace.CastleBarbariansMap/Points/Path/CampToCastle3
+Workspace.CastleBarbariansMap/Points/Path/CampToCastle4
+Workspace.CastleBarbariansMap/Points/Path/CampToCastle5
+```
+
+### Модели и инструменты
+
+```text
+ServerStorage.CastleBarbariansAssets/Characters/Worker
+ServerStorage.CastleBarbariansAssets/Characters/Guard
+ServerStorage.CastleBarbariansAssets/Characters/King
+ServerStorage.CastleBarbariansAssets/Characters/Barbarian
+ServerStorage.CastleBarbariansAssets/Characters/BarbarianKing
+ServerStorage.CastleBarbariansAssets/Tools/Sword
+ServerStorage.CastleBarbariansAssets/Tools/Spear
+ServerStorage.CastleBarbariansAssets/Tools/BattleAxe
+ServerStorage.CastleBarbariansAssets/Tools/Club
+ServerStorage.CastleBarbariansAssets/Tools/Dagger
+ServerStorage.CastleBarbariansAssets/Tools/Hoe
+ServerStorage.CastleBarbariansAssets/Tools/Sickle
+```
+
+У каждого Tool полный путь к handle: добавьте `/Handle` к пути инструмента.

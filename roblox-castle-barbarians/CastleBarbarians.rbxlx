@@ -1,7 +1,7 @@
 <roblox version="4">
 <External>null</External>
 <External>nil</External>
-	<Item class="Workspace" referent="RBX00000000000000000000000000000598">
+	<Item class="Workspace" referent="RBX000000000000000000000000000005C2">
 		<Properties>
 			<string name="Name">Workspace</string>
 		</Properties>
@@ -38250,7 +38250,7 @@
 			</Item>
 		</Item>
 	</Item>
-	<Item class="ServerStorage" referent="RBX00000000000000000000000000000599">
+	<Item class="ServerStorage" referent="RBX000000000000000000000000000005C3">
 		<Properties>
 			<string name="Name">ServerStorage</string>
 		</Properties>
@@ -38916,6 +38916,147 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
+						<Item class="Folder" referent="RBX00000000000000000000000000000485">
+							<Properties>
+								<string name="Name">CastleFace</string>
+								<BinaryString name="AttributesSerialize">AgAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMBFQAAAENhc3RsZUJhcmJhcmlhbnNPd25lZAMB</BinaryString>
+							</Properties>
+							<Item class="Part" referent="RBX00000000000000000000000000000486">
+								<Properties>
+									<string name="Name">FaceEyeLeft</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>-0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000487">
+								<Properties>
+									<string name="Name">FaceEyeRight</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000488">
+								<Properties>
+									<string name="Name">FaceMouth</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0</X>
+										<Y>4.2800000000000002</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.71999999999999997</X>
+										<Y>0.10000000000000001</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000489">
+							<Properties>
+								<string name="Name">FaceEyeLeftWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000046E</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000486</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000048A">
+							<Properties>
+								<string name="Name">FaceEyeRightWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000046E</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000487</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000048B">
+							<Properties>
+								<string name="Name">FaceMouthWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000046E</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000488</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
 					</Item>
 					<Item class="Part" referent="RBX00000000000000000000000000000470">
 						<Properties>
@@ -38952,7 +39093,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000485">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000048C">
 							<Properties>
 								<string name="Name">LeftGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -38972,7 +39113,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000486">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000048D">
 							<Properties>
 								<string name="Name">LeftShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39028,7 +39169,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000487">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000048E">
 							<Properties>
 								<string name="Name">RightGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39048,7 +39189,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000488">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000048F">
 							<Properties>
 								<string name="Name">RightShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39104,7 +39245,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000489">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000490">
 							<Properties>
 								<string name="Name">LeftFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39160,7 +39301,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000048A">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000491">
 							<Properties>
 								<string name="Name">RightFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39182,13 +39323,13 @@
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Model" referent="RBX0000000000000000000000000000048B">
+				<Item class="Model" referent="RBX00000000000000000000000000000492">
 					<Properties>
 						<string name="Name">Guard</string>
-						<Ref name="PrimaryPart">RBX0000000000000000000000000000048C</Ref>
+						<Ref name="PrimaryPart">RBX00000000000000000000000000000493</Ref>
 						<BinaryString name="AttributesSerialize">BAAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQkAAABDbGFzc05hbWUCBQAAAEd1YXJkBwAAAFJpZ1R5cGUCAgAAAFI2CgAAAFJvb3RIZWlnaHQGAAAAAAAACEA=</BinaryString>
 					</Properties>
-					<Item class="Humanoid" referent="RBX0000000000000000000000000000048D">
+					<Item class="Humanoid" referent="RBX00000000000000000000000000000494">
 						<Properties>
 							<string name="Name">Humanoid</string>
 							<token name="RigType">0</token>
@@ -39200,7 +39341,7 @@
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
 					</Item>
-					<Item class="Part" referent="RBX0000000000000000000000000000048C">
+					<Item class="Part" referent="RBX00000000000000000000000000000493">
 						<Properties>
 							<string name="Name">HumanoidRootPart</string>
 							<bool name="CanQuery">false</bool>
@@ -39235,11 +39376,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX0000000000000000000000000000048E">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000495">
 							<Properties>
 								<string name="Name">RootJoint</string>
-								<Ref name="Part1">RBX0000000000000000000000000000048F</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048C</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000496</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000493</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>0</Y>
@@ -39272,7 +39413,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000490">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000497">
 							<Properties>
 								<string name="Name">RootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39293,7 +39434,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX0000000000000000000000000000048F">
+					<Item class="Part" referent="RBX00000000000000000000000000000496">
 						<Properties>
 							<string name="Name">Torso</string>
 							<bool name="CanQuery">true</bool>
@@ -39328,11 +39469,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000491">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000498">
 							<Properties>
 								<string name="Name">Neck</string>
-								<Ref name="Part1">RBX00000000000000000000000000000492</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048F</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000496</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>1</Y>
@@ -39365,11 +39506,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000493">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000049A">
 							<Properties>
 								<string name="Name">Left Shoulder</string>
-								<Ref name="Part1">RBX00000000000000000000000000000494</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048F</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000049B</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000496</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>0.5</Y>
@@ -39402,11 +39543,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000495">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000049C">
 							<Properties>
 								<string name="Name">Right Shoulder</string>
-								<Ref name="Part1">RBX00000000000000000000000000000496</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048F</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000049D</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000496</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>0.5</Y>
@@ -39439,11 +39580,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000497">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000049E">
 							<Properties>
 								<string name="Name">Left Hip</string>
-								<Ref name="Part1">RBX00000000000000000000000000000498</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048F</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000049F</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000496</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>-1</Y>
@@ -39476,11 +39617,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000499">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004A0">
 							<Properties>
 								<string name="Name">Right Hip</string>
-								<Ref name="Part1">RBX0000000000000000000000000000049A</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000048F</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004A1</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000496</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>-1</Y>
@@ -39513,7 +39654,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000049B">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A2">
 							<Properties>
 								<string name="Name">NeckAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39533,7 +39674,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000049C">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A3">
 							<Properties>
 								<string name="Name">BodyFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39553,7 +39694,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000049D">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A4">
 							<Properties>
 								<string name="Name">BodyBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39573,7 +39714,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000049E">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A5">
 							<Properties>
 								<string name="Name">LeftCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39593,7 +39734,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000049F">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A6">
 							<Properties>
 								<string name="Name">RightCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39613,7 +39754,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A0">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A7">
 							<Properties>
 								<string name="Name">WaistFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39633,7 +39774,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A1">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A8">
 							<Properties>
 								<string name="Name">WaistCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39653,7 +39794,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A2">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004A9">
 							<Properties>
 								<string name="Name">WaistBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39674,7 +39815,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000492">
+					<Item class="Part" referent="RBX00000000000000000000000000000499">
 						<Properties>
 							<string name="Name">Head</string>
 							<bool name="CanQuery">true</bool>
@@ -39709,7 +39850,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A3">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004AA">
 							<Properties>
 								<string name="Name">FaceCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39729,7 +39870,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A4">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004AB">
 							<Properties>
 								<string name="Name">FaceFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39749,7 +39890,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A5">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004AC">
 							<Properties>
 								<string name="Name">HairAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39769,7 +39910,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004A6">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004AD">
 							<Properties>
 								<string name="Name">HatAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39789,7 +39930,148 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004A7">
+						<Item class="Folder" referent="RBX000000000000000000000000000004AE">
+							<Properties>
+								<string name="Name">CastleFace</string>
+								<BinaryString name="AttributesSerialize">AgAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMBFQAAAENhc3RsZUJhcmJhcmlhbnNPd25lZAMB</BinaryString>
+							</Properties>
+							<Item class="Part" referent="RBX000000000000000000000000000004AF">
+								<Properties>
+									<string name="Name">FaceEyeLeft</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>-0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX000000000000000000000000000004B0">
+								<Properties>
+									<string name="Name">FaceEyeRight</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX000000000000000000000000000004B1">
+								<Properties>
+									<string name="Name">FaceMouth</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0</X>
+										<Y>4.2800000000000002</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.71999999999999997</X>
+										<Y>0.10000000000000001</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004B2">
+							<Properties>
+								<string name="Name">FaceEyeLeftWeld</string>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004AF</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004B3">
+							<Properties>
+								<string name="Name">FaceEyeRightWeld</string>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004B0</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004B4">
+							<Properties>
+								<string name="Name">FaceMouthWeld</string>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004B1</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="Part" referent="RBX000000000000000000000000000004B5">
 							<Properties>
 								<string name="Name">Helmet</string>
 								<bool name="CanQuery">false</bool>
@@ -39826,15 +40108,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004A8">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004B6">
 							<Properties>
 								<string name="Name">HelmetWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000492</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004A7</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004B5</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004A9">
+						<Item class="Part" referent="RBX000000000000000000000000000004B7">
 							<Properties>
 								<string name="Name">HelmetVisor</string>
 								<bool name="CanQuery">false</bool>
@@ -39871,16 +40153,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004AA">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004B8">
 							<Properties>
 								<string name="Name">HelmetVisorWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000492</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004A9</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000499</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004B7</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000494">
+					<Item class="Part" referent="RBX0000000000000000000000000000049B">
 						<Properties>
 							<string name="Name">Left Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -39915,7 +40197,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004AB">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004B9">
 							<Properties>
 								<string name="Name">LeftGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39935,7 +40217,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004AC">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004BA">
 							<Properties>
 								<string name="Name">LeftShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -39955,7 +40237,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004AD">
+						<Item class="Part" referent="RBX000000000000000000000000000004BB">
 							<Properties>
 								<string name="Name">GuardShield</string>
 								<bool name="CanQuery">false</bool>
@@ -39992,16 +40274,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004AE">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004BC">
 							<Properties>
 								<string name="Name">GuardShieldWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000494</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004AD</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000049B</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004BB</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000496">
+					<Item class="Part" referent="RBX0000000000000000000000000000049D">
 						<Properties>
 							<string name="Name">Right Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -40036,7 +40318,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004AF">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004BD">
 							<Properties>
 								<string name="Name">RightGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40056,7 +40338,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004B0">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004BE">
 							<Properties>
 								<string name="Name">RightShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40077,7 +40359,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000498">
+					<Item class="Part" referent="RBX0000000000000000000000000000049F">
 						<Properties>
 							<string name="Name">Left Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -40112,7 +40394,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004B1">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004BF">
 							<Properties>
 								<string name="Name">LeftFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40133,7 +40415,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX0000000000000000000000000000049A">
+					<Item class="Part" referent="RBX000000000000000000000000000004A1">
 						<Properties>
 							<string name="Name">Right Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -40168,7 +40450,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004B2">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004C0">
 							<Properties>
 								<string name="Name">RightFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40190,13 +40472,13 @@
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Model" referent="RBX000000000000000000000000000004B3">
+				<Item class="Model" referent="RBX000000000000000000000000000004C1">
 					<Properties>
 						<string name="Name">King</string>
-						<Ref name="PrimaryPart">RBX000000000000000000000000000004B4</Ref>
+						<Ref name="PrimaryPart">RBX000000000000000000000000000004C2</Ref>
 						<BinaryString name="AttributesSerialize">BAAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQkAAABDbGFzc05hbWUCBAAAAEtpbmcHAAAAUmlnVHlwZQICAAAAUjYKAAAAUm9vdEhlaWdodAYAAAAAAAAIQA==</BinaryString>
 					</Properties>
-					<Item class="Humanoid" referent="RBX000000000000000000000000000004B5">
+					<Item class="Humanoid" referent="RBX000000000000000000000000000004C3">
 						<Properties>
 							<string name="Name">Humanoid</string>
 							<token name="RigType">0</token>
@@ -40208,7 +40490,7 @@
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004B4">
+					<Item class="Part" referent="RBX000000000000000000000000000004C2">
 						<Properties>
 							<string name="Name">HumanoidRootPart</string>
 							<bool name="CanQuery">false</bool>
@@ -40243,11 +40525,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004B6">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004C4">
 							<Properties>
 								<string name="Name">RootJoint</string>
-								<Ref name="Part1">RBX000000000000000000000000000004B7</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B4</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004C5</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C2</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>0</Y>
@@ -40280,7 +40562,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004B8">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004C6">
 							<Properties>
 								<string name="Name">RootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40301,7 +40583,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004B7">
+					<Item class="Part" referent="RBX000000000000000000000000000004C5">
 						<Properties>
 							<string name="Name">Torso</string>
 							<bool name="CanQuery">true</bool>
@@ -40336,11 +40618,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004B9">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004C7">
 							<Properties>
 								<string name="Name">Neck</string>
-								<Ref name="Part1">RBX000000000000000000000000000004BA</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B7</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C5</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>1</Y>
@@ -40373,11 +40655,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004BB">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004C9">
 							<Properties>
 								<string name="Name">Left Shoulder</string>
-								<Ref name="Part1">RBX000000000000000000000000000004BC</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B7</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004CA</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C5</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>0.5</Y>
@@ -40410,11 +40692,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004BD">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004CB">
 							<Properties>
 								<string name="Name">Right Shoulder</string>
-								<Ref name="Part1">RBX000000000000000000000000000004BE</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B7</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004CC</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C5</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>0.5</Y>
@@ -40447,11 +40729,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004BF">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004CD">
 							<Properties>
 								<string name="Name">Left Hip</string>
-								<Ref name="Part1">RBX000000000000000000000000000004C0</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B7</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004CE</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C5</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>-1</Y>
@@ -40484,11 +40766,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004C1">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004CF">
 							<Properties>
 								<string name="Name">Right Hip</string>
-								<Ref name="Part1">RBX000000000000000000000000000004C2</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004B7</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004D0</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004C5</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>-1</Y>
@@ -40521,7 +40803,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C3">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D1">
 							<Properties>
 								<string name="Name">NeckAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40541,7 +40823,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C4">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D2">
 							<Properties>
 								<string name="Name">BodyFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40561,7 +40843,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C5">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D3">
 							<Properties>
 								<string name="Name">BodyBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40581,7 +40863,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C6">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D4">
 							<Properties>
 								<string name="Name">LeftCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40601,7 +40883,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C7">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D5">
 							<Properties>
 								<string name="Name">RightCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40621,7 +40903,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C8">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D6">
 							<Properties>
 								<string name="Name">WaistFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40641,7 +40923,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004C9">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D7">
 							<Properties>
 								<string name="Name">WaistCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40661,7 +40943,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004CA">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004D8">
 							<Properties>
 								<string name="Name">WaistBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40681,7 +40963,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004CB">
+						<Item class="Part" referent="RBX000000000000000000000000000004D9">
 							<Properties>
 								<string name="Name">KingCape</string>
 								<bool name="CanQuery">false</bool>
@@ -40718,16 +41000,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004CC">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004DA">
 							<Properties>
 								<string name="Name">KingCapeWeld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004B7</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004CB</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C5</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004D9</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004BA">
+					<Item class="Part" referent="RBX000000000000000000000000000004C8">
 						<Properties>
 							<string name="Name">Head</string>
 							<bool name="CanQuery">true</bool>
@@ -40762,7 +41044,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004CD">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004DB">
 							<Properties>
 								<string name="Name">FaceCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40782,7 +41064,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004CE">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004DC">
 							<Properties>
 								<string name="Name">FaceFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40802,7 +41084,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004CF">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004DD">
 							<Properties>
 								<string name="Name">HairAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40822,7 +41104,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004D0">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004DE">
 							<Properties>
 								<string name="Name">HatAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -40842,7 +41124,148 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004D1">
+						<Item class="Folder" referent="RBX000000000000000000000000000004DF">
+							<Properties>
+								<string name="Name">CastleFace</string>
+								<BinaryString name="AttributesSerialize">AgAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMBFQAAAENhc3RsZUJhcmJhcmlhbnNPd25lZAMB</BinaryString>
+							</Properties>
+							<Item class="Part" referent="RBX000000000000000000000000000004E0">
+								<Properties>
+									<string name="Name">FaceEyeLeft</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>-0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX000000000000000000000000000004E1">
+								<Properties>
+									<string name="Name">FaceEyeRight</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX000000000000000000000000000004E2">
+								<Properties>
+									<string name="Name">FaceMouth</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0</X>
+										<Y>4.2800000000000002</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.71999999999999997</X>
+										<Y>0.10000000000000001</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004E3">
+							<Properties>
+								<string name="Name">FaceEyeLeftWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004E0</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004E4">
+							<Properties>
+								<string name="Name">FaceEyeRightWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004E1</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004E5">
+							<Properties>
+								<string name="Name">FaceMouthWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004E2</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="Part" referent="RBX000000000000000000000000000004E6">
 							<Properties>
 								<string name="Name">CrownBase</string>
 								<bool name="CanQuery">false</bool>
@@ -40879,15 +41302,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004D2">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004E7">
 							<Properties>
 								<string name="Name">CrownBaseWeld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004BA</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004D1</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004E6</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004D3">
+						<Item class="Part" referent="RBX000000000000000000000000000004E8">
 							<Properties>
 								<string name="Name">CrownSpike1</string>
 								<bool name="CanQuery">false</bool>
@@ -40924,15 +41347,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004D4">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004E9">
 							<Properties>
 								<string name="Name">CrownSpike1Weld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004BA</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004D3</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004E8</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004D5">
+						<Item class="Part" referent="RBX000000000000000000000000000004EA">
 							<Properties>
 								<string name="Name">CrownSpike2</string>
 								<bool name="CanQuery">false</bool>
@@ -40969,15 +41392,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004D6">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004EB">
 							<Properties>
 								<string name="Name">CrownSpike2Weld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004BA</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004D5</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004EA</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004D7">
+						<Item class="Part" referent="RBX000000000000000000000000000004EC">
 							<Properties>
 								<string name="Name">CrownSpike3</string>
 								<bool name="CanQuery">false</bool>
@@ -41014,16 +41437,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004D8">
+						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004ED">
 							<Properties>
 								<string name="Name">CrownSpike3Weld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004BA</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004D7</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004C8</Ref>
+								<Ref name="Part1Internal">RBX000000000000000000000000000004EC</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004BC">
+					<Item class="Part" referent="RBX000000000000000000000000000004CA">
 						<Properties>
 							<string name="Name">Left Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -41058,7 +41481,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004D9">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004EE">
 							<Properties>
 								<string name="Name">LeftGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41078,7 +41501,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004DA">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004EF">
 							<Properties>
 								<string name="Name">LeftShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41099,7 +41522,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004BE">
+					<Item class="Part" referent="RBX000000000000000000000000000004CC">
 						<Properties>
 							<string name="Name">Right Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -41134,7 +41557,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004DB">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004F0">
 							<Properties>
 								<string name="Name">RightGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41154,7 +41577,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004DC">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004F1">
 							<Properties>
 								<string name="Name">RightShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41175,7 +41598,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004C0">
+					<Item class="Part" referent="RBX000000000000000000000000000004CE">
 						<Properties>
 							<string name="Name">Left Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -41210,7 +41633,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004DD">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004F2">
 							<Properties>
 								<string name="Name">LeftFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41231,7 +41654,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004C2">
+					<Item class="Part" referent="RBX000000000000000000000000000004D0">
 						<Properties>
 							<string name="Name">Right Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -41266,7 +41689,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004DE">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004F3">
 							<Properties>
 								<string name="Name">RightFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41288,13 +41711,13 @@
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Model" referent="RBX000000000000000000000000000004DF">
+				<Item class="Model" referent="RBX000000000000000000000000000004F4">
 					<Properties>
 						<string name="Name">Barbarian</string>
-						<Ref name="PrimaryPart">RBX000000000000000000000000000004E0</Ref>
+						<Ref name="PrimaryPart">RBX000000000000000000000000000004F5</Ref>
 						<BinaryString name="AttributesSerialize">BAAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQkAAABDbGFzc05hbWUCCQAAAEJhcmJhcmlhbgcAAABSaWdUeXBlAgIAAABSNgoAAABSb290SGVpZ2h0BgAAAAAAAAhA</BinaryString>
 					</Properties>
-					<Item class="Humanoid" referent="RBX000000000000000000000000000004E1">
+					<Item class="Humanoid" referent="RBX000000000000000000000000000004F6">
 						<Properties>
 							<string name="Name">Humanoid</string>
 							<token name="RigType">0</token>
@@ -41306,7 +41729,7 @@
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004E0">
+					<Item class="Part" referent="RBX000000000000000000000000000004F5">
 						<Properties>
 							<string name="Name">HumanoidRootPart</string>
 							<bool name="CanQuery">false</bool>
@@ -41341,11 +41764,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004E2">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004F7">
 							<Properties>
 								<string name="Name">RootJoint</string>
-								<Ref name="Part1">RBX000000000000000000000000000004E3</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E0</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004F8</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F5</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>0</Y>
@@ -41378,7 +41801,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004E4">
+						<Item class="Attachment" referent="RBX000000000000000000000000000004F9">
 							<Properties>
 								<string name="Name">RootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41399,7 +41822,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004E3">
+					<Item class="Part" referent="RBX000000000000000000000000000004F8">
 						<Properties>
 							<string name="Name">Torso</string>
 							<bool name="CanQuery">true</bool>
@@ -41434,11 +41857,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004E5">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004FA">
 							<Properties>
 								<string name="Name">Neck</string>
-								<Ref name="Part1">RBX000000000000000000000000000004E6</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E3</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004FB</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F8</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>1</Y>
@@ -41471,11 +41894,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004E7">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004FC">
 							<Properties>
 								<string name="Name">Left Shoulder</string>
-								<Ref name="Part1">RBX000000000000000000000000000004E8</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E3</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004FD</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F8</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>0.5</Y>
@@ -41508,11 +41931,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004E9">
+						<Item class="Motor6D" referent="RBX000000000000000000000000000004FE">
 							<Properties>
 								<string name="Name">Right Shoulder</string>
-								<Ref name="Part1">RBX000000000000000000000000000004EA</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E3</Ref>
+								<Ref name="Part1">RBX000000000000000000000000000004FF</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F8</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>0.5</Y>
@@ -41545,11 +41968,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004EB">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000500">
 							<Properties>
 								<string name="Name">Left Hip</string>
-								<Ref name="Part1">RBX000000000000000000000000000004EC</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E3</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000501</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F8</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>-1</Y>
@@ -41582,11 +42005,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX000000000000000000000000000004ED">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000502">
 							<Properties>
 								<string name="Name">Right Hip</string>
-								<Ref name="Part1">RBX000000000000000000000000000004EE</Ref>
-								<Ref name="Part0">RBX000000000000000000000000000004E3</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000503</Ref>
+								<Ref name="Part0">RBX000000000000000000000000000004F8</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>-1</Y>
@@ -41619,7 +42042,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004EF">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000504">
 							<Properties>
 								<string name="Name">NeckAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41639,7 +42062,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F0">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000505">
 							<Properties>
 								<string name="Name">BodyFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41659,7 +42082,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F1">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000506">
 							<Properties>
 								<string name="Name">BodyBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41679,7 +42102,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F2">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000507">
 							<Properties>
 								<string name="Name">LeftCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41699,7 +42122,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F3">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000508">
 							<Properties>
 								<string name="Name">RightCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41719,7 +42142,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F4">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000509">
 							<Properties>
 								<string name="Name">WaistFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41739,7 +42162,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F5">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000050A">
 							<Properties>
 								<string name="Name">WaistCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41759,7 +42182,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004F6">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000050B">
 							<Properties>
 								<string name="Name">WaistBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41779,7 +42202,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004F7">
+						<Item class="Part" referent="RBX0000000000000000000000000000050C">
 							<Properties>
 								<string name="Name">BarbarianFurLeft</string>
 								<bool name="CanQuery">false</bool>
@@ -41816,15 +42239,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004F8">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000050D">
 							<Properties>
 								<string name="Name">BarbarianFurLeftWeld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004E3</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004F7</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004F8</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000050C</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004F9">
+						<Item class="Part" referent="RBX0000000000000000000000000000050E">
 							<Properties>
 								<string name="Name">BarbarianFurRight</string>
 								<bool name="CanQuery">false</bool>
@@ -41861,16 +42284,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX000000000000000000000000000004FA">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000050F">
 							<Properties>
 								<string name="Name">BarbarianFurRightWeld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004E3</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004F9</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004F8</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000050E</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004E6">
+					<Item class="Part" referent="RBX000000000000000000000000000004FB">
 						<Properties>
 							<string name="Name">Head</string>
 							<bool name="CanQuery">true</bool>
@@ -41905,7 +42328,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004FB">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000510">
 							<Properties>
 								<string name="Name">FaceCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41925,7 +42348,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004FC">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000511">
 							<Properties>
 								<string name="Name">FaceFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41945,7 +42368,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004FD">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000512">
 							<Properties>
 								<string name="Name">HairAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41965,7 +42388,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX000000000000000000000000000004FE">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000513">
 							<Properties>
 								<string name="Name">HatAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -41985,7 +42408,148 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX000000000000000000000000000004FF">
+						<Item class="Folder" referent="RBX00000000000000000000000000000514">
+							<Properties>
+								<string name="Name">CastleFace</string>
+								<BinaryString name="AttributesSerialize">AgAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMBFQAAAENhc3RsZUJhcmJhcmlhbnNPd25lZAMB</BinaryString>
+							</Properties>
+							<Item class="Part" referent="RBX00000000000000000000000000000515">
+								<Properties>
+									<string name="Name">FaceEyeLeft</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>-0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000516">
+								<Properties>
+									<string name="Name">FaceEyeRight</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000517">
+								<Properties>
+									<string name="Name">FaceMouth</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0</X>
+										<Y>4.2800000000000002</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.71999999999999997</X>
+										<Y>0.10000000000000001</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000518">
+							<Properties>
+								<string name="Name">FaceEyeLeftWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004FB</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000515</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000519">
+							<Properties>
+								<string name="Name">FaceEyeRightWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004FB</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000516</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000051A">
+							<Properties>
+								<string name="Name">FaceMouthWeld</string>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004FB</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000517</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="Part" referent="RBX0000000000000000000000000000051B">
 							<Properties>
 								<string name="Name">BarbarianHair</string>
 								<bool name="CanQuery">false</bool>
@@ -42022,16 +42586,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000500">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000051C">
 							<Properties>
 								<string name="Name">BarbarianHairWeld</string>
-								<Ref name="Part0Internal">RBX000000000000000000000000000004E6</Ref>
-								<Ref name="Part1Internal">RBX000000000000000000000000000004FF</Ref>
+								<Ref name="Part0Internal">RBX000000000000000000000000000004FB</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000051B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004E8">
+					<Item class="Part" referent="RBX000000000000000000000000000004FD">
 						<Properties>
 							<string name="Name">Left Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -42066,7 +42630,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000501">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000051D">
 							<Properties>
 								<string name="Name">LeftGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42086,7 +42650,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000502">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000051E">
 							<Properties>
 								<string name="Name">LeftShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42107,7 +42671,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004EA">
+					<Item class="Part" referent="RBX000000000000000000000000000004FF">
 						<Properties>
 							<string name="Name">Right Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -42142,7 +42706,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000503">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000051F">
 							<Properties>
 								<string name="Name">RightGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42162,7 +42726,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000504">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000520">
 							<Properties>
 								<string name="Name">RightShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42183,7 +42747,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004EC">
+					<Item class="Part" referent="RBX00000000000000000000000000000501">
 						<Properties>
 							<string name="Name">Left Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -42218,7 +42782,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000505">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000521">
 							<Properties>
 								<string name="Name">LeftFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42239,7 +42803,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX000000000000000000000000000004EE">
+					<Item class="Part" referent="RBX00000000000000000000000000000503">
 						<Properties>
 							<string name="Name">Right Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -42274,7 +42838,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000506">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000522">
 							<Properties>
 								<string name="Name">RightFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42296,13 +42860,13 @@
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Model" referent="RBX00000000000000000000000000000507">
+				<Item class="Model" referent="RBX00000000000000000000000000000523">
 					<Properties>
 						<string name="Name">BarbarianKing</string>
-						<Ref name="PrimaryPart">RBX00000000000000000000000000000508</Ref>
+						<Ref name="PrimaryPart">RBX00000000000000000000000000000524</Ref>
 						<BinaryString name="AttributesSerialize">BAAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQkAAABDbGFzc05hbWUCDQAAAEJhcmJhcmlhbktpbmcHAAAAUmlnVHlwZQICAAAAUjYKAAAAUm9vdEhlaWdodAYAAAAAAAAIQA==</BinaryString>
 					</Properties>
-					<Item class="Humanoid" referent="RBX00000000000000000000000000000509">
+					<Item class="Humanoid" referent="RBX00000000000000000000000000000525">
 						<Properties>
 							<string name="Name">Humanoid</string>
 							<token name="RigType">0</token>
@@ -42314,7 +42878,7 @@
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000508">
+					<Item class="Part" referent="RBX00000000000000000000000000000524">
 						<Properties>
 							<string name="Name">HumanoidRootPart</string>
 							<bool name="CanQuery">false</bool>
@@ -42349,11 +42913,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX0000000000000000000000000000050A">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000526">
 							<Properties>
 								<string name="Name">RootJoint</string>
-								<Ref name="Part1">RBX0000000000000000000000000000050B</Ref>
-								<Ref name="Part0">RBX00000000000000000000000000000508</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000527</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000524</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>0</Y>
@@ -42386,7 +42950,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000050C">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000528">
 							<Properties>
 								<string name="Name">RootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42407,7 +42971,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX0000000000000000000000000000050B">
+					<Item class="Part" referent="RBX00000000000000000000000000000527">
 						<Properties>
 							<string name="Name">Torso</string>
 							<bool name="CanQuery">true</bool>
@@ -42442,11 +43006,11 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Motor6D" referent="RBX0000000000000000000000000000050D">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000529">
 							<Properties>
 								<string name="Name">Neck</string>
-								<Ref name="Part1">RBX0000000000000000000000000000050E</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000050B</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000527</Ref>
 								<CoordinateFrame name="C0">
 									<X>0</X>
 									<Y>1</Y>
@@ -42479,11 +43043,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX0000000000000000000000000000050F">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000052B">
 							<Properties>
 								<string name="Name">Left Shoulder</string>
-								<Ref name="Part1">RBX00000000000000000000000000000510</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000050B</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000052C</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000527</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>0.5</Y>
@@ -42516,11 +43080,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000511">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000052D">
 							<Properties>
 								<string name="Name">Right Shoulder</string>
-								<Ref name="Part1">RBX00000000000000000000000000000512</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000050B</Ref>
+								<Ref name="Part1">RBX0000000000000000000000000000052E</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000527</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>0.5</Y>
@@ -42553,11 +43117,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000513">
+						<Item class="Motor6D" referent="RBX0000000000000000000000000000052F">
 							<Properties>
 								<string name="Name">Left Hip</string>
-								<Ref name="Part1">RBX00000000000000000000000000000514</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000050B</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000530</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000527</Ref>
 								<CoordinateFrame name="C0">
 									<X>-1</X>
 									<Y>-1</Y>
@@ -42590,11 +43154,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Motor6D" referent="RBX00000000000000000000000000000515">
+						<Item class="Motor6D" referent="RBX00000000000000000000000000000531">
 							<Properties>
 								<string name="Name">Right Hip</string>
-								<Ref name="Part1">RBX00000000000000000000000000000516</Ref>
-								<Ref name="Part0">RBX0000000000000000000000000000050B</Ref>
+								<Ref name="Part1">RBX00000000000000000000000000000532</Ref>
+								<Ref name="Part0">RBX00000000000000000000000000000527</Ref>
 								<CoordinateFrame name="C0">
 									<X>1</X>
 									<Y>-1</Y>
@@ -42627,7 +43191,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000517">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000533">
 							<Properties>
 								<string name="Name">NeckAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42647,7 +43211,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000518">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000534">
 							<Properties>
 								<string name="Name">BodyFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42667,7 +43231,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000519">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000535">
 							<Properties>
 								<string name="Name">BodyBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42687,7 +43251,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000051A">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000536">
 							<Properties>
 								<string name="Name">LeftCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42707,7 +43271,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000051B">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000537">
 							<Properties>
 								<string name="Name">RightCollarAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42727,7 +43291,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000051C">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000538">
 							<Properties>
 								<string name="Name">WaistFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42747,7 +43311,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000051D">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000539">
 							<Properties>
 								<string name="Name">WaistCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42767,7 +43331,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000051E">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000053A">
 							<Properties>
 								<string name="Name">WaistBackAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42787,7 +43351,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000051F">
+						<Item class="Part" referent="RBX0000000000000000000000000000053B">
 							<Properties>
 								<string name="Name">BarbarianKingCape</string>
 								<bool name="CanQuery">false</bool>
@@ -42824,16 +43388,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000520">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000053C">
 							<Properties>
 								<string name="Name">BarbarianKingCapeWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000050B</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000051F</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000527</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000053B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX0000000000000000000000000000050E">
+					<Item class="Part" referent="RBX0000000000000000000000000000052A">
 						<Properties>
 							<string name="Name">Head</string>
 							<bool name="CanQuery">true</bool>
@@ -42868,7 +43432,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000521">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000053D">
 							<Properties>
 								<string name="Name">FaceCenterAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42888,7 +43452,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000522">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000053E">
 							<Properties>
 								<string name="Name">FaceFrontAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42908,7 +43472,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000523">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000053F">
 							<Properties>
 								<string name="Name">HairAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42928,7 +43492,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000524">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000540">
 							<Properties>
 								<string name="Name">HatAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -42948,7 +43512,148 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000525">
+						<Item class="Folder" referent="RBX00000000000000000000000000000541">
+							<Properties>
+								<string name="Name">CastleFace</string>
+								<BinaryString name="AttributesSerialize">AgAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMBFQAAAENhc3RsZUJhcmJhcmlhbnNPd25lZAMB</BinaryString>
+							</Properties>
+							<Item class="Part" referent="RBX00000000000000000000000000000542">
+								<Properties>
+									<string name="Name">FaceEyeLeft</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>-0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000543">
+								<Properties>
+									<string name="Name">FaceEyeRight</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0.44</X>
+										<Y>4.6600000000000001</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.23999999999999999</X>
+										<Y>0.22</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+							<Item class="Part" referent="RBX00000000000000000000000000000544">
+								<Properties>
+									<string name="Name">FaceMouth</string>
+									<bool name="CanQuery">false</bool>
+									<bool name="CanCollide">false</bool>
+									<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+									<CoordinateFrame name="CFrame">
+										<X>0</X>
+										<Y>4.2800000000000002</Y>
+										<Z>-0.53000000000000003</Z>
+										<R00>1</R00>
+										<R01>0</R01>
+										<R02>0</R02>
+										<R10>0</R10>
+										<R11>1</R11>
+										<R12>0</R12>
+										<R20>0</R20>
+										<R21>0</R21>
+										<R22>1</R22>
+									</CoordinateFrame>
+									<bool name="CanTouch">false</bool>
+									<token name="TopSurface">0</token>
+									<token name="shape">1</token>
+									<float name="Transparency">0</float>
+									<bool name="Anchored">false</bool>
+									<token name="BottomSurface">0</token>
+									<bool name="Massless">true</bool>
+									<token name="Material">272</token>
+									<bool name="CastShadow">false</bool>
+									<Vector3 name="size">
+										<X>0.71999999999999997</X>
+										<Y>0.10000000000000001</Y>
+										<Z>0.059999999999999998</Z>
+									</Vector3>
+									<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+								</Properties>
+							</Item>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000545">
+							<Properties>
+								<string name="Name">FaceEyeLeftWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000542</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000546">
+							<Properties>
+								<string name="Name">FaceEyeRightWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000543</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000547">
+							<Properties>
+								<string name="Name">FaceMouthWeld</string>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000544</Ref>
+								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
+							</Properties>
+						</Item>
+						<Item class="Part" referent="RBX00000000000000000000000000000548">
 							<Properties>
 								<string name="Name">BarbarianKingHeaddress</string>
 								<bool name="CanQuery">false</bool>
@@ -42985,15 +43690,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000526">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000549">
 							<Properties>
 								<string name="Name">BarbarianKingHeaddressWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000050E</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000525</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000548</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000527">
+						<Item class="Part" referent="RBX0000000000000000000000000000054A">
 							<Properties>
 								<string name="Name">BarbarianKingHornLeft</string>
 								<bool name="CanQuery">false</bool>
@@ -43030,15 +43735,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000528">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000054B">
 							<Properties>
 								<string name="Name">BarbarianKingHornLeftWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000050E</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000527</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000054A</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000529">
+						<Item class="Part" referent="RBX0000000000000000000000000000054C">
 							<Properties>
 								<string name="Name">BarbarianKingHornRight</string>
 								<bool name="CanQuery">false</bool>
@@ -43075,16 +43780,16 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000052A">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000054D">
 							<Properties>
 								<string name="Name">BarbarianKingHornRightWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000050E</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000529</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000052A</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000054C</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000510">
+					<Item class="Part" referent="RBX0000000000000000000000000000052C">
 						<Properties>
 							<string name="Name">Left Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -43119,7 +43824,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000052B">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000054E">
 							<Properties>
 								<string name="Name">LeftGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43139,7 +43844,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000052C">
+						<Item class="Attachment" referent="RBX0000000000000000000000000000054F">
 							<Properties>
 								<string name="Name">LeftShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43160,7 +43865,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000512">
+					<Item class="Part" referent="RBX0000000000000000000000000000052E">
 						<Properties>
 							<string name="Name">Right Arm</string>
 							<bool name="CanQuery">true</bool>
@@ -43195,7 +43900,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000052D">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000550">
 							<Properties>
 								<string name="Name">RightGripAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43215,7 +43920,7 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000052E">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000551">
 							<Properties>
 								<string name="Name">RightShoulderAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43236,7 +43941,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000514">
+					<Item class="Part" referent="RBX00000000000000000000000000000530">
 						<Properties>
 							<string name="Name">Left Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -43271,7 +43976,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX0000000000000000000000000000052F">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000552">
 							<Properties>
 								<string name="Name">LeftFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43292,7 +43997,7 @@
 							</Properties>
 						</Item>
 					</Item>
-					<Item class="Part" referent="RBX00000000000000000000000000000516">
+					<Item class="Part" referent="RBX00000000000000000000000000000532">
 						<Properties>
 							<string name="Name">Right Leg</string>
 							<bool name="CanQuery">true</bool>
@@ -43327,7 +44032,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Attachment" referent="RBX00000000000000000000000000000530">
+						<Item class="Attachment" referent="RBX00000000000000000000000000000553">
 							<Properties>
 								<string name="Name">RightFootAttachment</string>
 								<CoordinateFrame name="CFrame">
@@ -43350,12 +44055,12 @@
 					</Item>
 				</Item>
 			</Item>
-			<Item class="Folder" referent="RBX00000000000000000000000000000531">
+			<Item class="Folder" referent="RBX00000000000000000000000000000554">
 				<Properties>
 					<string name="Name">Tools</string>
 					<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 				</Properties>
-				<Item class="Tool" referent="RBX00000000000000000000000000000532">
+				<Item class="Tool" referent="RBX00000000000000000000000000000555">
 					<Properties>
 						<string name="Name">Sword</string>
 						<bool name="RequiresHandle">true</bool>
@@ -43377,7 +44082,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIFAAAAU3dvcmQ=</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX00000000000000000000000000000533">
+					<Item class="Part" referent="RBX00000000000000000000000000000556">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -43413,7 +44118,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX00000000000000000000000000000534">
+						<Item class="Part" referent="RBX00000000000000000000000000000557">
 							<Properties>
 								<string name="Name">SwordGrip</string>
 								<bool name="CanQuery">false</bool>
@@ -43450,15 +44155,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000535">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000558">
 							<Properties>
 								<string name="Name">SwordGripWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000533</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000534</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000556</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000557</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000536">
+						<Item class="Part" referent="RBX00000000000000000000000000000559">
 							<Properties>
 								<string name="Name">SwordGuard</string>
 								<bool name="CanQuery">false</bool>
@@ -43495,15 +44200,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000537">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000055A">
 							<Properties>
 								<string name="Name">SwordGuardWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000533</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000536</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000556</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000559</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000538">
+						<Item class="Part" referent="RBX0000000000000000000000000000055B">
 							<Properties>
 								<string name="Name">SwordBlade</string>
 								<bool name="CanQuery">false</bool>
@@ -43540,15 +44245,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000539">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000055C">
 							<Properties>
 								<string name="Name">SwordBladeWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000533</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000538</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000556</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000055B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000053A">
+						<Item class="Part" referent="RBX0000000000000000000000000000055D">
 							<Properties>
 								<string name="Name">SwordTip</string>
 								<bool name="CanQuery">false</bool>
@@ -43585,17 +44290,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000053B">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000055E">
 							<Properties>
 								<string name="Name">SwordTipWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000533</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000053A</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000556</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000055D</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX0000000000000000000000000000053C">
+				<Item class="Tool" referent="RBX0000000000000000000000000000055F">
 					<Properties>
 						<string name="Name">Spear</string>
 						<bool name="RequiresHandle">true</bool>
@@ -43617,7 +44322,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIFAAAAU3BlYXI=</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX0000000000000000000000000000053D">
+					<Item class="Part" referent="RBX00000000000000000000000000000560">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -43653,7 +44358,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX0000000000000000000000000000053E">
+						<Item class="Part" referent="RBX00000000000000000000000000000561">
 							<Properties>
 								<string name="Name">SpearShaft</string>
 								<bool name="CanQuery">false</bool>
@@ -43690,15 +44395,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000053F">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000562">
 							<Properties>
 								<string name="Name">SpearShaftWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000053D</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000053E</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000560</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000561</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000540">
+						<Item class="Part" referent="RBX00000000000000000000000000000563">
 							<Properties>
 								<string name="Name">SpearTip</string>
 								<bool name="CanQuery">false</bool>
@@ -43735,15 +44440,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000541">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000564">
 							<Properties>
 								<string name="Name">SpearTipWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000053D</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000540</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000560</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000563</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000542">
+						<Item class="Part" referent="RBX00000000000000000000000000000565">
 							<Properties>
 								<string name="Name">SpearBinding</string>
 								<bool name="CanQuery">false</bool>
@@ -43780,17 +44485,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000543">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000566">
 							<Properties>
 								<string name="Name">SpearBindingWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000053D</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000542</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000560</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000565</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX00000000000000000000000000000544">
+				<Item class="Tool" referent="RBX00000000000000000000000000000567">
 					<Properties>
 						<string name="Name">BattleAxe</string>
 						<bool name="RequiresHandle">true</bool>
@@ -43812,7 +44517,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIJAAAAQmF0dGxlQXhl</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX00000000000000000000000000000545">
+					<Item class="Part" referent="RBX00000000000000000000000000000568">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -43848,7 +44553,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX00000000000000000000000000000546">
+						<Item class="Part" referent="RBX00000000000000000000000000000569">
 							<Properties>
 								<string name="Name">AxeShaft</string>
 								<bool name="CanQuery">false</bool>
@@ -43885,15 +44590,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000547">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056A">
 							<Properties>
 								<string name="Name">AxeShaftWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000545</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000546</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000568</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000569</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000548">
+						<Item class="Part" referent="RBX0000000000000000000000000000056B">
 							<Properties>
 								<string name="Name">AxeHead</string>
 								<bool name="CanQuery">false</bool>
@@ -43930,15 +44635,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000549">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056C">
 							<Properties>
 								<string name="Name">AxeHeadWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000545</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000548</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000568</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000056B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000054A">
+						<Item class="Part" referent="RBX0000000000000000000000000000056D">
 							<Properties>
 								<string name="Name">AxeBlade</string>
 								<bool name="CanQuery">false</bool>
@@ -43975,17 +44680,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000054B">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056E">
 							<Properties>
 								<string name="Name">AxeBladeWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000545</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000054A</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000568</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000056D</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX0000000000000000000000000000054C">
+				<Item class="Tool" referent="RBX0000000000000000000000000000056F">
 					<Properties>
 						<string name="Name">Club</string>
 						<bool name="RequiresHandle">true</bool>
@@ -44007,7 +44712,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIEAAAAQ2x1Yg==</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX0000000000000000000000000000054D">
+					<Item class="Part" referent="RBX00000000000000000000000000000570">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -44043,7 +44748,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX0000000000000000000000000000054E">
+						<Item class="Part" referent="RBX00000000000000000000000000000571">
 							<Properties>
 								<string name="Name">ClubShaft</string>
 								<bool name="CanQuery">false</bool>
@@ -44080,15 +44785,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000054F">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000572">
 							<Properties>
 								<string name="Name">ClubShaftWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000054D</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000054E</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000570</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000571</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000550">
+						<Item class="Part" referent="RBX00000000000000000000000000000573">
 							<Properties>
 								<string name="Name">ClubHead</string>
 								<bool name="CanQuery">false</bool>
@@ -44125,15 +44830,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000551">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000574">
 							<Properties>
 								<string name="Name">ClubHeadWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000054D</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000550</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000570</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000573</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000552">
+						<Item class="Part" referent="RBX00000000000000000000000000000575">
 							<Properties>
 								<string name="Name">ClubBand</string>
 								<bool name="CanQuery">false</bool>
@@ -44170,17 +44875,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000553">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000576">
 							<Properties>
 								<string name="Name">ClubBandWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000054D</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000552</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000570</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000575</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX00000000000000000000000000000554">
+				<Item class="Tool" referent="RBX00000000000000000000000000000577">
 					<Properties>
 						<string name="Name">Dagger</string>
 						<bool name="RequiresHandle">true</bool>
@@ -44202,7 +44907,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIGAAAARGFnZ2Vy</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX00000000000000000000000000000555">
+					<Item class="Part" referent="RBX00000000000000000000000000000578">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -44238,7 +44943,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX00000000000000000000000000000556">
+						<Item class="Part" referent="RBX00000000000000000000000000000579">
 							<Properties>
 								<string name="Name">DaggerGrip</string>
 								<bool name="CanQuery">false</bool>
@@ -44275,15 +44980,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000557">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000057A">
 							<Properties>
 								<string name="Name">DaggerGripWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000555</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000556</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000578</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000579</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000558">
+						<Item class="Part" referent="RBX0000000000000000000000000000057B">
 							<Properties>
 								<string name="Name">DaggerGuard</string>
 								<bool name="CanQuery">false</bool>
@@ -44320,15 +45025,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000559">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000057C">
 							<Properties>
 								<string name="Name">DaggerGuardWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000555</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000558</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000578</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000057B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000055A">
+						<Item class="Part" referent="RBX0000000000000000000000000000057D">
 							<Properties>
 								<string name="Name">DaggerBlade</string>
 								<bool name="CanQuery">false</bool>
@@ -44365,15 +45070,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000055B">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000057E">
 							<Properties>
 								<string name="Name">DaggerBladeWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000555</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000055A</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000578</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000057D</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000055C">
+						<Item class="Part" referent="RBX0000000000000000000000000000057F">
 							<Properties>
 								<string name="Name">DaggerTip</string>
 								<bool name="CanQuery">false</bool>
@@ -44410,17 +45115,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000055D">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000580">
 							<Properties>
 								<string name="Name">DaggerTipWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000555</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000055C</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000578</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000057F</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX0000000000000000000000000000055E">
+				<Item class="Tool" referent="RBX00000000000000000000000000000581">
 					<Properties>
 						<string name="Name">Hoe</string>
 						<bool name="RequiresHandle">true</bool>
@@ -44442,7 +45147,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIDAAAASG9l</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX0000000000000000000000000000055F">
+					<Item class="Part" referent="RBX00000000000000000000000000000582">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -44478,7 +45183,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX00000000000000000000000000000560">
+						<Item class="Part" referent="RBX00000000000000000000000000000583">
 							<Properties>
 								<string name="Name">HoeShaft</string>
 								<bool name="CanQuery">false</bool>
@@ -44515,15 +45220,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000561">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000584">
 							<Properties>
 								<string name="Name">HoeShaftWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000055F</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000560</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000582</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000583</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000562">
+						<Item class="Part" referent="RBX00000000000000000000000000000585">
 							<Properties>
 								<string name="Name">HoeBlade</string>
 								<bool name="CanQuery">false</bool>
@@ -44560,15 +45265,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000563">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000586">
 							<Properties>
 								<string name="Name">HoeBladeWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000055F</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000562</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000582</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000585</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX00000000000000000000000000000564">
+						<Item class="Part" referent="RBX00000000000000000000000000000587">
 							<Properties>
 								<string name="Name">HoeGrip</string>
 								<bool name="CanQuery">false</bool>
@@ -44605,17 +45310,17 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000565">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000588">
 							<Properties>
 								<string name="Name">HoeGripWeld</string>
-								<Ref name="Part0Internal">RBX0000000000000000000000000000055F</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000564</Ref>
+								<Ref name="Part0Internal">RBX00000000000000000000000000000582</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000587</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
 					</Item>
 				</Item>
-				<Item class="Tool" referent="RBX00000000000000000000000000000566">
+				<Item class="Tool" referent="RBX00000000000000000000000000000589">
 					<Properties>
 						<string name="Name">Sickle</string>
 						<bool name="RequiresHandle">true</bool>
@@ -44637,7 +45342,7 @@
 						</CoordinateFrame>
 						<BinaryString name="AttributesSerialize">AgAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQgAAABUb29sS2luZAIGAAAAU2lja2xl</BinaryString>
 					</Properties>
-					<Item class="Part" referent="RBX00000000000000000000000000000567">
+					<Item class="Part" referent="RBX0000000000000000000000000000058A">
 						<Properties>
 							<string name="Name">Handle</string>
 							<bool name="CanQuery">true</bool>
@@ -44673,7 +45378,7 @@
 							</Vector3>
 							<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 						</Properties>
-						<Item class="Part" referent="RBX00000000000000000000000000000568">
+						<Item class="Part" referent="RBX0000000000000000000000000000058B">
 							<Properties>
 								<string name="Name">SickleShaft</string>
 								<bool name="CanQuery">false</bool>
@@ -44710,15 +45415,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000569">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000058C">
 							<Properties>
 								<string name="Name">SickleShaftWeld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000567</Ref>
-								<Ref name="Part1Internal">RBX00000000000000000000000000000568</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000058A</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000058B</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000056A">
+						<Item class="Part" referent="RBX0000000000000000000000000000058D">
 							<Properties>
 								<string name="Name">SickleBlade1</string>
 								<bool name="CanQuery">false</bool>
@@ -44755,15 +45460,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056B">
+						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000058E">
 							<Properties>
 								<string name="Name">SickleBlade1Weld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000567</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000056A</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000058A</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000058D</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000056C">
+						<Item class="Part" referent="RBX0000000000000000000000000000058F">
 							<Properties>
 								<string name="Name">SickleBlade2</string>
 								<bool name="CanQuery">false</bool>
@@ -44800,15 +45505,15 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056D">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000590">
 							<Properties>
 								<string name="Name">SickleBlade2Weld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000567</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000056C</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000058A</Ref>
+								<Ref name="Part1Internal">RBX0000000000000000000000000000058F</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="Part" referent="RBX0000000000000000000000000000056E">
+						<Item class="Part" referent="RBX00000000000000000000000000000591">
 							<Properties>
 								<string name="Name">SickleBlade3</string>
 								<bool name="CanQuery">false</bool>
@@ -44845,11 +45550,11 @@
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
-						<Item class="WeldConstraint" referent="RBX0000000000000000000000000000056F">
+						<Item class="WeldConstraint" referent="RBX00000000000000000000000000000592">
 							<Properties>
 								<string name="Name">SickleBlade3Weld</string>
-								<Ref name="Part0Internal">RBX00000000000000000000000000000567</Ref>
-								<Ref name="Part1Internal">RBX0000000000000000000000000000056E</Ref>
+								<Ref name="Part0Internal">RBX0000000000000000000000000000058A</Ref>
+								<Ref name="Part1Internal">RBX00000000000000000000000000000591</Ref>
 								<BinaryString name="AttributesSerialize">AQAAABUAAABDYXN0bGVCYXJiYXJpYW5zT3duZWQDAQ==</BinaryString>
 							</Properties>
 						</Item>
@@ -44858,11 +45563,11 @@
 			</Item>
 		</Item>
 	</Item>
-	<Item class="ServerScriptService" referent="RBX0000000000000000000000000000059A">
+	<Item class="ServerScriptService" referent="RBX000000000000000000000000000005C4">
 		<Properties>
 			<string name="Name">ServerScriptService</string>
 		</Properties>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000000594">
+		<Item class="ModuleScript" referent="RBX000000000000000000000000000005BE">
 			<Properties>
 				<string name="Name">CastleBarbariansGenerator</string>
 				<ProtectedString name="Source">-- Castle &amp; Barbarians: complete Roblox Studio world generator.
@@ -44920,6 +45625,8 @@ local C = {
 	Iron = Color3.fromRGB(143, 155, 165),
 	IronDark = Color3.fromRGB(85, 96, 108),
 	Skin = Color3.fromRGB(238, 184, 137),
+	FaceDark = Color3.fromRGB(35, 25, 25),
+	Mouth = Color3.fromRGB(105, 45, 40),
 	WorkerShirt = Color3.fromRGB(65, 115, 170),
 	GuardArmor = Color3.fromRGB(112, 132, 150),
 	KingCloth = Color3.fromRGB(137, 60, 145),
@@ -44969,7 +45676,14 @@ return function()
 			error(string.format("Cannot replace %s: a different object already uses that name.", name))
 		end
 		for _, descendant in ipairs(existing:GetDescendants()) do
-			if not descendant:GetAttribute(OWNED_ATTRIBUTE) then
+			-- Roblox can create this internal object when a SpawnLocation listens
+			-- for touches (including AllowTeamChangeOnTouch). It is not user content.
+			local parent = descendant.Parent
+			local engineTouchInterest = descendant:IsA("TouchInterest")
+				and parent
+				and parent:IsA("SpawnLocation")
+				and parent.AllowTeamChangeOnTouch == true
+			if not descendant:GetAttribute(OWNED_ATTRIBUTE) and not engineTouchInterest then
 				error(string.format("Cannot replace %s: unmarked user object %s was preserved.", name, descendant:GetFullName()))
 			end
 		end
@@ -45628,15 +46342,21 @@ return function()
 		attachment(head, "HairAttachment", Vector3.new(0, 0.6, 0))
 		attachment(head, "HatAttachment", Vector3.new(0, 0.6, 0))
 
-		-- A Face is optional for a block NPC; create it only if this Studio build allows it.
-		local faceOk = pcall(function()
-			local f = Instance.new("Face")
-			own(f)
-			f.Parent = head
-		end)
-		if not faceOk then
-			warn("Block head created without a Face instance for " .. className)
-		end
+		-- Classic R6 block heads do not support dynamic-head facial animation.
+		-- Use simple welded facial parts instead: no texture or invented asset ID.
+		-- CastleBarbariansPlayBootstrap animates these parts (blinking and mouth).
+		local face = make("Folder", "CastleFace", head)
+		face:SetAttribute("CastleBarbariansFace", true)
+		local headSize = head.Size
+		local frontZ = -(headSize.Z * 0.5) - 0.03
+		local eyeSize = Vector3.new(headSize.X * 0.12, headSize.Y * 0.22, 0.06)
+		accessory(face, head, "FaceEyeLeft",
+			CFrame.new(-headSize.X * 0.22, headSize.Y * 0.16, frontZ), eyeSize, C.FaceDark)
+		accessory(face, head, "FaceEyeRight",
+			CFrame.new(headSize.X * 0.22, headSize.Y * 0.16, frontZ), eyeSize, C.FaceDark)
+		accessory(face, head, "FaceMouth",
+			CFrame.new(0, -headSize.Y * 0.22, frontZ),
+			Vector3.new(headSize.X * 0.36, headSize.Y * 0.10, 0.06), C.Mouth)
 
 		if className == "Worker" then
 			accessory(torso, torso, "WorkerBelt", CFrame.new(0, -0.35, -0.55), Vector3.new(1.8, 0.4, 0.2), C.WoodDark)
@@ -45788,7 +46508,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="ModuleScript" referent="RBX00000000000000000000000000000595">
+		<Item class="ModuleScript" referent="RBX000000000000000000000000000005BF">
 			<Properties>
 				<string name="Name">CastleBarbariansDiagnostics</string>
 				<ProtectedString name="Source">-- Castle &amp; Barbarians diagnostics.
@@ -46005,6 +46725,7 @@ return function()
 				"RootAttachment", "NeckAttachment", "BodyFrontAttachment", "BodyBackAttachment",
 				"LeftCollarAttachment", "RightCollarAttachment", "WaistFrontAttachment", "WaistCenterAttachment", "WaistBackAttachment",
 				"LeftGripAttachment", "RightGripAttachment",
+				"CastleFace", "FaceEyeLeft", "FaceEyeRight", "FaceMouth",
 			}) do
 				if not model:FindFirstChild(partName, true) then
 					fail(assetPath .. "/" .. partName)
@@ -46189,7 +46910,7 @@ end
 </ProtectedString>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000000000000000000000000000596">
+		<Item class="Script" referent="RBX000000000000000000000000000005C0">
 			<Properties>
 				<string name="Name">CastleBarbariansToolTester</string>
 				<ProtectedString name="Source">-- Castle &amp; Barbarians tool tester.
@@ -46253,27 +46974,35 @@ local function giveAllTools(player)
 	print(string.format("[ToolTester] %s: %d new tool(s); open Backpack and equip them.", player.Name, given))
 end
 
-Players.PlayerChatted:Connect(function(player, message)
-	if message:lower() == "/givealltools" then
-		giveAllTools(player)
+Players.PlayerAdded:Connect(function(player)
+	-- Player.Chatted is a Player event and is available to server scripts.
+	-- Do not use Players.PlayerChatted here: some current Studio builds expose
+	-- that service event only with the LocalUser capability.
+	local ok, err = pcall(function()
+		player.Chatted:Connect(function(message)
+			if message:lower() == "/givealltools" then
+				giveAllTools(player)
+			end
+		end)
+	end)
+	if not ok then
+		warn("[ToolTester] Chat command is unavailable: " .. tostring(err))
 	end
-end)
 
-if AUTO_GIVE_ON_JOIN then
-	Players.PlayerAdded:Connect(function(player)
+	if AUTO_GIVE_ON_JOIN then
 		task.wait(2)
 		if player.Parent then
 			giveAllTools(player)
 		end
-	end)
-end
+	end
+end)
 
 print("[ToolTester] Enabled. In game chat type /givealltools to receive all seven tools.")
 </ProtectedString>
 				<bool name="Enabled">true</bool>
 			</Properties>
 		</Item>
-		<Item class="Script" referent="RBX00000000000000000000000000000597">
+		<Item class="Script" referent="RBX000000000000000000000000000005C1">
 			<Properties>
 				<string name="Name">CastleBarbariansPlayBootstrap</string>
 				<ProtectedString name="Source">-- Castle &amp; Barbarians: regenerate and check the world on server Play.
@@ -46281,6 +47010,7 @@ print("[ToolTester] Enabled. In game chat type /givealltools to receive all seve
 local Workspace = game:GetService("Workspace")
 local ServerStorage = game:GetService("ServerStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
+local RunService = game:GetService("RunService")
 
 local generator = require(ServerScriptService:WaitForChild("CastleBarbariansGenerator"))
 local diagnostics = require(ServerScriptService:WaitForChild("CastleBarbariansDiagnostics"))
@@ -46292,27 +47022,117 @@ if #missing == 0 then
 else
 	warn(string.format("[CastleBarbarians] Play bootstrap finished with %d diagnostic failure(s).", #missing))
 end
+
+-- Simple classic-R6 facial animation. The face parts are created by the
+-- generator and welded to each Head. This is blinking/mouth motion, not a
+-- dynamic-head facial rig (which would require an external head asset).
+local activeFaces = {}
+local faceSerial = 0
+
+local function registerFace(folder)
+	if activeFaces[folder] or not folder.Parent then
+		return
+	end
+	if not folder:GetAttribute("CastleBarbariansFace") then
+		return
+	end
+	local head = folder.Parent
+	local left = folder:FindFirstChild("FaceEyeLeft")
+	local right = folder:FindFirstChild("FaceEyeRight")
+	local mouth = folder:FindFirstChild("FaceMouth")
+	if not head:IsA("BasePart") or not left or not right or not mouth then
+		return
+	end
+	faceSerial += 1
+	activeFaces[folder] = {
+		left = left,
+		right = right,
+		mouth = mouth,
+		mouthSize = mouth.Size,
+		phase = faceSerial * 0.37,
+	}
+end
+
+local function queueFace(folder)
+	task.defer(function()
+		if folder.Parent then
+			registerFace(folder)
+		end
+	end)
+end
+
+local function scanForFaces(root)
+	for _, descendant in ipairs(root:GetDescendants()) do
+		if descendant.Name == "CastleFace" and descendant:GetAttribute("CastleBarbariansFace") then
+			queueFace(descendant)
+		end
+	end
+end
+
+scanForFaces(Workspace)
+Workspace.DescendantAdded:Connect(function(descendant)
+	if descendant.Name == "CastleFace" and descendant:GetAttribute("CastleBarbariansFace") then
+		queueFace(descendant)
+	end
+end)
+Workspace.DescendantRemoving:Connect(function(descendant)
+	activeFaces[descendant] = nil
+end)
+
+local lastUpdate = 0
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	if now - lastUpdate &lt; 0.08 then
+		return
+	end
+	lastUpdate = now
+	for folder, state in pairs(activeFaces) do
+		if not folder.Parent then
+			activeFaces[folder] = nil
+		else
+			-- A short blink every few seconds, with a different phase per face.
+			local phase = (now + state.phase) % 4.5
+			local blinking = phase &lt; 0.12
+			if state.blinking ~= blinking then
+				state.left.Transparency = blinking and 1 or 0
+				state.right.Transparency = blinking and 1 or 0
+				state.blinking = blinking
+			end
+			-- A subtle mouth motion keeps the simple R6 face alive.
+			local mouthScale = 1 + 0.08 * math.sin(now * 2 + state.phase)
+			local newSize = Vector3.new(
+				state.mouthSize.X * mouthScale,
+				state.mouthSize.Y,
+				state.mouthSize.Z
+			)
+			if (newSize - state.mouth.Size).Magnitude &gt; 0.001 then
+				state.mouth.Size = newSize
+			end
+		end
+	end
+end)
 </ProtectedString>
 				<bool name="Enabled">true</bool>
 			</Properties>
 		</Item>
 	</Item>
-	<Item class="Players" referent="RBX0000000000000000000000000000059B">
+	<Item class="Players" referent="RBX000000000000000000000000000005C5">
 		<Properties>
 			<string name="Name">Players</string>
 		</Properties>
 	</Item>
-	<Item class="StarterPlayer" referent="RBX0000000000000000000000000000059C">
+	<Item class="StarterPlayer" referent="RBX000000000000000000000000000005C6">
 		<Properties>
 			<string name="Name">StarterPlayer</string>
+			<bool name="LoadCharacterAppearance">false</bool>
 		</Properties>
-		<Item class="Model" referent="RBX00000000000000000000000000000570">
+		<Item class="Model" referent="RBX00000000000000000000000000000593">
 			<Properties>
 				<string name="Name">StarterCharacter</string>
-				<Ref name="PrimaryPart">RBX00000000000000000000000000000572</Ref>
+				<Ref name="PrimaryPart">RBX00000000000000000000000000000595</Ref>
 				<BinaryString name="AttributesSerialize">AwAAAAkAAABDbGFzc05hbWUCBgAAAFdvcmtlcgcAAABSaWdUeXBlAgIAAABSNgoAAABSb290SGVpZ2h0BgAAAAAAAAhA</BinaryString>
 			</Properties>
-			<Item class="Humanoid" referent="RBX00000000000000000000000000000571">
+			<Item class="Humanoid" referent="RBX00000000000000000000000000000594">
 				<Properties>
 					<string name="Name">Humanoid</string>
 					<token name="RigType">0</token>
@@ -46323,7 +47143,7 @@ end
 					<string name="DisplayName">Player</string>
 				</Properties>
 			</Item>
-			<Item class="Part" referent="RBX00000000000000000000000000000572">
+			<Item class="Part" referent="RBX00000000000000000000000000000595">
 				<Properties>
 					<string name="Name">HumanoidRootPart</string>
 					<bool name="CanQuery">false</bool>
@@ -46357,11 +47177,11 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Motor6D" referent="RBX00000000000000000000000000000573">
+				<Item class="Motor6D" referent="RBX00000000000000000000000000000596">
 					<Properties>
 						<string name="Name">RootJoint</string>
-						<Ref name="Part1">RBX00000000000000000000000000000575</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000572</Ref>
+						<Ref name="Part1">RBX00000000000000000000000000000598</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000595</Ref>
 						<CoordinateFrame name="C0">
 							<X>0</X>
 							<Y>0</Y>
@@ -46393,7 +47213,7 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000574">
+				<Item class="Attachment" referent="RBX00000000000000000000000000000597">
 					<Properties>
 						<string name="Name">RootAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46413,7 +47233,7 @@ end
 					</Properties>
 				</Item>
 			</Item>
-			<Item class="Part" referent="RBX00000000000000000000000000000575">
+			<Item class="Part" referent="RBX00000000000000000000000000000598">
 				<Properties>
 					<string name="Name">Torso</string>
 					<bool name="CanQuery">true</bool>
@@ -46447,11 +47267,11 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Motor6D" referent="RBX00000000000000000000000000000576">
+				<Item class="Motor6D" referent="RBX00000000000000000000000000000599">
 					<Properties>
 						<string name="Name">Neck</string>
-						<Ref name="Part1">RBX00000000000000000000000000000585</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000575</Ref>
+						<Ref name="Part1">RBX000000000000000000000000000005A8</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000598</Ref>
 						<CoordinateFrame name="C0">
 							<X>0</X>
 							<Y>1</Y>
@@ -46483,11 +47303,11 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Motor6D" referent="RBX00000000000000000000000000000577">
+				<Item class="Motor6D" referent="RBX0000000000000000000000000000059A">
 					<Properties>
 						<string name="Name">Left Shoulder</string>
-						<Ref name="Part1">RBX0000000000000000000000000000058A</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000575</Ref>
+						<Ref name="Part1">RBX000000000000000000000000000005B4</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000598</Ref>
 						<CoordinateFrame name="C0">
 							<X>-1</X>
 							<Y>0.5</Y>
@@ -46519,11 +47339,11 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Motor6D" referent="RBX00000000000000000000000000000578">
+				<Item class="Motor6D" referent="RBX0000000000000000000000000000059B">
 					<Properties>
 						<string name="Name">Right Shoulder</string>
-						<Ref name="Part1">RBX0000000000000000000000000000058D</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000575</Ref>
+						<Ref name="Part1">RBX000000000000000000000000000005B7</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000598</Ref>
 						<CoordinateFrame name="C0">
 							<X>1</X>
 							<Y>0.5</Y>
@@ -46555,11 +47375,11 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Motor6D" referent="RBX00000000000000000000000000000579">
+				<Item class="Motor6D" referent="RBX0000000000000000000000000000059C">
 					<Properties>
 						<string name="Name">Left Hip</string>
-						<Ref name="Part1">RBX00000000000000000000000000000590</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000575</Ref>
+						<Ref name="Part1">RBX000000000000000000000000000005BA</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000598</Ref>
 						<CoordinateFrame name="C0">
 							<X>-1</X>
 							<Y>-1</Y>
@@ -46591,11 +47411,11 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Motor6D" referent="RBX0000000000000000000000000000057A">
+				<Item class="Motor6D" referent="RBX0000000000000000000000000000059D">
 					<Properties>
 						<string name="Name">Right Hip</string>
-						<Ref name="Part1">RBX00000000000000000000000000000592</Ref>
-						<Ref name="Part0">RBX00000000000000000000000000000575</Ref>
+						<Ref name="Part1">RBX000000000000000000000000000005BC</Ref>
+						<Ref name="Part0">RBX00000000000000000000000000000598</Ref>
 						<CoordinateFrame name="C0">
 							<X>1</X>
 							<Y>-1</Y>
@@ -46627,7 +47447,7 @@ end
 						<float name="MaxVelocity">0.10000000000000001</float>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000057B">
+				<Item class="Attachment" referent="RBX0000000000000000000000000000059E">
 					<Properties>
 						<string name="Name">NeckAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46646,7 +47466,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000057C">
+				<Item class="Attachment" referent="RBX0000000000000000000000000000059F">
 					<Properties>
 						<string name="Name">BodyFrontAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46665,7 +47485,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000057D">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A0">
 					<Properties>
 						<string name="Name">BodyBackAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46684,7 +47504,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000057E">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A1">
 					<Properties>
 						<string name="Name">LeftCollarAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46703,7 +47523,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000057F">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A2">
 					<Properties>
 						<string name="Name">RightCollarAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46722,7 +47542,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000580">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A3">
 					<Properties>
 						<string name="Name">WaistFrontAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46741,7 +47561,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000581">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A4">
 					<Properties>
 						<string name="Name">WaistCenterAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46760,7 +47580,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000582">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A5">
 					<Properties>
 						<string name="Name">WaistBackAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46779,7 +47599,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Part" referent="RBX00000000000000000000000000000583">
+				<Item class="Part" referent="RBX000000000000000000000000000005A6">
 					<Properties>
 						<string name="Name">WorkerBelt</string>
 						<bool name="CanQuery">false</bool>
@@ -46815,15 +47635,15 @@ end
 						</Vector3>
 					</Properties>
 				</Item>
-				<Item class="WeldConstraint" referent="RBX00000000000000000000000000000584">
+				<Item class="WeldConstraint" referent="RBX000000000000000000000000000005A7">
 					<Properties>
 						<string name="Name">WorkerBeltWeld</string>
-						<Ref name="Part0Internal">RBX00000000000000000000000000000575</Ref>
-						<Ref name="Part1Internal">RBX00000000000000000000000000000583</Ref>
+						<Ref name="Part0Internal">RBX00000000000000000000000000000598</Ref>
+						<Ref name="Part1Internal">RBX000000000000000000000000000005A6</Ref>
 					</Properties>
 				</Item>
 			</Item>
-			<Item class="Part" referent="RBX00000000000000000000000000000585">
+			<Item class="Part" referent="RBX000000000000000000000000000005A8">
 				<Properties>
 					<string name="Name">Head</string>
 					<bool name="CanQuery">true</bool>
@@ -46857,7 +47677,7 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000586">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005A9">
 					<Properties>
 						<string name="Name">FaceCenterAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46876,7 +47696,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000587">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005AA">
 					<Properties>
 						<string name="Name">FaceFrontAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46895,7 +47715,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000588">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005AB">
 					<Properties>
 						<string name="Name">HairAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46914,7 +47734,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000589">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005AC">
 					<Properties>
 						<string name="Name">HatAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46933,8 +47753,143 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
+				<Item class="Folder" referent="RBX000000000000000000000000000005AD">
+					<Properties>
+						<string name="Name">CastleFace</string>
+						<BinaryString name="AttributesSerialize">AQAAABQAAABDYXN0bGVCYXJiYXJpYW5zRmFjZQMB</BinaryString>
+					</Properties>
+					<Item class="Part" referent="RBX000000000000000000000000000005AE">
+						<Properties>
+							<string name="Name">FaceEyeLeft</string>
+							<bool name="CanQuery">false</bool>
+							<bool name="CanCollide">false</bool>
+							<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+							<CoordinateFrame name="CFrame">
+								<X>-0.44</X>
+								<Y>4.6600000000000001</Y>
+								<Z>-0.53000000000000003</Z>
+								<R00>1</R00>
+								<R01>0</R01>
+								<R02>0</R02>
+								<R10>0</R10>
+								<R11>1</R11>
+								<R12>0</R12>
+								<R20>0</R20>
+								<R21>0</R21>
+								<R22>1</R22>
+							</CoordinateFrame>
+							<bool name="CanTouch">false</bool>
+							<token name="TopSurface">0</token>
+							<token name="shape">1</token>
+							<float name="Transparency">0</float>
+							<bool name="Anchored">false</bool>
+							<token name="BottomSurface">0</token>
+							<bool name="Massless">true</bool>
+							<token name="Material">272</token>
+							<bool name="CastShadow">false</bool>
+							<Vector3 name="size">
+								<X>0.23999999999999999</X>
+								<Y>0.22</Y>
+								<Z>0.059999999999999998</Z>
+							</Vector3>
+						</Properties>
+					</Item>
+					<Item class="Part" referent="RBX000000000000000000000000000005AF">
+						<Properties>
+							<string name="Name">FaceEyeRight</string>
+							<bool name="CanQuery">false</bool>
+							<bool name="CanCollide">false</bool>
+							<Color3uint8 name="Color3uint8">4280490265</Color3uint8>
+							<CoordinateFrame name="CFrame">
+								<X>0.44</X>
+								<Y>4.6600000000000001</Y>
+								<Z>-0.53000000000000003</Z>
+								<R00>1</R00>
+								<R01>0</R01>
+								<R02>0</R02>
+								<R10>0</R10>
+								<R11>1</R11>
+								<R12>0</R12>
+								<R20>0</R20>
+								<R21>0</R21>
+								<R22>1</R22>
+							</CoordinateFrame>
+							<bool name="CanTouch">false</bool>
+							<token name="TopSurface">0</token>
+							<token name="shape">1</token>
+							<float name="Transparency">0</float>
+							<bool name="Anchored">false</bool>
+							<token name="BottomSurface">0</token>
+							<bool name="Massless">true</bool>
+							<token name="Material">272</token>
+							<bool name="CastShadow">false</bool>
+							<Vector3 name="size">
+								<X>0.23999999999999999</X>
+								<Y>0.22</Y>
+								<Z>0.059999999999999998</Z>
+							</Vector3>
+						</Properties>
+					</Item>
+					<Item class="Part" referent="RBX000000000000000000000000000005B0">
+						<Properties>
+							<string name="Name">FaceMouth</string>
+							<bool name="CanQuery">false</bool>
+							<bool name="CanCollide">false</bool>
+							<Color3uint8 name="Color3uint8">4285082920</Color3uint8>
+							<CoordinateFrame name="CFrame">
+								<X>0</X>
+								<Y>4.2800000000000002</Y>
+								<Z>-0.53000000000000003</Z>
+								<R00>1</R00>
+								<R01>0</R01>
+								<R02>0</R02>
+								<R10>0</R10>
+								<R11>1</R11>
+								<R12>0</R12>
+								<R20>0</R20>
+								<R21>0</R21>
+								<R22>1</R22>
+							</CoordinateFrame>
+							<bool name="CanTouch">false</bool>
+							<token name="TopSurface">0</token>
+							<token name="shape">1</token>
+							<float name="Transparency">0</float>
+							<bool name="Anchored">false</bool>
+							<token name="BottomSurface">0</token>
+							<bool name="Massless">true</bool>
+							<token name="Material">272</token>
+							<bool name="CastShadow">false</bool>
+							<Vector3 name="size">
+								<X>0.71999999999999997</X>
+								<Y>0.10000000000000001</Y>
+								<Z>0.059999999999999998</Z>
+							</Vector3>
+						</Properties>
+					</Item>
+				</Item>
+				<Item class="WeldConstraint" referent="RBX000000000000000000000000000005B1">
+					<Properties>
+						<string name="Name">FaceEyeLeftWeld</string>
+						<Ref name="Part0Internal">RBX000000000000000000000000000005A8</Ref>
+						<Ref name="Part1Internal">RBX000000000000000000000000000005AE</Ref>
+					</Properties>
+				</Item>
+				<Item class="WeldConstraint" referent="RBX000000000000000000000000000005B2">
+					<Properties>
+						<string name="Name">FaceEyeRightWeld</string>
+						<Ref name="Part0Internal">RBX000000000000000000000000000005A8</Ref>
+						<Ref name="Part1Internal">RBX000000000000000000000000000005AF</Ref>
+					</Properties>
+				</Item>
+				<Item class="WeldConstraint" referent="RBX000000000000000000000000000005B3">
+					<Properties>
+						<string name="Name">FaceMouthWeld</string>
+						<Ref name="Part0Internal">RBX000000000000000000000000000005A8</Ref>
+						<Ref name="Part1Internal">RBX000000000000000000000000000005B0</Ref>
+					</Properties>
+				</Item>
 			</Item>
-			<Item class="Part" referent="RBX0000000000000000000000000000058A">
+			<Item class="Part" referent="RBX000000000000000000000000000005B4">
 				<Properties>
 					<string name="Name">Left Arm</string>
 					<bool name="CanQuery">true</bool>
@@ -46968,7 +47923,7 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000058B">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005B5">
 					<Properties>
 						<string name="Name">LeftGripAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -46987,7 +47942,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000058C">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005B6">
 					<Properties>
 						<string name="Name">LeftShoulderAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -47007,7 +47962,7 @@ end
 					</Properties>
 				</Item>
 			</Item>
-			<Item class="Part" referent="RBX0000000000000000000000000000058D">
+			<Item class="Part" referent="RBX000000000000000000000000000005B7">
 				<Properties>
 					<string name="Name">Right Arm</string>
 					<bool name="CanQuery">true</bool>
@@ -47041,7 +47996,7 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000058E">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005B8">
 					<Properties>
 						<string name="Name">RightGripAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -47060,7 +48015,7 @@ end
 						</CoordinateFrame>
 					</Properties>
 				</Item>
-				<Item class="Attachment" referent="RBX0000000000000000000000000000058F">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005B9">
 					<Properties>
 						<string name="Name">RightShoulderAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -47080,7 +48035,7 @@ end
 					</Properties>
 				</Item>
 			</Item>
-			<Item class="Part" referent="RBX00000000000000000000000000000590">
+			<Item class="Part" referent="RBX000000000000000000000000000005BA">
 				<Properties>
 					<string name="Name">Left Leg</string>
 					<bool name="CanQuery">true</bool>
@@ -47114,7 +48069,7 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000591">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005BB">
 					<Properties>
 						<string name="Name">LeftFootAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -47134,7 +48089,7 @@ end
 					</Properties>
 				</Item>
 			</Item>
-			<Item class="Part" referent="RBX00000000000000000000000000000592">
+			<Item class="Part" referent="RBX000000000000000000000000000005BC">
 				<Properties>
 					<string name="Name">Right Leg</string>
 					<bool name="CanQuery">true</bool>
@@ -47168,7 +48123,7 @@ end
 						<Z>1</Z>
 					</Vector3>
 				</Properties>
-				<Item class="Attachment" referent="RBX00000000000000000000000000000593">
+				<Item class="Attachment" referent="RBX000000000000000000000000000005BD">
 					<Properties>
 						<string name="Name">RightFootAttachment</string>
 						<CoordinateFrame name="CFrame">
@@ -47190,12 +48145,12 @@ end
 			</Item>
 		</Item>
 	</Item>
-	<Item class="ReplicatedStorage" referent="RBX0000000000000000000000000000059D">
+	<Item class="ReplicatedStorage" referent="RBX000000000000000000000000000005C7">
 		<Properties>
 			<string name="Name">ReplicatedStorage</string>
 		</Properties>
 	</Item>
-	<Item class="Lighting" referent="RBX0000000000000000000000000000059E">
+	<Item class="Lighting" referent="RBX000000000000000000000000000005C8">
 		<Properties>
 			<string name="Name">Lighting</string>
 		</Properties>

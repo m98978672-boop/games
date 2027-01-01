@@ -1,0 +1,106 @@
+-- Castle & Barbarians: regenerate and check the world on server Play.
+-- The place also contains a static copy, so it is useful in Studio edit mode.
+local Workspace = game:GetService("Workspace")
+local ServerStorage = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local RunService = game:GetService("RunService")
+
+local generator = require(ServerScriptService:WaitForChild("CastleBarbariansGenerator"))
+local diagnostics = require(ServerScriptService:WaitForChild("CastleBarbariansDiagnostics"))
+
+generator()
+local missing = diagnostics()
+if #missing == 0 then
+	print("[CastleBarbarians] Play bootstrap complete; run Playtest to check physics and grips.")
+else
+	warn(string.format("[CastleBarbarians] Play bootstrap finished with %d diagnostic failure(s).", #missing))
+end
+
+-- Simple classic-R6 facial animation. The face parts are created by the
+-- generator and welded to each Head. This is blinking/mouth motion, not a
+-- dynamic-head facial rig (which would require an external head asset).
+local activeFaces = {}
+local faceSerial = 0
+
+local function registerFace(folder)
+	if activeFaces[folder] or not folder.Parent then
+		return
+	end
+	if not folder:GetAttribute("CastleBarbariansFace") then
+		return
+	end
+	local head = folder.Parent
+	local left = folder:FindFirstChild("FaceEyeLeft")
+	local right = folder:FindFirstChild("FaceEyeRight")
+	local mouth = folder:FindFirstChild("FaceMouth")
+	if not head:IsA("BasePart") or not left or not right or not mouth then
+		return
+	end
+	faceSerial += 1
+	activeFaces[folder] = {
+		left = left,
+		right = right,
+		mouth = mouth,
+		mouthSize = mouth.Size,
+		phase = faceSerial * 0.37,
+	}
+end
+
+local function queueFace(folder)
+	task.defer(function()
+		if folder.Parent then
+			registerFace(folder)
+		end
+	end)
+end
+
+local function scanForFaces(root)
+	for _, descendant in ipairs(root:GetDescendants()) do
+		if descendant.Name == "CastleFace" and descendant:GetAttribute("CastleBarbariansFace") then
+			queueFace(descendant)
+		end
+	end
+end
+
+scanForFaces(Workspace)
+Workspace.DescendantAdded:Connect(function(descendant)
+	if descendant.Name == "CastleFace" and descendant:GetAttribute("CastleBarbariansFace") then
+		queueFace(descendant)
+	end
+end)
+Workspace.DescendantRemoving:Connect(function(descendant)
+	activeFaces[descendant] = nil
+end)
+
+local lastUpdate = 0
+RunService.Heartbeat:Connect(function()
+	local now = os.clock()
+	if now - lastUpdate < 0.08 then
+		return
+	end
+	lastUpdate = now
+	for folder, state in pairs(activeFaces) do
+		if not folder.Parent then
+			activeFaces[folder] = nil
+		else
+			-- A short blink every few seconds, with a different phase per face.
+			local phase = (now + state.phase) % 4.5
+			local blinking = phase < 0.12
+			if state.blinking ~= blinking then
+				state.left.Transparency = blinking and 1 or 0
+				state.right.Transparency = blinking and 1 or 0
+				state.blinking = blinking
+			end
+			-- A subtle mouth motion keeps the simple R6 face alive.
+			local mouthScale = 1 + 0.08 * math.sin(now * 2 + state.phase)
+			local newSize = Vector3.new(
+				state.mouthSize.X * mouthScale,
+				state.mouthSize.Y,
+				state.mouthSize.Z
+			)
+			if (newSize - state.mouth.Size).Magnitude > 0.001 then
+				state.mouth.Size = newSize
+			end
+		end
+	end
+end)
