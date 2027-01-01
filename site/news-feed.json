@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2026-12-31T23:24:56.837Z",
+  "updatedAt": "2027-01-01T06:28:17.906Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2026-12-31T23:24:56.837Z",
+    "lastRunAt": "2027-01-01T06:28:17.906Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 93,
+    "totalRuns": 94,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,688 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-02dd75e0e3",
+      "code": "W-390",
+      "category": "world",
+      "title": "Влиятельная британская газета опубликовала предсказания на 2027 год",
+      "summary": "Влиятельная британская газета опубликовала предсказания на 2027 год",
+      "body": [
+        "Влиятельная британская газета опубликовала предсказания на 2027 год. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Интернет и СМИ"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/01/vliyatelnaya-britanskaya-gazeta-opublikovala-predskazaniya-na-2027-god/",
+      "publishedAt": "2027-01-01T06:20:54.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/01/vliyatelnaya-britanskaya-gazeta-opublikovala-predskazaniya-na-2027-god/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-390.svg",
+      "imageCaption": "Обложка рубрики: Влиятельная британская газета опубликовала предсказания на 2027 год",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-7f3aec0bcb",
+      "code": "W-391",
+      "category": "world",
+      "title": "На границе с Россией приступила к службе пехотная бригада одной республики",
+      "summary": "На границе с Россией приступила к службе пехотная бригада одной республики",
+      "body": [
+        "На границе с Россией приступила к службе пехотная бригада одной республики. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/01/na-granitse-s-rossiey-pristupila-k-sluzhbe-pehotnaya-brigada-odnoy-respubliki/",
+      "publishedAt": "2027-01-01T06:05:55.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/01/na-granitse-s-rossiey-pristupila-k-sluzhbe-pehotnaya-brigada-odnoy-respubliki/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-391.svg",
+      "imageCaption": "Обложка рубрики: На границе с Россией приступила к службе пехотная бригада одной респуб",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-226fbd36b9",
+      "code": "C-245",
+      "category": "security",
+      "title": "Ни AirDrop, ни скриншотов. Что внутри iPhone типичного немецкого чиновника",
+      "summary": "На строгом уровне нет Safari, iMessage и даже автокоррекции.",
+      "body": [
+        "На строгом уровне нет Safari, iMessage и даже автокоррекции."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586066.php",
+      "publishedAt": "2027-01-01T06:01:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586066.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-245.svg",
+      "imageCaption": "Обложка рубрики: Ни AirDrop, ни скриншотов. Что внутри iPhone типичного немецкого чинов",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-e51dd37d6c",
+      "code": "W-392",
+      "category": "world",
+      "title": "Рауль Кастро впервые обратился к кубинцам после ударов США",
+      "summary": "Рауль Кастро впервые обратился к кубинцам после ударов США",
+      "body": [
+        "Рауль Кастро впервые обратился к кубинцам после ударов США. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/01/raul-kastro-vpervye-obratilsya-k-kubintsam-posle-udarov-ssha/",
+      "publishedAt": "2027-01-01T05:58:26.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/01/raul-kastro-vpervye-obratilsya-k-kubintsam-posle-udarov-ssha/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-392.svg",
+      "imageCaption": "Обложка рубрики: Рауль Кастро впервые обратился к кубинцам после ударов США",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-ba89c2c596",
+      "code": "C-248",
+      "category": "security",
+      "title": "CISA Orders Federal Agencies to Patch HaloPSA by January 3 Amid Active Exploitation",
+      "summary": "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) has confirmed that threat actors are actively exploiting a newly patched security flaw in the HaloPSA platform.",
+      "body": [
+        "The U.S. Cybersecurity and Infrastructure Security Agency (CISA) has confirmed that threat actors are actively exploiting a newly patched security flaw in the HaloPSA platform.",
+        "The agency, on Thursday, added CVE-2026-160777 (CVSS v4 score: 9.3), referred to as Halo2Shell, to its Known Exploited Vulnerabilities (KEV) catalog, requiring federal agencies to apply the fixes by January 3, 2027."
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2027/01/cisa-orders-federal-agencies-to-patch.html",
+      "publishedAt": "2027-01-01T05:47:13.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2027/01/cisa-orders-federal-agencies-to-patch.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-248.svg",
+      "imageCaption": "Обложка рубрики: CISA Orders Federal Agencies to Patch HaloPSA by January 3 Amid Active",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-cc58e85deb",
+      "code": "W-389",
+      "category": "world",
+      "title": "Нарушение праздничного перемирия и похитивший девочку Крюгер в костюме Деда Мороза. Что произошло в России в новогоднюю ночь?",
+      "summary": "Нарушение праздничного перемирия и похитивший девочку Крюгер в костюме Деда Мороза. Что произошло в России в новогоднюю ночь?",
+      "body": [
+        "Нарушение праздничного перемирия и похитивший девочку Крюгер в костюме Деда Мороза. Что произошло в России в новогоднюю ночь?. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/01/long-narushenie-prazdnichnogo-peremiriya-i-pohitivshiy-devochku-kryuger-v-kostyume-deda-moroza-chto-proizoshlo-v-rossii-v-novogodnyuyu-noch/",
+      "publishedAt": "2027-01-01T05:32:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/01/long-narushenie-prazdnichnogo-peremiriya-i-pohitivshiy-devochku-kryuger-v-kostyume-deda-moroza-chto-proizoshlo-v-rossii-v-novogodnyuyu-noch/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-389.svg",
+      "imageCaption": "Обложка рубрики: Нарушение праздничного перемирия и похитивший девочку Крюгер в костюме",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-5b8cf9038e",
+      "code": "T-413",
+      "category": "tech",
+      "title": "Релиз LinuxConsole 2026",
+      "summary": "В конце декабря 2026 года состоялся релиз LinuxConsole 2026 . Это событие произошло спустя семь лет после предыдущего глобального обновления проекта (выпуска LinuxConsole 2.5 ) и два года спустя релиза LinuxConsole 2024 ",
+      "body": [
+        "В конце декабря 2026 года состоялся релиз LinuxConsole 2026 . Это событие произошло спустя семь лет после предыдущего глобального обновления проекта (выпуска LinuxConsole 2.5 ) и два года спустя релиза LinuxConsole 2024 ."
+      ],
+      "tags": [
+        "LinuxConsole"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1127314/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127314",
+      "publishedAt": "2027-01-01T05:15:10.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1127314/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127314"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-413.svg",
+      "imageCaption": "Обложка рубрики: Релиз LinuxConsole 2026",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nasa-e4e7ce6e4e",
+      "code": "S-101",
+      "category": "science",
+      "title": "APOD – 2027 January 1: An Atlas of the Southern Summer Sky",
+      "summary": "APOD – 2027 January 1: An…",
+      "body": [
+        "APOD – 2027 January 1: An…",
+        "Astronomy Picture of the Day",
+        "Discover the cosmos! Each day a different image or photograph of our fascinating universe is featured, along with a brief explanation written by a professional astronomer.",
+        "An Atlas of the Southern Summer Sky"
+      ],
+      "tags": [
+        "APOD"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://science.nasa.gov/image-article/apod-2027-january-1-an-atlas-of-the-southern-summer-sky/",
+      "publishedAt": "2027-01-01T05:05:00.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://science.nasa.gov/image-article/apod-2027-january-1-an-atlas-of-the-southern-summer-sky/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-101.svg",
+      "imageCaption": "Обложка рубрики: APOD – 2027 January 1: An Atlas of the Southern Summer Sky",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-25888bdc62",
+      "code": "C-246",
+      "category": "security",
+      "title": "Кнопка отказа от «куки» есть, а совести у скриптов нет. WhoGetsMyData обнаружила 22 000 «двуличных» сайтов",
+      "summary": "Выбор без выбора — всё, как мы любим.",
+      "body": [
+        "Выбор без выбора — всё, как мы любим."
+      ],
+      "tags": [
+        "Отчеты/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586093.php",
+      "publishedAt": "2027-01-01T05:03:28.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586093.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-246.svg",
+      "imageCaption": "Обложка рубрики: Кнопка отказа от «куки» есть, а совести у скриптов нет. WhoGetsMyData ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nasa-373b00f60f",
+      "code": "S-102",
+      "category": "science",
+      "title": "2027 and Still Counting",
+      "summary": "Remote Sensing Technology",
+      "body": [
+        "Remote Sensing Technology",
+        "Blue Marble: Next Generation",
+        "Editor’s note: Today’s story concludes our countdown to 2027, a series that featured satellite images of natural phenomena that happen to be shaped like numbers. For more earthly NASA numbers and letters, see the ABCs and 123s collection and Your Name in Landsat .",
+        "Numbers may be the language of math, but they also hide in plain sight across the planet—on land, in water, and in the air."
+      ],
+      "tags": [
+        "Aqua",
+        "Earth Observatory",
+        "Landsat 9",
+        "NOAA-20 (JPSS-1)"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://science.nasa.gov/earth/earth-observatory/2027-and-still-counting/",
+      "publishedAt": "2027-01-01T05:00:00.000Z",
+      "readMin": 1,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://science.nasa.gov/earth/earth-observatory/2027-and-still-counting/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-102.svg",
+      "imageCaption": "Обложка рубрики: 2027 and Still Counting",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-3d07a1ecbd",
+      "code": "T-414",
+      "category": "tech",
+      "title": "Вышло обновление 7-Zip 26.07",
+      "summary": "В конце декабря 2026 года разработчик Игорь Павлов представил версию открытого архиватора 7-Zip 26.07 . Исходный код проекта написан на языке программирования C++ и опубликован на GitHub под лицензией LGPL. Разработка ар",
+      "body": [
+        "В конце декабря 2026 года разработчик Игорь Павлов представил версию открытого архиватора 7-Zip 26.07 . Исходный код проекта написан на языке программирования C++ и опубликован на GitHub под лицензией LGPL. Разработка архиватора ведётся с января 1999 года. Решение переведено на 87 языков."
+      ],
+      "tags": [
+        "7-zip"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1127182/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127182",
+      "publishedAt": "2027-01-01T04:54:41.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1127182/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127182"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-414.svg",
+      "imageCaption": "Обложка рубрики: Вышло обновление 7-Zip 26.07",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-2bfe8f8744",
+      "code": "C-247",
+      "category": "security",
+      "title": "Один кабель на всех. Проект gPWN показал, как влезть в чужой трафик и домашние роутеры",
+      "summary": "Через общую оптику читались даже запросы из соседних квартир.",
+      "body": [
+        "Через общую оптику читались даже запросы из соседних квартир."
+      ],
+      "tags": [
+        "Уязвимости нулевого дня/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586064.php",
+      "publishedAt": "2027-01-01T04:00:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586064.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-247.svg",
+      "imageCaption": "Обложка рубрики: Один кабель на всех. Проект gPWN показал, как влезть в чужой трафик и ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-stopgame-4b0f513107",
+      "code": "G-317",
+      "category": "games",
+      "title": "Skyblivion выйдет 20 марта — смотрим новый видеодневник",
+      "summary": "Череда переносов подошла к концу — авторы глобальной модификации Skyblivion определились с точной датой релиза и опубликовали свежий видеодневник разработки, призванный познакомить игроков с основными элементами проекта.",
+      "body": [
+        "Череда переносов подошла к концу — авторы глобальной модификации Skyblivion определились с точной датой релиза и опубликовали свежий видеодневник разработки, призванный познакомить игроков с основными элементами проекта.… […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/74039/skyblivion_vyydet_20_marta_smotrim_novyy_videodnevnik",
+      "publishedAt": "2027-01-01T03:32:11.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/74039/skyblivion_vyydet_20_marta_smotrim_novyy_videodnevnik"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-317.svg",
+      "imageCaption": "Обложка рубрики: Skyblivion выйдет 20 марта — смотрим новый видеодневник",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-nasa-faa8ed8fa0",
+      "code": "S-103",
+      "category": "science",
+      "title": "NASA Applauds President Trump Signing Bipartisan 2026 Authorization Act",
+      "summary": "On Dec. 30 President Donald J. Trump signed the bipartisan NASA Authorization Act of 2026 into law, providing legislative direction and authorizing funding levels for the agency for fiscal year 2027. The legislation adva",
+      "body": [
+        "On Dec. 30 President Donald J. Trump signed the bipartisan NASA Authorization Act of 2026 into law, providing legislative direction and authorizing funding levels for the agency for fiscal year 2027. The legislation advances American leadership in space exploration, science, aeronautics, and space technology, and directly supports national space policy priorities, including returning American astronauts to the surface of the Moon and establishing a Moon Base.",
+        "“There is an extraordinary future ahead for America in space, and we are incredibly fortunate to have the full support of President Trump and such strong bipartisan support in Congress to go realize it,” said NASA Administrator Jared Isaacman. “I am grateful to Chairman Cruz, Ranking Member Cantwell, Chairman Babin, and Ranking Member Lofgren for their considerable efforts to bring this bipartisan legislation together and to the members of both chambers who supported it. There is a great deal of history to be made in the years ahead, and it is an extraor",
+        "Earlier this year, Isaacman hosted Ignition , laying the foundation for how NASA will achieve the President’s National Space Policy in its Golden Age of exploration and innovation. The authorization act endorses those priorities, including goals for human exploration at the Moon and Mars.",
+        "Early next year, NASA plans to launch its first Moon Base mission (Moon Base-1) to begin to build America’s enduring presence there. NASA’s Moon Base , will support science, technology, and exploration missions and will further cement American leadership in space while driving innovation with industry and international partners. The bill underscores and affirms the language in the President’s Executive Order , directing initial elements be in place by Dec. 31, 2030. The bill also highlights continued support of NASA’s CLPS ( Commercial Lunar Payload Serv"
+      ],
+      "tags": [
+        "NASA Headquarters",
+        "Missions",
+        "Moon Base"
+      ],
+      "sourceName": "NASA",
+      "sourceUrl": "https://www.nasa.gov/news-release/nasa/",
+      "publishedAt": "2027-01-01T03:02:03.000Z",
+      "readMin": 2,
+      "icon": "🚀",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (NASA)",
+          "url": "https://www.nasa.gov/news-release/nasa/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-103.svg",
+      "imageCaption": "Обложка рубрики: NASA Applauds President Trump Signing Bipartisan 2026 Authorization Ac",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-cd5885df95",
+      "code": "C-249",
+      "category": "security",
+      "title": "ThreatsDay: FBI Data Breach, Record OpenSSH Fixes, AI-Run Ransomware and 17 More Stories",
+      "summary": "Some of the software showing up in this week's crime reports is stuff you'd happily pay for. Remote support tools, for one. The people using them to break into networks have little reason to build their own. Even an upgr",
+      "body": [
+        "Some of the software showing up in this week's crime reports is stuff you'd happily pay for. Remote support tools, for one. The people using them to break into networks have little reason to build their own. Even an upgrade meant to make digital wallets safer has ended up costing users millions.",
+        "AI is making things messier in both directions. Researchers are finding bugs faster, criminals are"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2027/01/threatsday-fbi-data-breach-record.html",
+      "publishedAt": "2027-01-01T02:03:26.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2027/01/threatsday-fbi-data-breach-record.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-249.svg",
+      "imageCaption": "Обложка рубрики: ThreatsDay: FBI Data Breach, Record OpenSSH Fixes, AI-Run Ransomware a",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-d651624231",
+      "code": "W-393",
+      "category": "world",
+      "title": "At least 60 dead after avalanche buries Kashmir village",
+      "summary": "The recovery of bodies \"is proving difficult\" because of extreme weather conditions, a minister has said.",
+      "body": [
+        "The recovery of bodies \"is proving difficult\" because of extreme weather conditions, a minister has said."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/cw0778394981o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2027-01-01T01:43:18.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/cw0778394981o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-393.svg",
+      "imageCaption": "Обложка рубрики: At least 60 dead after avalanche buries Kashmir village",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-news-4776cbcbfc",
+      "code": "T-415",
+      "category": "tech",
+      "title": "Load average 90 при полупустом процессоре: memory.high, два ядра контейнера и ошибка с ps",
+      "summary": "Вечером 25 декабря load average на моём сервере с 8 ядрами пополз вверх и к ночи дошёл до 91. А процессор почти наполовину простаивал. Скрипт, который должен разгружать сервер, принял это за перегрузку и за семь с полови",
+      "body": [
+        "Вечером 25 декабря load average на моём сервере с 8 ядрами пополз вверх и к ночи дошёл до 91. А процессор почти наполовину простаивал. Скрипт, который должен разгружать сервер, принял это за перегрузку и за семь с половиной часов снял 20 процессов. Load average от этого не снизился. В статье разбираю, откуда взялись эти 90, как один контейнер с лимитами поднимает load average, пока остальные ядра простаивают, почему ps плохо подходит для выбора процесса и как я переделал проверку. Команды, цифры из sar и код ниже."
+      ],
+      "tags": [
+        "load average",
+        "cgroup v2",
+        "memory.high",
+        "cpuset"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1127362/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127362",
+      "publishedAt": "2027-01-01T01:07:33.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1127362/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127362"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-415.svg",
+      "imageCaption": "Обложка рубрики: Load average 90 при полупустом процессоре: memory.high, два ядра конте",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-795e6fbeb0",
+      "code": "T-416",
+      "category": "tech",
+      "title": "По плечу и футбол, и диван — Tesla наконец показала роботов Optimus третьего поколения",
+      "summary": "В последний день 2026 года Tesla представила долгожданное третье поколение человекоподобных роботов Optimus. В опубликованном компанией видеоролике роботы играют в футбол, совместно переносят мебель, сортируют продукты и",
+      "body": [
+        "В последний день 2026 года Tesla представила долгожданное третье поколение человекоподобных роботов Optimus. В опубликованном компанией видеоролике роботы играют в футбол, совместно переносят мебель, сортируют продукты и выполняют требующие мелкой моторики операции. Особо Tesla подчеркнула, что все продемонстрированные действия роботы выполняют самостоятельно, без дистанционного управления со стороны человека. «Всё, что вы видите, происходит автономно, без телеуправления, исключительно благодаря камерам и бортовой вычислительной системе искусственного ин"
+      ],
+      "tags": [
+        "- мир роботехники"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153323/po-plechu-i-futbol-i-divan-tesla-nakonets-pokazala-robotov-optimus-tretego-pokoleniya",
+      "publishedAt": "2027-01-01T00:39:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153323/po-plechu-i-futbol-i-divan-tesla-nakonets-pokazala-robotov-optimus-tretego-pokoleniya"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-01",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-416.svg",
+      "imageCaption": "Обложка рубрики: По плечу и футбол, и диван — Tesla наконец показала роботов Optimus тр",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-bbc-world-72e7397acc",
       "code": "W-386",
       "category": "world",
@@ -3398,691 +4080,6 @@
       "image": "site/assets/news/t-411.svg",
       "imageCaption": "Обложка рубрики: Открытый аналог Nvidia DLSS получил апскейлер и реконструкцию лучей — ",
       "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nasa-dac8ceb537",
-      "code": "S-099",
-      "category": "science",
-      "title": "Artemis III SLS Short Stack Rolls Out",
-      "summary": "NASA’s Artemis III SLS (Space Launch System) rocket is seen in this Dec. 28, 2026, photo in its short stack configuration as it rolls out of the Vehicle Assembly Building to Launch Complex 39B at NASA’s Kennedy Space Cen",
-      "body": [
-        "NASA’s Artemis III SLS (Space Launch System) rocket is seen in this Dec. 28, 2026, photo in its short stack configuration as it rolls out of the Vehicle Assembly Building to Launch Complex 39B at NASA’s Kennedy Space Center in Florida. The short stack, consisting of the rocket’s core stage and twin solid rocket boosters, will undergo a tanking test to evaluate redesigned propellant loading hardware and demonstrate countdown procedures ahead of the Artemis III mission.",
-        "Artemis III will send four astronauts into low Earth orbit aboard NASA’s Orion spacecraft to demonstrate rendezvous and docking capabilities with test versions of commercial human landing systems in preparation for future crewed lunar landings.",
-        "Image credit: NASA/John Kraus"
-      ],
-      "tags": [
-        "Artemis 3",
-        "Kennedy Space Center"
-      ],
-      "sourceName": "NASA",
-      "sourceUrl": "https://www.nasa.gov/image-article/artemis-iii-sls-short-stack-rolls-out/",
-      "publishedAt": "2026-12-31T15:38:20.000Z",
-      "readMin": 1,
-      "icon": "🚀",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (NASA)",
-          "url": "https://www.nasa.gov/image-article/artemis-iii-sls-short-stack-rolls-out/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «NASA»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-099.svg",
-      "imageCaption": "Обложка рубрики: Artemis III SLS Short Stack Rolls Out",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-a09b5f9936",
-      "code": "C-244",
-      "category": "security",
-      "title": "ZeroTier Discloses Breach Linked to Suspected Zero-Day, Urges Users to Recreate Networks",
-      "summary": "ZeroTier has disclosed details of a breach that involved unauthorized access to its systems by leveraging a suspected zero-day vulnerability in its Legacy Central platform.",
-      "body": [
-        "ZeroTier has disclosed details of a breach that involved unauthorized access to its systems by leveraging a suspected zero-day vulnerability in its Legacy Central platform.",
-        "According to the virtual networking solutions provider, the incident occurred between December 18 and 22, 2026, and targeted its internal network, databases and limited billing data, and potentially code repositories."
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/zerotier-discloses-breach-linked-to.html",
-      "publishedAt": "2026-12-31T15:17:26.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/zerotier-discloses-breach-linked-to.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-244.svg",
-      "imageCaption": "Обложка рубрики: ZeroTier Discloses Breach Linked to Suspected Zero-Day, Urges Users to",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-47b471903f",
-      "code": "T-412",
-      "category": "tech",
-      "title": "Шпион на шпионе — Anthropic напичкала Claude Desktop сетью инструментов для слежки за пользователями",
-      "summary": "После скандала с экспериментальным модулем Umber Finch в приложении Claude Desktop, который Anthropic использовала якобы для выявления подозрительных аккаунтов, исследователи обнаружили в настольном приложении ещё два ме",
-      "body": [
-        "После скандала с экспериментальным модулем Umber Finch в приложении Claude Desktop, который Anthropic использовала якобы для выявления подозрительных аккаунтов, исследователи обнаружили в настольном приложении ещё два механизма слежения за пользователями, о которых компания «забыла» предупредить всех, кто пользовался её услугами. Иллюстрация сгенерирована ИИ Grok"
-      ],
-      "tags": [
-        "- Новости сети"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153312/shpion-na-shpione-anthropic-napichkala-claude-desktop-setyu-instrumentov-dlya-slegki-za-polzovatelyami",
-      "publishedAt": "2026-12-31T14:15:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153312/shpion-na-shpione-anthropic-napichkala-claude-desktop-setyu-instrumentov-dlya-slegki-za-polzovatelyami"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-412.svg",
-      "imageCaption": "Обложка рубрики: Шпион на шпионе — Anthropic напичкала Claude Desktop сетью инструменто",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-habr-news-f82a262e07",
-      "code": "T-398",
-      "category": "tech",
-      "title": "Запомните 2026-й. Такого года больше не будет",
-      "summary": "Когда вы в последний раз написали важное письмо сами, от первого слова до последнего?",
-      "body": [
-        "Когда вы в последний раз написали важное письмо сами, от первого слова до последнего?",
-        "В 2026 году мы, почти не заметив, отдали машине пять вещей, которые всегда считали своими. Труд своими руками. Знание из первых рук. Своё слово. Личную тайну. Волю решать самому.",
-        "Никто их не отнимал. Мы отдали сами, потому что так быстрее. И год при этом прошёл так плавно, что мы почти не удивились..."
-      ],
-      "tags": [
-        "итоги 2026",
-        "искусственный интеллект",
-        "ИИ-агенты",
-        "будущее"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127318/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127318",
-      "publishedAt": "2026-12-31T14:13:44.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127318/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127318"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-398.svg",
-      "imageCaption": "Обложка рубрики: Запомните 2026-й. Такого года больше не будет",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-67089d31b3",
-      "code": "W-376",
-      "category": "world",
-      "title": "Ольга Бузова заявила о желании стать матерью в грядущем году",
-      "summary": "Ольга Бузова заявила о желании стать матерью в грядущем году",
-      "body": [
-        "Ольга Бузова заявила о желании стать матерью в грядущем году. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Культура"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/31/olga-buzova-zayavila-o-zhelanii-stat-materyu-v-gryaduschem-godu/",
-      "publishedAt": "2026-12-31T14:13:13.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/31/olga-buzova-zayavila-o-zhelanii-stat-materyu-v-gryaduschem-godu/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-376.svg",
-      "imageCaption": "Обложка рубрики: Ольга Бузова заявила о желании стать матерью в грядущем году",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-69f286be45",
-      "code": "W-377",
-      "category": "world",
-      "title": "Захарова сделала подарок сестре Ким Чен Ына",
-      "summary": "Захарова сделала подарок сестре Ким Чен Ына",
-      "body": [
-        "Захарова сделала подарок сестре Ким Чен Ына. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Ценности"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/31/zaharova-sdelala-podarok-sestre-kim-chen-yna/",
-      "publishedAt": "2026-12-31T14:11:05.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/31/zaharova-sdelala-podarok-sestre-kim-chen-yna/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-377.svg",
-      "imageCaption": "Обложка рубрики: Захарова сделала подарок сестре Ким Чен Ына",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nplus1-8620e1f7f6",
-      "code": "S-094",
-      "category": "science",
-      "title": "Искристая физика",
-      "summary": "Среди всей пиротехники, сгорающей в новогоднюю ночь, больше всего меня привлекают бенгальские огни. В этот раз мне стало интересно, что сможет сделать один студент в учебной лаборатории Физтеха под моим руководством. Сна",
-      "body": [
-        "Среди всей пиротехники, сгорающей в новогоднюю ночь, больше всего меня привлекают бенгальские огни. В этот раз мне стало интересно, что сможет сделать один студент в учебной лаборатории Физтеха под моим руководством. Сначала мы разобраться, что уже известно физикам о бенгальских огнях, а затем провести эксперименты в лаборатории и потратить несколько вечеров на обработку и анализ данных. Предлагаем читателям N + 1 вместе с нами погрузиться в это небольшое праздничное исследование."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/blog/2026/12/31/burning-sparklers-for-science",
-      "publishedAt": "2026-12-31T14:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/blog/2026/12/31/burning-sparklers-for-science"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-094.svg",
-      "imageCaption": "Обложка рубрики: Искристая физика",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-94ac14df2e",
-      "code": "W-378",
-      "category": "world",
-      "title": "В европейской стране расправились с девятилетней девочкой на почве расовой ненависти",
-      "summary": "В европейской стране расправились с девятилетней девочкой на почве расовой ненависти",
-      "body": [
-        "В европейской стране расправились с девятилетней девочкой на почве расовой ненависти. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/31/v-evropeyskoy-strane-ubili-tsyganskuyu-devochku-na-pochve-rasovoy-nenavisti/",
-      "publishedAt": "2026-12-31T13:56:01.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/31/v-evropeyskoy-strane-ubili-tsyganskuyu-devochku-na-pochve-rasovoy-nenavisti/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-378.svg",
-      "imageCaption": "Обложка рубрики: В европейской стране расправились с девятилетней девочкой на почве рас",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-1aba0f1bd8",
-      "code": "T-399",
-      "category": "tech",
-      "title": "Эксперимент Microsoft: что будет, если «уволить» менеджера в команде ИИ-агентов?",
-      "summary": "Исследователи Microsoft Research Asia опубликовали препринт о Self-Managing Agent Teams (SMAT). Ключевая идея эксперимента: полный отказ от центрального агента-менеджера в пользу децентрализованной самоорганизации.",
-      "body": [
-        "Исследователи Microsoft Research Asia опубликовали препринт о Self-Managing Agent Teams (SMAT). Ключевая идея эксперимента: полный отказ от центрального агента-менеджера в пользу децентрализованной самоорганизации.",
-        "Вместо жесткой иерархии каждый агент имеет равные права. Он может самостоятельно привлекать новых агентов (recruit), приостанавливать (wait) или завершать (retire) работу других, а также динамически актуализировать общий контекст (shared board), редактируя или удаляя устаревшие данные.",
-        "На бенчмарке ProgramBench система превзошла фиксированную команду из 32 агентов (73.05% против 64.14% pass rate) при снижении стоимости вычислений на 43%.",
-        "В одном из демо-кейсов агенты за 3 часа написали с нуля SMT-решатель (~125 000 строк кода), который в локальном тестировании превзошел победителей пяти треков SMT-COMP 2026."
-      ],
-      "tags": [
-        "агентская разработка"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127316/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127316",
-      "publishedAt": "2026-12-31T13:50:45.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127316/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127316"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-399.svg",
-      "imageCaption": "Обложка рубрики: Эксперимент Microsoft: что будет, если «уволить» менеджера в команде И",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-d51c3d9e47",
-      "code": "T-400",
-      "category": "tech",
-      "title": "Graceful degradation в бэкенде: как сохранить основную функцию при сбое",
-      "summary": "Хочу разобрать, как оставить сервис рабочим, если одна из его зависимостей упала. Заодно покажу, почему запасной путь иногда только усугубляет сбой. Если вам интересны такие темы, заглядывайте в мой Telegram-канал «Бэкен",
-      "body": [
-        "Хочу разобрать, как оставить сервис рабочим, если одна из его зависимостей упала. Заодно покажу, почему запасной путь иногда только усугубляет сбой. Если вам интересны такие темы, заглядывайте в мой Telegram-канал «Бэкенд изнутри» . Там я пишу про бэкенд и распределённые системы."
-      ],
-      "tags": [
-        "graceful degradation",
-        "отказоустойчивость",
-        "load shedding",
-        "перегрузка"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127306/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127306",
-      "publishedAt": "2026-12-31T13:45:39.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127306/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127306"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-400.svg",
-      "imageCaption": "Обложка рубрики: Graceful degradation в бэкенде: как сохранить основную функцию при сбо",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-07a92cb893",
-      "code": "W-379",
-      "category": "world",
-      "title": "At least 31 dead and dozens missing after avalanche buries Kashmir village",
-      "summary": "Search and rescue operations are continuing after a massive avalanche struck a remote Kashmir valley.",
-      "body": [
-        "Search and rescue operations are continuing after a massive avalanche struck a remote Kashmir valley."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cwlyy8dexke3o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-31T13:29:33.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cwlyy8dexke3o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-379.svg",
-      "imageCaption": "Обложка рубрики: At least 31 dead and dozens missing after avalanche buries Kashmir vil",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-c373809af0",
-      "code": "T-401",
-      "category": "tech",
-      "title": "Глава 4. Мокрая леди и пропавший Чайник",
-      "summary": "За окном на проспекте творилась чертовщина. Два двухэтажных аэро-кэба застряли нос к носу на уровне третьего этажа, и их автопилоты завыли на одной ноте так, что зазвенели чашки на столе Пембертона. Снизу донесся звон би",
-      "body": [
-        "За окном на проспекте творилась чертовщина. Два двухэтажных аэро-кэба застряли нос к носу на уровне третьего этажа, и их автопилоты завыли на одной ноте так, что зазвенели чашки на столе Пембертона. Снизу донесся звон битого стекла. Взбесившийся банкомат на углу замигал красным и принялся выплевывать пачки купюр прямо в лужу, а толпа прохожих с ревом бросилась их ловить, лупя друг друга зонтами.",
-        "Генри отвернулся от окна и глянул на ходики. До отключения света оставалось сорок минут.",
-        "— Дживс, плесни еще. Покрепче. Если уж сидеть в потемках, так хоть с нормальным вкусом во рту.",
-        "— Заварка кончилась еще позавчера, сэр, — отозвался андроид, смахивая рукавом фрака несуществующую пылинку с лампы. — В жестянке остались только сухая мята и крошки от прошлогодних галет."
-      ],
-      "tags": [
-        "киберпанк",
-        "научная фантастика",
-        "фантастика",
-        "фантазии"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127308/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127308",
-      "publishedAt": "2026-12-31T13:15:09.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127308/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127308"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-401.svg",
-      "imageCaption": "Обложка рубрики: Глава 4. Мокрая леди и пропавший Чайник",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-74de929c87",
-      "code": "C-231",
-      "category": "security",
-      "title": "Двое друзей разобрали прошивку 3D-принтера Formlabs Form 3L и получили над ним полную власть",
-      "summary": "А начиналось всё с загадочной ошибки 67, губившей многодневную печать.",
-      "body": [
-        "А начиналось всё с загадочной ошибки 67, губившей многодневную печать."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586079.php",
-      "publishedAt": "2026-12-31T13:08:47.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586079.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-231.svg",
-      "imageCaption": "Обложка рубрики: Двое друзей разобрали прошивку 3D-принтера Formlabs Form 3L и получили",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-stopgame-1e211cb3e3",
-      "code": "G-315",
-      "category": "games",
-      "title": "Снежки, подарки и салюты — разработчики поделились новогодними открытками",
-      "summary": "Пошли последние часы 2026 года — где-то люди уже вовсю отмечают, а в каких-то уголках планеты усиленно строгают салаты и другие праздничные угощения, пока часы не пробили полночь. И пока вы обмениваетесь поздравлениями и",
-      "body": [
-        "Пошли последние часы 2026 года — где-то люди уже вовсю отмечают, а в каких-то уголках планеты усиленно строгают салаты и другие праздничные угощения, пока часы не пробили полночь. И пока вы обмениваетесь поздравлениями и подарками, предлагаем ознакомиться с праздничными открытками и тёплыми словами от разработчиков.… […]"
-      ],
-      "tags": [
-        "StopGame"
-      ],
-      "sourceName": "StopGame",
-      "sourceUrl": "https://stopgame.ru/newsdata/74038/snezhki_podarki_i_salyuty_razrabotchiki_podelilis_novogodnimi_otkrytkami",
-      "publishedAt": "2026-12-31T13:08:33.000Z",
-      "readMin": 1,
-      "icon": "🎮",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (StopGame)",
-          "url": "https://stopgame.ru/newsdata/74038/snezhki_podarki_i_salyuty_razrabotchiki_podelilis_novogodnimi_otkrytkami"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-315.svg",
-      "imageCaption": "Обложка рубрики: Снежки, подарки и салюты — разработчики поделились новогодними открытк",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-f0eeecd54b",
-      "code": "W-375",
-      "category": "world",
-      "title": "МИД прокомментировал отказ Каллас направить переговорщиков в Москву",
-      "summary": "МИД прокомментировал отказ Каллас направить переговорщиков в Москву",
-      "body": [
-        "МИД прокомментировал отказ Каллас направить переговорщиков в Москву. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2026/12/31/mid-prokommentiroval-otkaz-kallas-napravit-peregovorschikov-v-moskvu/",
-      "publishedAt": "2026-12-31T12:59:04.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2026/12/31/mid-prokommentiroval-otkaz-kallas-napravit-peregovorschikov-v-moskvu/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-375.svg",
-      "imageCaption": "Обложка рубрики: МИД прокомментировал отказ Каллас направить переговорщиков в Москву",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-4af0a7349b",
-      "code": "W-380",
-      "category": "world",
-      "title": "Iran warns it is 'locked and loaded', as Trump reportedly weighs major US strikes",
-      "summary": "Oil prices jump more than 6% on the reports that the US president discussed resuming major combat operations at a meeting on Wednesday.",
-      "body": [
-        "Oil prices jump more than 6% on the reports that the US president discussed resuming major combat operations at a meeting on Wednesday."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c6zjjnpp0nmko?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2026-12-31T12:33:17.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c6zjjnpp0nmko?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-380.svg",
-      "imageCaption": "Обложка рубрики: Iran warns it is 'locked and loaded', as Trump reportedly weighs major",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-f9ae55ee43",
-      "code": "C-232",
-      "category": "security",
-      "title": "Воскрешение из 90-х. Claude затащил Windows 3.1 прямо в ваш браузер",
-      "summary": "Обошлось без эмулятора, а человек лишь изредка вмешивался в происходящее.",
-      "body": [
-        "Обошлось без эмулятора, а человек лишь изредка вмешивался в происходящее."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586074.php",
-      "publishedAt": "2026-12-31T12:08:50.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586074.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-232.svg",
-      "imageCaption": "Обложка рубрики: Воскрешение из 90-х. Claude затащил Windows 3.1 прямо в ваш браузер",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-hackernews-sec-2d00c0b9c9",
-      "code": "C-236",
-      "category": "security",
-      "title": "GitHub Rushes to Fix Flaw That Could Compromise CI/CD Workflows, Temporarily Disrupting Actions",
-      "summary": "GitHub on Wednesday disclosed that it took immediate action to address a potential security issue that could have allowed a threat actor to compromise some Actions workflows.",
-      "body": [
-        "GitHub on Wednesday disclosed that it took immediate action to address a potential security issue that could have allowed a threat actor to compromise some Actions workflows.",
-        "\"Last night we became aware of a potential security issue that could allow a threat actor to compromise certain Actions workflows,\" Vladimir Fedorov, GitHub's Chief Technology Officer, said in an X post."
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2026/12/github-rushes-to-fix-flaw-that-could.html",
-      "publishedAt": "2026-12-31T11:54:01.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2026/12/github-rushes-to-fix-flaw-that-could.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2026-12-31",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-236.svg",
-      "imageCaption": "Обложка рубрики: GitHub Rushes to Fix Flaw That Could Compromise CI/CD Workflows, Tempo",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
     },
     {
       "id": "s301-voyager-1-one-light-day",
