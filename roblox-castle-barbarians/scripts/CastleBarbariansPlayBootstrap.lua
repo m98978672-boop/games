@@ -23,8 +23,42 @@ local castleGameFolder = ServerScriptService:FindFirstChild("CastleGame")
 local castleGameModule = castleGameFolder and castleGameFolder:FindFirstChild("CastleGameServer")
 if castleGameModule then
 	local gameOk, gameError = pcall(function()
-		local castleGame = require(castleGameModule)
-		castleGame.start()
+	local castleGame = require(castleGameModule)
+	castleGame.start()
+	local combat
+	local combatModule = castleGameFolder:FindFirstChild("CastleGameCombat")
+	if combatModule then
+		local combatOk, combatError = pcall(function()
+			combat = require(combatModule)
+			combat.start(castleGame)
+		end)
+		if not combatOk then
+			combat = nil
+			warn("[CastleGameCombat] Could not start combat: " .. tostring(combatError))
+		end
+	else
+		warn("[CastleGameCombat] Module is not installed; melee and gate repair are disabled.")
+	end
+	local botsModule = castleGameFolder:FindFirstChild("CastleGameBots")
+	if botsModule and combat then
+		local botsOk, botsError = pcall(function()
+			require(botsModule).start(castleGame, combat)
+		end)
+		if not botsOk then
+			warn("[CastleGameBots] Could not start bots: " .. tostring(botsError))
+		end
+	elseif botsModule then
+		warn("[CastleGameBots] Combat is unavailable; bots are disabled.")
+	end
+	local chatModule = castleGameFolder:FindFirstChild("CastleGameChat")
+	if chatModule then
+		local chatOk, chatError = pcall(function()
+			require(chatModule).start(castleGame)
+		end)
+		if not chatOk then
+			warn("[CastleGameChat] Could not start quick chat: " .. tostring(chatError))
+		end
+	end
 	end)
 	if not gameOk then
 		warn("[CastleGame] Could not start class system: " .. tostring(gameError))

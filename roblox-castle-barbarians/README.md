@@ -383,10 +383,6 @@ Teams.CastleKingdom / Teams.BarbarianCamp                   создаётся �
 5. Проверьте повторное появление после смерти и смену класса после двухсекундного
    кулдауна. Сторону и класс должен определять только сервер.
 
-**Дальше:** серверный бой, урон и ремонт ворот, PathfindingService-боты, передача
-королевской роли от бота реальному игроку и preset quick chat. Сейчас вторая
-королевская роль всё ещё отклоняется сервером до появления ботов.
-
 ## Часть 2 — экономика, указы и темница
 
 Добавлены серверные RemoteFunction:
@@ -432,9 +428,74 @@ Workspace.CastleBarbariansMap/Castle/Dungeon/Cells/Cell2/Cell2Door
 
 Числовые значения economy/decrees/dungeon находятся в
 `scripts/CastleGameConfig.lua`. Это явно помеченные prototype defaults, потому что
-в присланном тексте точные числа не были указаны. Указы пока сохраняют server-side
-состояние; их влияние на ботов будет добавлено в следующем этапе.
+в присланном тексте точные числа не были указаны. Указы сохраняют server-side
+состояние; `Defense` меняет цель guard-ботов, а `Rally` включает маршрут
+barbarian-ботов к замку.
 
 Интерфейс `CastleGameClient` получил вторую прямоугольную панель `ActionPanel`.
 Проверка в Studio после обновления place обязательна: mock-тесты не заменяют
 телепортацию, collision дверей и replication.
+
+## Часть 3 — бой, ворота, боты и quick chat
+
+Новые серверные ModuleScript:
+
+```text
+ServerScriptService.CastleGame/CastleGameCombat
+ServerScriptService.CastleGame/CastleGameBots
+ServerScriptService.CastleGame/CastleGameChat
+```
+
+Новые network objects:
+
+```text
+ReplicatedStorage.CastleGame/Remotes/RepairGate       RemoteFunction
+ReplicatedStorage.CastleGame/Remotes/QuickChat        RemoteFunction
+ReplicatedStorage.CastleGame/Remotes/QuickChatMessage RemoteEvent
+```
+
+`CastleBarbariansPlayBootstrap` запускает их после `CastleGameServer.start()`.
+Боты создаются как клоны существующих R6-шаблонов в
+`Workspace.CastleGameRuntime/Bots`; новая карта и новые asset ID не нужны.
+
+### Серверный бой и ворота
+
+- `Tool.Activated` обрабатывается на сервере. Сервер проверяет managed Tool,
+  класс, кулдаун, дистанцию, направление и противоположную сторону.
+- Клиент не передаёт цель или урон. Цель выбирается по серверным позициям R6.
+- Barbarian может наносить урон `MainGate`, `MainGateLeftDoor` и
+  `MainGateRightDoor`; Kingdom может ремонтировать их только real Hoe/Sickle
+  рядом с воротами через `RepairGate`.
+- Health ворот хранится на сервере и в attributes частей; при нулевом health
+  двери открываются, при ремонте исходное collision/transparency восстанавливаются.
+
+### Боты
+
+- Worker бот работает на полях и сдаёт урожай; Guard бот patrol/Defense;
+  Barbarian бот gather/Rally и атакует; king боты остаются возле тронов и
+  периодически издают указы.
+- Движение использует `PathfindingService:CreatePath()` и `ComputeAsync`.
+  При неуспешном pathfinding есть простой server-side fallback к `MoveTo`.
+- Death и respawn обрабатываются сервером. Если реальный игрок выбирает King
+  или BarbarianKing, занятую ботом роль он получает: бот удаляется и не
+  respawnится как король, пока роль занимает реальный игрок.
+- Количество ботов, интервалы и урон находятся в `CastleGameConfig`.
+
+### Preset quick chat
+
+Клиент передаёт только numeric index preset из `Config.QuickChat.Messages`.
+Сервер проверяет диапазон и кулдаун, затем replicates сообщение через
+`QuickChatMessage` и, если доступен, через `TextChatService`.
+
+### Ограничения и тест-план
+
+Близкий бой сейчас использует дистанцию и направление, а не full line-of-sight
+raycast. Двери камер используют простые states collision/transparency. Навигация
+ботов, физика и replication всё ещё требуют реального Studio Playtest. Числовые
+значения — prototype defaults, потому что в присланном промте их не было.
+Dynamic-head facial animation всё ещё не реализована; процедурное моргание и рот
+остаются отдельными.
+
+Проверьте в Studio с двумя клиентами: классовые Tools и урон, кулдаун,
+damage/repair ворот, арест/освобождение, takeover короля-бота, respawn NPC
+и quick-chat. В Output не должно быть ошибок запуска новых модулей.

@@ -16,6 +16,9 @@ local depositRemote = remotes:WaitForChild("Deposit")
 local decreeRemote = remotes:WaitForChild("IssueDecree")
 local arrestRemote = remotes:WaitForChild("Arrest")
 local releaseRemote = remotes:WaitForChild("Release")
+local repairRemote = remotes:WaitForChild("RepairGate")
+local quickChatRemote = remotes:WaitForChild("QuickChat")
+local quickChatMessageRemote = remotes:WaitForChild("QuickChatMessage")
 local playerGui = player:WaitForChild("PlayerGui")
 
 if playerGui:FindFirstChild("CastleGameUI") then
@@ -70,9 +73,9 @@ local classPanel = frame("ClassPanel", 10, 10, 260, 260)
 label(classPanel, "Title", 8, 6, 244, 26, "Выбор класса").TextColor3 = Color3.fromRGB(255, 225, 130)
 local stateLabel = label(classPanel, "State", 8, 214, 244, 40, "Загрузка…")
 
-local actionPanel = frame("ActionPanel", 280, 10, 300, 290)
+local actionPanel = frame("ActionPanel", 280, 10, 300, 350)
 label(actionPanel, "Title", 8, 6, 284, 26, "Действия").TextColor3 = Color3.fromRGB(255, 225, 130)
-local messageLabel = label(actionPanel, "Message", 8, 258, 284, 28, "")
+local messageLabel = label(actionPanel, "Message", 8, 318, 284, 28, "")
 
 local function showResult(result)
 	if type(result) == "table" and result.Ok then
@@ -109,6 +112,7 @@ local actionButtons = {
 	{ "DepositButton", "Сдать урожай", depositRemote },
 	{ "ArrestButton", "Арестовать у камеры", arrestRemote },
 	{ "ReleaseButton", "Освободить из камеры", releaseRemote },
+	{ "RepairButton", "Ремонт ворот", repairRemote },
 }
 for index, data in ipairs(actionButtons) do
 	local actionButton = button(actionPanel, data[1], 8, 36 + (index - 1) * 34, 284, 30, data[2])
@@ -120,7 +124,7 @@ end
 local decreeAssignments = {}
 local decreeButtons = {}
 for index = 1, 3 do
-	local decreeButton = button(actionPanel, "DecreeButton" .. index, 8, 176 + (index - 1) * 28, 284, 24, "")
+	local decreeButton = button(actionPanel, "DecreeButton" .. index, 8, 208 + (index - 1) * 28, 284, 24, "")
 	decreeButton.Visible = false
 	decreeButtons[index] = decreeButton
 	decreeButton.MouseButton1Click:Connect(function()
@@ -130,6 +134,22 @@ for index = 1, 3 do
 		end
 	end)
 end
+
+local quickPanel = frame("QuickChatPanel", 280, 370, 300, 190)
+label(quickPanel, "Title", 8, 6, 284, 26, "Быстрая связь").TextColor3 = Color3.fromRGB(255, 225, 130)
+local quickLog = label(quickPanel, "Log", 8, 126, 284, 56, "Нет сообщений")
+for index, message in ipairs(Config.QuickChat.Messages) do
+	local column = (index - 1) % 2
+	local row = math.floor((index - 1) / 2)
+	local quickButton = button(quickPanel, "QuickChatButton" .. index,
+		8 + column * 144, 36 + row * 28, 136, 24, message)
+	quickButton.MouseButton1Click:Connect(function()
+		invoke(quickChatRemote, index)
+	end)
+end
+quickChatMessageRemote.OnClientEvent:Connect(function(name, message)
+	quickLog.Text = tostring(name) .. ": " .. tostring(message)
+end)
 
 local decreeSets = {
 	King = { "Defense", "Harvest", "Release" },

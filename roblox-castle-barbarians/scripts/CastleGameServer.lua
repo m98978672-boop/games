@@ -504,6 +504,18 @@ local function releaseAllPrisoners()
 	end
 end
 
+local function setDecreeForSide(side, decreeName)
+	local decree = type(decreeName) == "string" and Config.Decrees.Types[decreeName] or nil
+	if not decree or decree.Side ~= side then
+		return false
+	end
+	decrees[side] = { Name = decreeName, ExpiresAt = os.clock() + decree.Duration }
+	if decree.Effect == "Release" then
+		releaseAllPrisoners()
+	end
+	return true
+end
+
 local function issueDecree(player, decreeName)
 	local state = states[player]
 	if not state then
@@ -527,12 +539,11 @@ local function issueDecree(player, decreeName)
 	if previous and now - previous < Config.Decrees.Cooldown then
 		return fail("Please wait before issuing another decree.")
 	end
-	decrees[state.Side] = { Name = decreeName, ExpiresAt = now + decree.Duration }
+	if not setDecreeForSide(state.Side, decreeName) then
+		return fail("Unknown decree for this side.")
+	end
 	lastAction[player] = lastAction[player] or {}
 	lastAction[player].Decree = now
-	if decree.Effect == "Release" then
-		releaseAllPrisoners()
-	end
 	broadcast()
 	sendNotice(player, "Decree issued: " .. decree.Label)
 	return { Ok = true, Message = decree.Label, Decree = decreeName }
@@ -689,7 +700,15 @@ local function selectClass(player, className)
 	if class.KingRole then
 		local occupant = kingOccupants[class.KingRole]
 		if occupant and occupant ~= player then
-			return fail("This king role is already occupied.")
+			if occupant:GetAttribute("CastleNPC") and occupant:GetAttribute("CastleBot") then
+				-- A real player takes over the role from a bot. The bot module
+				-- observes the destroyed model and does not respawn that king.
+				occupant:SetAttribute("CastleKingTakenOver", true)
+				clearKing(occupant)
+				occupant:Destroy()
+			else
+				return fail("This king role is already occupied.")
+			end
 		end
 	end
 
@@ -846,4 +865,22 @@ return {
 	issueDecree = issueDecree,
 	arrest = arrest,
 	release = release,
+	-- Server-only API used by the combat and bot modules. None of these
+	-- functions or tables are exposed to clients.
+	Config = Config,
+	kingOccupants = kingOccupants,
+	getMap = getMap,
+	getFields = function() return fields end,
+	getResources = function() return resources end,
+	getDecrees = function() return decrees end,
+	findPath = findPath,
+	getRoot = getRoot,
+	getCharacter = getCharacter,
+	getHumanoid = getHumanoid,
+	distanceToMarker = distanceToMarker,
+	teleportToMarker = teleportToMarker,
+	broadcast = broadcast,
+	sendNotice = sendNotice,
+	clearKing = clearKing,
+	setDecreeForSide = setDecreeForSide,
 }
