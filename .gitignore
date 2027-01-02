@@ -40,3 +40,7 @@ youtube-bot/data/help-cache.json
 /kvenya/letsplay/build/
 /kvenya/letsplay/audio/*.wav
 /kvenya/letsplay/*.mp4
+
+# Blender MCP: заглушки системных библиотек и результаты рендера
+/tools/blender-mcp/stubs/build/
+/tools/blender-mcp/output/
