@@ -64,3 +64,18 @@ tools/blender-mcp/run.sh --http                     # streamable-http на :8000
 - **Безопасность.** `blender_execute_code` выполняет произвольный Python без песочницы.
   Используйте только с доверенными клиентами.
 - **Версия.** `mcp` 2.x переименовал `FastMCP`, поэтому зафиксирован `mcp<2`.
+
+## Работа через CLI (HTTP)
+
+Сцена живёт, пока работает сервер, поэтому для последовательных команд
+используется HTTP-режим:
+
+```bash
+tools/blender-mcp/run.sh --http &                       # сервер на 127.0.0.1:8000
+.venv/bin/python tools/blender-mcp/cli.py list          # список инструментов
+.venv/bin/python tools/blender-mcp/cli.py exec tools/blender-mcp/scenes/demo_colored_cubes.py
+.venv/bin/python tools/blender-mcp/cli.py render demo.png 640 360 48
+.venv/bin/python tools/blender-mcp/cli.py scene
+```
+
+Готовые сцены лежат в `scenes/`. Рендеры и `.blend` пишутся в `output/` (в `.gitignore`).
