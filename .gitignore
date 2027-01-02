@@ -44,3 +44,4 @@ youtube-bot/data/help-cache.json
 # Blender MCP: заглушки системных библиотек (модели и рендеры хранятся в репозитории)
 /tools/blender-mcp/stubs/build/
 /tools/blender-mcp/server.log
+*.blend1
