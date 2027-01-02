@@ -17,6 +17,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
+
+from . import __version__
 from urllib.parse import urlparse
 
 MAX_BODY = 1 << 20
@@ -79,12 +81,16 @@ class _Handler(BaseHTTPRequestHandler):
         if path == "/api/bootstrap":
             return self._json({
                 "token": self.app.token,
+                "version": __version__,
+                "data_dir": str(self.app.data_dir),
                 "config": self.app.agent.config.public_dict(),
                 "status": self.app.agent.status(),
                 "greeting": self.app.greeting(),
             })
         if path == "/api/status":
             return self._json(self.app.agent.status())
+        if path == "/api/brain":
+            return self._json(self.app.brain_status())
         if path.startswith("/api/page/"):
             page_id = path.rsplit("/", 1)[-1]
             try:
@@ -144,6 +150,31 @@ class _Handler(BaseHTTPRequestHandler):
             if path == "/api/tool":
                 result = self.app.agent.toolkit.call(str(payload.get("tool", "")), payload.get("args") or {})
                 return self._json(result.to_dict())
+            if path == "/api/brain":
+                action = str(payload.get("action", "status"))
+                brain = self.app.agent.brain
+                if brain is None:
+                    return self._json({"ok": False, "detail": "мозги не подключены"})
+                if action == "start":
+                    result = brain.start(self.app.agent.governor.status())
+                elif action == "stop":
+                    result = brain.stop()
+                else:
+                    result = {"ok": True, "detail": "статус", "status": brain.status()}
+                self.app.agent.auditor.record("brain", f"{action}: {result.get('detail', '')}",
+                                             allowed=bool(result.get("ok")))
+                return self._json({"result": result, "brain": brain.status()})
+            if path == "/api/uninstall":
+                if str(payload.get("confirm", "")).strip().upper() != "УДАЛИТЬ":
+                    return self._json({"error": "нужно подтверждение словом УДАЛИТЬ"}, 400)
+                result = self.app.uninstall() if self.app._uninstall_factory is None else self.app._uninstall_factory()
+                if result.get("ok"):
+                    threading.Timer(1.5, self.app.shutdown).start()
+                return self._json(result)
+            if path == "/api/folder":
+                from .desktop import open_folder
+
+                return self._json(open_folder(self.app.data_dir))
             if path == "/api/shortcut":
                 created = self.app.create_shortcut()
                 return self._json({"ok": created["ok"], "detail": created["detail"], "path": created["path"]})
@@ -183,6 +214,7 @@ class AppServer:
         ui_dir: Path,
         data_dir: Path,
         shortcut_factory: Callable[[], dict] | None = None,
+        uninstall_factory: Callable[[], dict] | None = None,
         host: str = "127.0.0.1",
         port: int = 0,
     ) -> None:
@@ -195,6 +227,8 @@ class AppServer:
         self._httpd: ThreadingHTTPServer | None = None
         self._thread: threading.Thread | None = None
         self._shortcut_factory = shortcut_factory
+        self._uninstall_factory = uninstall_factory
+        self.stopped = threading.Event()
         extra = os.environ.get("LIBRARIAN_EXTRA_ORIGINS", "")
         self.allowed_origins = {o.strip() for o in extra.split(",") if o.strip()}
         # Префикс-совпадение для обратных прокси (например, превью-домены песочницы)
@@ -214,8 +248,10 @@ class AppServer:
         return (
             f"Я Библиотекарь. Память: {mode}, страниц в каталоге: {pages}. "
             f"Температура: {temp}, режим: {plan.level}. "
-            + (" Модель не подключена — работаю локальным демо-разумом."
-               if not self.agent.llm.configured else " Модель: " + self.agent.llm.model + ".")
+            + ((" Мозги на месте: " + self.agent.llm.model + " (локально, без интернета).")
+               if self.agent.llm.configured and self.agent.config.llm_local
+               else (" Модель: " + self.agent.llm.model + "." if self.agent.llm.configured
+                     else " Мозги не установлены — работаю локальным демо-разумом."))
             + " Пишите «запомни: …» чтобы сохранить факт в облако, или задайте вопрос."
         )
 
@@ -245,6 +281,15 @@ class AppServer:
         self._httpd.serve_forever()
 
     def shutdown(self) -> None:
+        self.stopped.set()
         if self._httpd is not None:
             self._httpd.shutdown()
             self._httpd.server_close()
+
+    def brain_status(self) -> dict:
+        brain = self.agent.brain
+        if brain is None:
+            return {"installed": False, "missing": ["мозги не подключены"], "running": False}
+        data = brain.status()
+        data["thermals"] = self.agent.governor.status().to_dict()
+        return data

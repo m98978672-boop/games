@@ -47,6 +47,7 @@ class Agent:
         self.auditor = auditor
         self.llm = llm or LLMClient(config.llm_url, config.llm_model, config.llm_api_key, config.llm_timeout_s)
         self.history: list[dict] = []
+        self.brain = None  # подключается в app.build_context, если стоят местные мозги
 
     # ---------- статус ----------
 
@@ -60,7 +61,9 @@ class Agent:
                 "configured": self.llm.configured,
                 "model": self.llm.model or "демо-разум",
                 "url_set": bool(self.llm.url),
+                "local": bool(self.config.llm_local),
             },
+            "brain": self.brain.status() if self.brain is not None else {"installed": False},
             "config": {
                 "target_temp_c": self.config.target_temp_c,
                 "allow_fs_write": self.config.allow_fs_write,
@@ -90,6 +93,18 @@ class Agent:
             return self._reply(note, started, [], thermal=plan.to_dict())
 
         tool_calls: list[dict] = []
+        if self.llm.configured and self.brain is not None and self.llm.url.startswith(
+                self.brain.chat_url.split("/v1/")[0]):
+            launch = self.brain.ensure(plan)
+            tool_calls.append({"tool": "brain.start", "ok": bool(launch.get("ok")), "args": {"detail": launch.get("detail", "")}})
+            if not launch.get("ok"):
+                self.auditor.record("brain", launch.get("detail", ""), allowed=False)
+                note = (
+                    f"Мозги не поднялись: {launch.get('detail', '')}.\n"
+                    "Проверьте, что папки runtime и models на месте (кнопка «Мозги» в меню)."
+                )
+                return self._reply(note, started, tool_calls, thermal=plan.to_dict())
+
         if self.llm.configured:
             try:
                 answer = self._llm_turn(text, tool_calls, plan.token_budget)
@@ -114,6 +129,7 @@ class Agent:
                 "pages": len(self.library.pages),
                 "library_error": self.library.last_error,
                 "model": self.llm.model or "демо-разум",
+                "brain_running": bool(self.brain and self.brain.running),
             },
         }
 

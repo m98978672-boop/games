@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Точка входа «Библиотекаря».
 
-    python3 run.py               # окно чата + сервер (на Windows через WebView2)
-    python3 run.py --browser     # принудительно системный браузер
+    python3 run.py               # окно чата (WebView2 или Edge в режиме приложения)
+    python3 run.py --browser     # принудительно обычный браузер
     python3 run.py --no-window   # только сервер, ссылка в консоли
     python3 run.py --tray        # свернуть в трей
     python3 run.py --print-demo  # быстрый неинтерактивный самотест без окна
@@ -11,8 +11,8 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.browser:
-        from core.desktop import open_in_default_browser, start_tray
+        from core.desktop import open_app_window, open_in_default_browser, start_tray
 
         ctx = app_module.build_context(data_dir, host=args.host, port=args.port)
         ctx.server.start()
@@ -60,13 +60,13 @@ def main(argv: list[str] | None = None) -> int:
             start_tray(url, ctx.server.shutdown)
         open_in_default_browser(url)
         try:
-            while True:
-                import time
-
-                time.sleep(1.0)
+            while not ctx.server.stopped:
+                time.sleep(0.5)
                 ctx.governor.plan()
         except KeyboardInterrupt:
-            ctx.server.shutdown()
+            pass
+        ctx.brain.stop()
+        ctx.server.shutdown()
         return 0
 
     return app_module.run(

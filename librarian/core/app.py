@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import threading
 import time
@@ -10,11 +11,17 @@ from pathlib import Path
 
 from .audit import AuditLog
 from .agent import Agent
+from .brain import LocalBrain
 from .config import Config, default_data_dir
 from .desktop import (
+    build_uninstall_script,
     create_shortcut as _create_shortcut,
+    open_app_window,
     set_process_priority,
     start_tray,
+    start_uninstall,
+    uninstall_check,
+    write_install_marker,
 )
 from .library import DemoLibraryBackend, HttpLibraryBackend, RemoteLibrary
 from .llm import LLMClient
@@ -69,6 +76,16 @@ SEED_PAGES = [
 ]
 
 
+def install_root() -> Path:
+    """Где лежат рантайм и мозги: папка установки или папка проекта при разработке."""
+    env = os.environ.get("LIBRARIAN_HOME")
+    if env:
+        return Path(env)
+    if getattr(sys, "frozen", False):
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent.parent
+
+
 @dataclass
 class AppContext:
     data_dir: Path
@@ -80,6 +97,7 @@ class AppContext:
     toolkit: ToolKit
     agent: Agent
     server: AppServer
+    brain: LocalBrain
 
 
 def _build_sensor(config: Config):
@@ -122,6 +140,7 @@ def build_context(data_dir: Path | None = None, host: str = "127.0.0.1", port: i
     data_dir = Path(data_dir) if data_dir else default_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
 
+    root = install_root()
     config = Config.load(data_dir)
     auditor = AuditLog(data_dir)
     library = _build_library(config, data_dir)
@@ -134,18 +153,50 @@ def build_context(data_dir: Path | None = None, host: str = "127.0.0.1", port: i
     priority_result = set_process_priority(plan.priority)
     auditor.record("start", f"агент запущен; {priority_result.get('detail', '')}")
 
+    # Локальные мозги: если установщик положил llama.cpp и .gguf, агент работает без ключей.
+    brain = LocalBrain(root / "runtime", root / "models", port=int(os.environ.get("LIBRARIAN_BRAIN_PORT", "8091")))
+    if brain.available and not config.llm_url:
+        config.llm_url = brain.chat_url
+        config.llm_model = brain.model_name
+        config.save(data_dir)
+        auditor.record("brain", f"мозги на месте: {brain.model_name}")
+    # локальные ли мозги — считаем по факту, а не по сохранённому флагу
+    config.llm_local = bool(brain.available and config.llm_url == brain.chat_url)
+
     guard = PermissionGuard(config.allow_fs_write, config.allowed_write_roots)
     toolkit = ToolKit(guard, auditor, governor)
     llm = LLMClient(config.llm_url, config.llm_model, config.llm_api_key, config.llm_timeout_s)
     agent = Agent(config, library, toolkit, governor, auditor, llm)
+    agent.brain = brain
+
+    try:
+        write_install_marker(data_dir, root)
+    except OSError:
+        pass
 
     def shortcut_factory() -> dict:
         result = _create_shortcut(icon=str(Path(sys.executable)))
         auditor.record("shortcut", result["detail"], allowed=result["ok"])
         return result
 
-    server = AppServer(agent, UI_DIR, data_dir, shortcut_factory=shortcut_factory, host=host, port=port)
-    return AppContext(data_dir, config, library, governor, guard, auditor, toolkit, agent, server)
+    def uninstall_factory() -> dict:
+        """Кнопка «Удалить программу»: останавливает мозги и сносит папки после выхода."""
+        ok, reason = uninstall_check(root, data_dir)
+        if not ok:
+            auditor.record("uninstall", reason, allowed=False)
+            return {"ok": False, "detail": reason}
+        brain.stop()
+        try:
+            script = build_uninstall_script(root, data_dir)
+        except PermissionError as exc:
+            return {"ok": False, "detail": str(exc)}
+        result = start_uninstall(script)
+        auditor.record("uninstall", "удаление программы запущено", allowed=True)
+        return {"ok": result["ok"], "detail": result["detail"] + ". Окно закроется через несколько секунд."}
+
+    server = AppServer(agent, UI_DIR, data_dir, shortcut_factory=shortcut_factory,
+                       uninstall_factory=uninstall_factory, host=host, port=port)
+    return AppContext(data_dir, config, library, governor, guard, auditor, toolkit, agent, server, brain)
 
 
 def run(headless: bool = False, open_window: bool = True, tray: bool = False,
@@ -153,9 +204,16 @@ def run(headless: bool = False, open_window: bool = True, tray: bool = False,
     ctx = build_context(data_dir, host=host, port=port)
     ctx.server.start()
     url = ctx.server.url
+    brain = ctx.brain
     print(f"Библиотекарь: {url}")
-    print(f"Режим памяти: {'демо-облако' if ctx.config.is_demo else 'облако'} | "
-          f"страниц: {len(ctx.library.pages)} | температура: {ctx.governor.status().temp_c}")
+    print(f"Память: {'демо-облако' if ctx.config.library_url == '' else ctx.config.library_url} | "
+          f"страниц: {len(ctx.library.pages)} | мозги: {brain.model_name or 'демо-разум'}")
+    if brain.available:
+        print(f"Модель: {brain.model_name} ({brain.status()['model_bytes'] / 1e9:.2f} ГБ), "
+              f"порт {brain.port}, ставится только по требованию")
+    else:
+        print("Мозги не установлены:", "; ".join(brain.missing()))
+
     if ctx.config.auto_shortcut and sys.platform == "win32":
         created = ctx.server.create_shortcut()
         print("Ярлык:", created["detail"])
@@ -163,30 +221,39 @@ def run(headless: bool = False, open_window: bool = True, tray: bool = False,
     if tray:
         start_tray(url, ctx.server.shutdown)
 
-    if open_window:
-        from .desktop import open_chat_window
-
-        open_chat_window(url)  # блокирует, пока окно открыто
-        ctx.server.shutdown()
-        return 0
-
-    # Без окна: сервер работает, тепловой регулятор тикает в фоне.
     def _thermal_loop() -> None:
         applied = None
-        while True:
+        while not ctx.server.stopped:
             time.sleep(max(0.5, ctx.config.thermal_poll_s))
             plan = ctx.governor.plan()
             if plan.priority != applied:
                 set_process_priority(plan.priority)
                 applied = plan.priority
+            if plan.level == "critical" and brain.running:
+                brain.stop()
+                ctx.auditor.record("thermal", "модель остановлена: перегрев", allowed=False)
 
-    if headless:
-        threading.Thread(target=_thermal_loop, name="thermal", daemon=True).start()
+    threading.Thread(target=_thermal_loop, name="thermal", daemon=True).start()
+
+    if open_window and not headless:
+        result = open_app_window(url, profile_dir=ctx.data_dir / "window-profile")
+        print("Окно:", result["detail"])
+        # Не закрываем ядро сразу: ждём кнопку «Завершить» в чате или Ctrl+C.
+        try:
+            while not ctx.server.stopped:
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            pass
+        brain.stop()
+        ctx.server.shutdown()
+        return 0
 
     try:
         ctx.server.serve_forever()
     except KeyboardInterrupt:
-        ctx.server.shutdown()
+        pass
+    brain.stop()
+    ctx.server.shutdown()
     return 0
 
 

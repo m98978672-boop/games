@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 APP_NAME = "Библиотекарь"
@@ -138,26 +140,211 @@ def set_autostart(enabled: bool, command: str | None = None) -> dict:
 # Браузер / WebView2
 # --------------------------------------------------------------------------- #
 
+def open_folder(path: Path) -> dict:
+    """Открывает папку в проводнике/файловом менеджере."""
+    target = Path(path)
+    if not target.exists():
+        return {"ok": False, "detail": f"папки нет: {target}"}
+    try:
+        if sys.platform == "win32":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(target)])
+        else:
+            subprocess.Popen(["xdg-open", str(target)])
+        return {"ok": True, "detail": f"открыл {target}"}
+    except Exception as exc:
+        return {"ok": False, "detail": f"не удалось открыть папку: {exc}"}
+
+
 def open_in_default_browser(url: str) -> None:
     import webbrowser
 
     webbrowser.open(url)
 
 
-def open_chat_window(url: str, title: str = APP_NAME) -> dict:
-    """Окно чата: pywebview → Edge WebView2; иначе системный браузер."""
+EDGE_PATHS = (
+    r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+    r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+)
+CHROME_PATHS = (
+    r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+    r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+)
+
+
+def find_browser_app() -> tuple[Path, str] | None:
+    """Ищет браузер, умеющий режим --app (окно без адресной строки, как приложение)."""
+    for path in EDGE_PATHS:
+        if Path(path).is_file():
+            return Path(path), "edge"
+    for path in CHROME_PATHS:
+        if Path(path).is_file():
+            return Path(path), "chrome"
+    # Edge может стоять в нестандартном месте — спросим реестр
+    if sys.platform == "win32":
+        try:
+            import winreg  # type: ignore
+
+            for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+                try:
+                    key = winreg.OpenKey(
+                        root, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe")
+                    value, _ = winreg.QueryValueEx(key, "")
+                    if value and Path(value).is_file():
+                        return Path(value), "edge"
+                except OSError:
+                    continue
+        except Exception:
+            pass
+    return None
+
+
+def app_window_command(url: str, profile_dir: Path | None = None,
+                       size: tuple[int, int] = (1120, 780)) -> list[str] | None:
+    """Команда окна «как приложение»: msedge --app=... с отдельным профилем."""
+    found = find_browser_app()
+    if not found:
+        return None
+    exe, _kind = found
+    profile = Path(profile_dir) if profile_dir else Path.home() / ".librarian-edge-profile"
+    return [
+        str(exe),
+        f"--app={url}",
+        f"--window-size={size[0]},{size[1]}",
+        f"--user-data-dir={profile}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-features=Translate,msEdgeSidebarV2",
+    ]
+
+
+def open_app_window(url: str, profile_dir: Path | None = None) -> dict:
+    """Открывает окно чата: WebView2 (если есть) → браузер в режиме --app → браузер."""
     try:
         import webview  # type: ignore
 
-        window = webview.create_window(title, url, width=1040, height=720, min_size=(720, 520))
-        webview.start()  # блокирует до закрытия окна
-        return {"ok": True, "detail": "окно WebView2 закрыто", "window": bool(window)}
+        webview.create_window(APP_NAME, url, width=1040, height=720, min_size=(720, 520))
+        webview.start()
+        return {"ok": True, "mode": "webview2", "detail": "окно WebView2 закрыто"}
     except ModuleNotFoundError:
-        open_in_default_browser(url)
-        return {"ok": True, "detail": "pywebview не установлен — открыл системный браузер", "window": False}
+        pass
     except Exception as exc:
-        open_in_default_browser(url)
-        return {"ok": False, "detail": f"WebView2 недоступен ({exc}) — открыл браузер", "window": False}
+        note = f"WebView2 недоступен ({exc})"
+    else:
+        note = ""
+
+    command = app_window_command(url, profile_dir)
+    if command:
+        try:
+            flags = 0x00000008 if sys.platform == "win32" else 0  # DETACHED_PROCESS
+            subprocess.Popen(command, close_fds=True, creationflags=flags)
+            return {"ok": True, "mode": "app-window",
+                    "detail": "открыл окно приложения (Edge/Chrome без адресной строки)"}
+        except Exception as exc:
+            note = f"окно приложения не открылось ({exc})"
+
+    open_in_default_browser(url)
+    return {"ok": True, "mode": "browser", "detail": (note + "; открыл браузер").strip("; ")}
+
+
+def open_chat_window(url: str, title: str = APP_NAME, profile_dir: Path | None = None) -> dict:
+    """Совместимая обёртка: окно чата и ожидание его закрытия для WebView2."""
+    try:
+        import webview  # type: ignore
+
+        webview.create_window(title, url, width=1040, height=720, min_size=(720, 520))
+        webview.start()
+        return {"ok": True, "mode": "webview2", "detail": "окно WebView2 закрыто"}
+    except ModuleNotFoundError:
+        result = open_app_window(url, profile_dir)
+        return result
+    except Exception:
+        return open_app_window(url, profile_dir)
+
+
+# --------------------------------------------------------------------------- #
+# Полное удаление программы (кнопка в меню)
+# --------------------------------------------------------------------------- #
+
+MARKER_NAME = "install.json"
+
+
+def write_install_marker(data_dir: Path, install_dir: Path) -> Path:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    marker = data_dir / MARKER_NAME
+    marker.write_text(
+        json.dumps({
+            "install_dir": str(Path(install_dir)),
+            "data_dir": str(Path(data_dir)),
+            "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    return marker
+
+
+def _under(path: Path, parent: Path) -> bool:
+    try:
+        path.resolve().relative_to(parent.resolve())
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def uninstall_check(install_dir: Path, data_dir: Path) -> tuple[bool, str]:
+    """Проверяет, что удалять безопасно. Возвращает (можно, причина)."""
+    install_dir, data_dir = Path(install_dir), Path(data_dir)
+    if not install_dir.exists():
+        return False, f"папка программы не найдена: {install_dir}"
+    if install_dir.name.lower() != "librarian" and data_dir.name.lower() != "librarian":
+        return False, "папка не похожа на установку «Библиотекаря» — удаление отменено"
+    if (install_dir / ".git").exists() or (install_dir.parent / ".git").exists():
+        return False, "это рабочая копия репозитория — удаление запрещено"
+    localappdata = Path(os.environ.get("LOCALAPPDATA") or Path.home())
+    if sys.platform == "win32" and not (_under(install_dir, localappdata) or _under(data_dir, localappdata)):
+        return False, "программа стоит вне %LOCALAPPDATA% — удалю только вручную, для безопасности"
+    if install_dir == install_dir.anchor or data_dir == data_dir.anchor:
+        return False, "нельзя удалять корень диска"
+    if install_dir.resolve() == Path.home().resolve():
+        return False, "нельзя удалять домашний каталог"
+    return True, "можно удалять"
+
+
+def build_uninstall_script(install_dir: Path, data_dir: Path, shortcut: Path | None = None,
+                           temp_dir: Path | None = None) -> Path:
+    """Создаёт .cmd, который удалит папки после выхода агента (Windows не даёт удалить себя изнутри)."""
+    ok, reason = uninstall_check(install_dir, data_dir)
+    if not ok:
+        raise PermissionError(reason)
+    temp = Path(temp_dir) if temp_dir else Path(os.environ.get("TEMP") or "/tmp")
+    temp.mkdir(parents=True, exist_ok=True)
+    script = temp / "librarian-uninstall.cmd"
+    lnk = Path(shortcut) if shortcut else shortcut_path()
+    lines = [
+        "@echo off",
+        "chcp 65001 >nul",
+        "timeout /t 4 /nobreak >nul",
+        "taskkill /f /im llama-server.exe >nul 2>&1",
+        "taskkill /f /im pythonw.exe >nul 2>&1",
+        f'rd /s /q "{install_dir}"',
+        f'rd /s /q "{data_dir}"',
+        f'del /f /q "{lnk}" >nul 2>&1',
+        'del /f /q "%~f0"',
+    ]
+    script.write_bytes(("\r\n".join(lines) + "\r\n").encode("utf-8"))
+    return script
+
+
+def start_uninstall(script: Path) -> dict:
+    if sys.platform != "win32":
+        return {"ok": True, "detail": f"на этой ОС удаление выполнит скрипт: {script}"}
+    try:
+        flags = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        subprocess.Popen(["cmd.exe", "/c", str(script)], close_fds=True, creationflags=flags)
+        return {"ok": True, "detail": "удаление запущено"}
+    except Exception as exc:
+        return {"ok": False, "detail": f"не удалось запустить удаление: {exc}"}
 
 
 # --------------------------------------------------------------------------- #

@@ -114,6 +114,32 @@ class ThermalTests(unittest.TestCase):
         self.assertEqual(reading.source, "lhm")
 
 
+class ConfigTests(unittest.TestCase):
+    def test_load_tolerates_bom_and_unknown_keys(self):
+        import tempfile as _tmp
+        from core.config import Config
+
+        with _tmp.TemporaryDirectory() as folder:
+            data = Path(folder)
+            (data / "config.json").write_text(
+                '\ufeff{"target_temp_c": 57, "llm_url": "http://127.0.0.1:8091/v1/chat/completions",'
+                ' "llm_model": "m", "мусор": 1}',
+                encoding="utf-8",
+            )
+            cfg = Config.load(data)
+            self.assertEqual(cfg.target_temp_c, 57)
+            self.assertTrue(cfg.llm_url.endswith("/v1/chat/completions"))
+
+    def test_public_dict_hides_secrets(self):
+        from core.config import Config
+
+        cfg = Config(llm_api_key="super-secret-key-1234", library_token="tok-abcdefgh")
+        public = cfg.public_dict()
+        self.assertNotIn("super-secret-key-1234", str(public))
+        self.assertTrue(public["llm_api_key_set"])
+        self.assertTrue(public["library_token_set"])
+
+
 class SandboxTests(unittest.TestCase):
     def setUp(self):
         self.guard = PermissionGuard(allow_fs_write=False)

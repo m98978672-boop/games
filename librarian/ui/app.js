@@ -1,15 +1,19 @@
-/* Библиотекарь — тонкий клиент локального ядра. Никаких внешних библиотек. */
+/* Библиотекарь — тонкий клиент локального ядра. Без внешних библиотек и CDN. */
 "use strict";
 
-const state = { token: "", status: null, busy: false, pages: [] };
+const state = { token: "", status: null, busy: false, pages: [], version: "", dataDir: "" };
 
 const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
   if (text !== undefined) node.textContent = text;
   return node;
 };
+
+const esc = (text) => String(text ?? "");
 
 /* ---------------- сеть ---------------- */
 
@@ -27,26 +31,29 @@ async function api(path, options = {}) {
 
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
 
-/* ---------------- отрисовка чата ---------------- */
+/* ---------------- чат ---------------- */
+
+const AVATARS = { agent: "✦", user: "Я", system: "!" };
 
 function addMessage(role, text, extra = {}) {
   const wrap = el("div", "msg " + role);
-  const bubble = el("div", "bubble", text);
-  wrap.appendChild(bubble);
+  wrap.appendChild(el("div", "msg-avatar", AVATARS[role] || "·"));
+
+  const content = el("div", "msg-content");
+  content.appendChild(el("div", "bubble", esc(text)));
 
   const meta = el("div", "meta");
-  if (extra.toolCalls && extra.toolCalls.length) {
-    extra.toolCalls.forEach((call) => {
-      const label = call.tool + (call.ok === false ? " ✕" : " ✓");
-      meta.appendChild(el("span", "chip " + (call.ok === false ? "bad" : "ok"), label));
-    });
-  }
+  (extra.toolCalls || []).forEach((call) => {
+    const ok = call.ok !== false;
+    meta.appendChild(el("span", "tag " + (ok ? "ok" : "bad"), call.tool + (ok ? " ✓" : " ✕")));
+  });
   if (extra.thermal && extra.thermal.temp_c !== null && extra.thermal.temp_c !== undefined) {
-    meta.appendChild(el("span", "chip", "🌡 " + extra.thermal.temp_c + " °C · " + extra.thermal.level));
+    meta.appendChild(el("span", "tag", "🌡 " + extra.thermal.temp_c + " °C"));
   }
-  if (extra.ms) meta.appendChild(el("span", "chip", (extra.ms / 1000).toFixed(1) + " с"));
-  if (meta.childNodes.length) wrap.appendChild(meta);
+  if (extra.ms) meta.appendChild(el("span", "tag", (extra.ms / 1000).toFixed(1) + " с"));
+  if (meta.childNodes.length) content.appendChild(meta);
 
+  wrap.appendChild(content);
   $("#messages").appendChild(wrap);
   $("#messages").scrollTop = $("#messages").scrollHeight;
   return wrap;
@@ -54,11 +61,14 @@ function addMessage(role, text, extra = {}) {
 
 function typingIndicator() {
   const wrap = el("div", "msg agent");
+  wrap.appendChild(el("div", "msg-avatar", AVATARS.agent));
+  const content = el("div", "msg-content");
   const bubble = el("div", "bubble");
   const dots = el("span", "typing");
   dots.innerHTML = "<i></i><i></i><i></i>";
   bubble.appendChild(dots);
-  wrap.appendChild(bubble);
+  content.appendChild(bubble);
+  wrap.appendChild(content);
   $("#messages").appendChild(wrap);
   $("#messages").scrollTop = $("#messages").scrollHeight;
   return wrap;
@@ -73,41 +83,59 @@ function renderStatus(status) {
   state.status = status;
   const t = status.thermal || {};
   const lib = status.library || {};
-  const tempText = t.temp_c === null || t.temp_c === undefined ? "датчик не найден" : t.temp_c + " °C";
+  const brain = status.brain || {};
+  const hasTemp = t.temp_c !== null && t.temp_c !== undefined;
+  const tempText = hasTemp ? t.temp_c + " °C" : "нет датчика";
+
+  const brainPill = $("#pill-brain");
+  brainPill.textContent = brain.running ? "🧠 думает" : (brain.installed ? "🧠 спит" : "🧠 демо");
+  brainPill.className = "chip-pill " + (brain.running ? "ok" : "");
+
   const pill = $("#pill-thermal");
   pill.textContent = "🌡 " + tempText;
-  const hasTemp = t.temp_c !== null && t.temp_c !== undefined;
-  pill.className = "pill " + (hasTemp ? (t.level || "") : "warm");
+  pill.className = "chip-pill " + (hasTemp ? (t.level || "") : "warm");
 
   const mem = $("#pill-memory");
-  mem.textContent = "📚 " + (lib.pages_in_catalog ?? 0) + " стр.";
-  mem.className = "pill ok";
-
-  const model = $("#pill-model");
-  model.textContent = "⚙ " + ((status.llm && status.llm.model) || "демо-разум");
+  mem.textContent = "📚 " + (lib.pages_in_catalog ?? 0);
+  mem.className = "chip-pill ok";
 
   $("#mode-line").textContent =
-    (status.config.demo_library ? "демо-облако" : "облачная библиотека") +
-    " · цель " + status.config.target_temp_c + " °C · " +
-    (hasTemp ? (LEVEL_RU[t.level] || t.level || "—") : "датчика нет, осторожный режим");
+    (status.config.demo_library ? "память: демо" : "память: облако") +
+    " · " + (status.llm.model || "демо-разум") +
+    " · цель " + status.config.target_temp_c + " °C";
 
+  $("#brain-note").textContent = brain.running ? "модель загружена" : (brain.installed ? "модель спит" : "демо-разум");
+
+  // вкладка «Мозги»
+  $("#br-state").textContent = brain.running ? "работает" : (brain.installed ? "спит" : "не установлены");
+  $("#br-model").textContent = brain.model || "—";
+  $("#br-size").textContent = brain.model_bytes ? (brain.model_bytes / 1e9).toFixed(2) + " ГБ" : "—";
+  $("#br-params").textContent = brain.threads ? brain.threads + " / " + brain.ctx : "—";
+  $("#br-port").textContent = brain.port || "—";
+  $("#br-hint").textContent = brain.installed
+    ? "Модель работает локально, интернет не нужен. В «жару» агент её усыпляет."
+    : "Мозги не установлены: запустите установочный файл — он скачает модель сам.";
+
+  $("#menu-brain-label").textContent = brain.running ? "Мозги: работают" : (brain.installed ? "Мозги: спят" : "Мозги не установлены");
+  $("#menu-brain-hint").textContent = brain.installed ? "нажмите, чтобы разбудить" : "нужен установщик";
+
+  // вкладка «Тепло»
   $("#th-temp").textContent = tempText;
   $("#th-target").textContent = status.config.target_temp_c + " °C";
   $("#th-level").textContent = LEVEL_RU[t.level] || t.level || "—";
   $("#th-source").textContent = t.source || "—";
   $("#th-prio").textContent = t.priority || "—";
   const bar = $("#th-bar");
-  const ratio = t.temp_c ? Math.min(100, Math.max(0, (t.temp_c / Math.max(1, status.config.target_temp_c)) * 100)) : 0;
-  bar.style.width = ratio + "%";
-  bar.className = t.level || "";
+  bar.style.width = (hasTemp ? Math.min(100, Math.max(0, (t.temp_c / Math.max(1, status.config.target_temp_c)) * 100)) : 0) + "%";
+  bar.className = hasTemp ? (t.level || "") : "";
   $("#th-note").textContent = (t.throttles && t.throttles.length)
     ? "Ограничения: " + t.throttles.join("; ")
     : "Ограничения не требуются.";
 
   $("#memory-stats").textContent =
-    "Каталог: " + ((lib.catalog_bytes || 0) / 1024).toFixed(1) + " КБ · " +
-    "тел страниц на диске: " + (lib.local_page_bodies ?? 0) + " · " +
-    "ОЗУ-кэш: " + (lib.ram_cache_pages ?? 0) + " стр." +
+    "каталог " + ((lib.catalog_bytes || 0) / 1024).toFixed(1) + " КБ · " +
+    "тел на диске: " + (lib.local_page_bodies ?? 0) + " · " +
+    "ОЗУ-кэш: " + (lib.ram_cache_pages ?? 0) +
     (lib.last_error ? " · ошибка: " + lib.last_error : "");
 
   renderJournal(status.recent_audit || []);
@@ -132,7 +160,7 @@ async function refreshStatus() {
   try {
     renderStatus(await api("/api/status"));
   } catch (err) {
-    $("#mode-line").textContent = "нет связи с ядром: " + err.message;
+    $("#mode-line").textContent = "нет связи с ядром";
   }
 }
 
@@ -145,7 +173,7 @@ async function loadPages(query = "") {
     const list = $("#pages");
     list.innerHTML = "";
     if (!state.pages.length) {
-      list.appendChild(el("li", "muted", "В каталоге нет страниц по запросу."));
+      list.appendChild(el("li", "muted", "В каталоге пусто по этому запросу."));
       return;
     }
     state.pages.forEach((page) => {
@@ -166,11 +194,8 @@ async function openPage(pageId) {
   try {
     const data = await api("/api/page/" + encodeURIComponent(pageId));
     const meta = data.meta || {};
-    addMessage(
-      "system",
-      "Страница «" + meta.title + "» (" + meta.id + ")\n" +
-      "адрес: " + meta.location + " · версия: " + meta.revision + "\n\n" + data.content
-    );
+    addMessage("system", "Страница «" + meta.title + "» (" + meta.id + ")\nадрес: " +
+      meta.location + " · версия: " + meta.revision + "\n\n" + data.content);
   } catch (err) {
     addMessage("system", "Не удалось прочитать страницу: " + err.message);
   }
@@ -187,12 +212,8 @@ async function send(message) {
   try {
     const reply = await post("/api/chat", { message });
     typing.remove();
-    addMessage("agent", reply.text, {
-      toolCalls: reply.tool_calls,
-      thermal: reply.thermal,
-      ms: reply.ms,
-    });
-    if (reply.thermal && reply.thermal.level !== "nominal") renderStatus(await api("/api/status"));
+    addMessage("agent", reply.text, { toolCalls: reply.tool_calls, thermal: reply.thermal, ms: reply.ms });
+    refreshStatus();
     loadPages($("#search").value);
   } catch (err) {
     typing.remove();
@@ -200,6 +221,83 @@ async function send(message) {
   } finally {
     state.busy = false;
     $("#btn-send").disabled = false;
+  }
+}
+
+/* ---------------- модалка ---------------- */
+
+function openModal(title, bodyNodes, actions) {
+  $("#modal-title").textContent = title;
+  const body = $("#modal-body");
+  body.innerHTML = "";
+  bodyNodes.forEach((node) => body.appendChild(node));
+  const actionsBox = $("#modal-actions");
+  actionsBox.innerHTML = "";
+  actions.forEach((action) => actionsBox.appendChild(action));
+  $("#modal-backdrop").classList.remove("hidden");
+}
+
+function closeModal() {
+  $("#modal-backdrop").classList.add("hidden");
+}
+
+function aboutModal() {
+  const brain = (state.status && state.status.brain) || {};
+  const body = [
+    el("p", "", "Библиотекарь " + (state.version || "") + " — личный ИИ-агент. Память хранится в облаке, на этом ПК только каталог и адреса страниц."),
+    el("p", "muted", "Локальные мозги: " + (brain.model || "не установлены") +
+      (brain.install_bytes ? " (" + (brain.install_bytes / 1e9).toFixed(2) + " ГБ на диске)" : "")),
+    el("p", "muted", "Данные: " + (state.dataDir || "—")),
+    el("p", "muted", "Режим памяти: " + (state.status && state.status.config.demo_library ? "демо-облако (локальный имитатор)" : "облачная библиотека")),
+    el("p", "muted", "Тепловой предел: " + ((state.status && state.status.config.target_temp_c) || 60) + " °C, при перегреве агент снижает нагрузку сам."),
+  ];
+  openModal("О программе", body, [button("Закрыть", "pill-btn", closeModal)]);
+}
+
+function uninstallModal() {
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "Введите УДАЛИТЬ";
+  const info = el("p", "muted", "Будут удалены: папка программы, модель, каталог памяти на этом ПК и ярлык на рабочем столе. Облачные страницы останутся в библиотеке — их можно удалить отдельно.");
+  const confirmBtn = button("Удалить навсегда", "danger-btn", async () => {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = "Удаляю…";
+    try {
+      const result = await post("/api/uninstall", { confirm: input.value.trim() });
+      if (!result.ok) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = "Удалить навсегда";
+        info.textContent = result.detail;
+        info.className = "";
+        return;
+      }
+      closeModal();
+      document.body.innerHTML =
+        '<div style="display:grid;place-items:center;height:100vh;font:15px system-ui;color:#98a3ba;text-align:center;padding:24px">' +
+        "Программа удалена.<br>Окно можно закрыть.</div>";
+    } catch (err) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = "Удалить навсегда";
+      info.textContent = "Ошибка: " + err.message;
+    }
+  });
+  openModal("Удалить программу?", [info, input], [button("Отмена", "pill-btn", closeModal), confirmBtn]);
+}
+
+function button(label, cls, onClick) {
+  const node = el("button", cls, label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+async function brainAction(action) {
+  try {
+    const data = await post("/api/brain", { action });
+    addMessage("system", data.result.detail || action);
+    renderStatus(await api("/api/status"));
+  } catch (err) {
+    addMessage("system", "Мозги: " + err.message);
   }
 }
 
@@ -229,11 +327,69 @@ async function saveSettings() {
   if ($("#cfg-key").value.trim()) patch.llm_api_key = $("#cfg-key").value.trim();
   try {
     const data = await post("/api/config", patch);
-    $("#cfg-result").textContent = "Сохранено. Адрес библиотеки применится после перезапуска агента.";
+    $("#cfg-result").textContent = "Сохранено. Адрес библиотеки применится после перезапуска.";
     fillSettings(data.config);
     renderStatus(data.status);
   } catch (err) {
     $("#cfg-result").textContent = "Ошибка: " + err.message;
+  }
+}
+
+/* ---------------- меню ---------------- */
+
+function toggleMenu(force) {
+  const menu = $("#menu");
+  const next = force === undefined ? menu.classList.contains("hidden") : force;
+  menu.classList.toggle("hidden", !next);
+  $("#btn-menu").setAttribute("aria-expanded", String(next));
+}
+
+function bindMenu() {
+  $("#btn-menu").addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleMenu();
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#menu") && !event.target.closest("#btn-menu")) toggleMenu(false);
+  });
+  $$("#menu .menu-item").forEach((item) => {
+    item.addEventListener("click", async () => {
+      const action = item.dataset.action;
+      toggleMenu(false);
+      if (action === "brain") return brainAction((state.status && state.status.brain && state.status.brain.running) ? "stop" : "start");
+      if (action === "sync") return syncMemory();
+      if (action === "folder") {
+        try {
+          const result = await post("/api/folder", {});
+          addMessage("system", result.detail);
+        } catch (err) {
+          addMessage("system", "Папка: " + err.message);
+        }
+        return;
+      }
+      if (action === "shortcut") {
+        try {
+          const result = await post("/api/shortcut", {});
+          addMessage("system", result.detail + (result.path ? " · " + result.path : ""));
+        } catch (err) {
+          addMessage("system", "Ярлык: " + err.message);
+        }
+        return;
+      }
+      if (action === "about") return aboutModal();
+      if (action === "uninstall") return uninstallModal();
+    });
+  });
+}
+
+async function syncMemory() {
+  try {
+    const data = await post("/api/memory/sync", {});
+    addMessage("system", "Каталог синхронизирован: " + data.pages + " стр." + (data.error ? " · " + data.error : ""));
+    loadPages("");
+    refreshStatus();
+  } catch (err) {
+    addMessage("system", "Синхронизация не удалась: " + err.message);
   }
 }
 
@@ -243,7 +399,7 @@ function bind() {
   const input = $("#input");
   input.addEventListener("input", () => {
     input.style.height = "auto";
-    input.style.height = Math.min(180, input.scrollHeight) + "px";
+    input.style.height = Math.min(170, input.scrollHeight) + "px";
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
@@ -263,26 +419,16 @@ function bind() {
     input.focus();
   });
   $("#btn-panel").addEventListener("click", () => $("#panel").classList.toggle("open"));
-  document.querySelectorAll(".tab").forEach((tab) => {
+  $$(".seg").forEach((tab) => {
     tab.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
-      document.querySelectorAll(".tab-body").forEach((body) => {
-        body.classList.toggle("hidden", body.dataset.body !== tab.dataset.tab);
-      });
+      $$(".seg").forEach((t) => t.classList.toggle("active", t === tab));
+      $$(".tab-body").forEach((body) => body.classList.toggle("hidden", body.dataset.body !== tab.dataset.tab));
     });
   });
   $("#search").addEventListener("input", (event) => loadPages(event.target.value));
-  $("#btn-sync").addEventListener("click", async () => {
-    try {
-      const data = await post("/api/memory/sync", {});
-      addMessage("system", "Каталог синхронизирован из облака: " + data.pages + " стр." +
-        (data.error ? " · ошибка: " + data.error : ""));
-      loadPages("");
-      refreshStatus();
-    } catch (err) {
-      addMessage("system", "Синхронизация не удалась: " + err.message);
-    }
-  });
+  $("#btn-sync").addEventListener("click", syncMemory);
+  $("#btn-brain-start").addEventListener("click", () => brainAction("start"));
+  $("#btn-brain-stop").addEventListener("click", () => brainAction("stop"));
   $("#btn-save").addEventListener("click", saveSettings);
   $("#btn-shortcut").addEventListener("click", async () => {
     try {
@@ -295,8 +441,19 @@ function bind() {
   $("#btn-quit").addEventListener("click", async () => {
     if (!confirm("Завершить агента? Память останется в каталоге и в облаке.")) return;
     await post("/api/quit", {}).catch(() => {});
-    document.body.innerHTML = '<div style="padding:40px;font:16px system-ui;color:#93a0b4">Агент завершён. Ярлык на рабочем столе запустит его снова.</div>';
+    document.body.innerHTML =
+      '<div style="display:grid;place-items:center;height:100vh;font:15px system-ui;color:#98a3ba">Агент завершён. Ярлык на рабочем столе запустит его снова.</div>';
   });
+  $("#modal-backdrop").addEventListener("click", (event) => {
+    if (event.target === $("#modal-backdrop")) closeModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeModal();
+      toggleMenu(false);
+    }
+  });
+  bindMenu();
 }
 
 async function boot() {
@@ -304,6 +461,8 @@ async function boot() {
   try {
     const data = await api("/api/bootstrap");
     state.token = data.token;
+    state.version = data.version || "";
+    state.dataDir = data.data_dir || "";
     renderStatus(data.status);
     fillSettings(data.config);
     addMessage("agent", data.greeting);

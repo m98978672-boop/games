@@ -1,82 +1,78 @@
-# Библиотекарь — установка на Windows
+# Библиотекарь — установка ИЗ ПАПКИ (для разработки).
 #
-# Запуск (правый клик → «Выполнить с помощью PowerShell» либо в консоли):
+# Обычному пользователю это не нужно: запустите один файл «Библиотекарь-Установка.bat» —
+# он сам скачает Python, движок и модель, всё настроит и поставит ярлык.
+#
+# Этот скрипт ставит уже имеющуюся папку с кодом (например, клонированную из git),
+# использует системный Python и не скачивает модель:
+#
 #   powershell -ExecutionPolicy Bypass -File tools\install.ps1
-#
-# Скрипт:
-#   1) проверяет Python 3.11+;
-#   2) копирует программу в %LOCALAPPDATA%\Programs\Librarian;
-#   3) при желании ставит необязательные пакеты (pywebview, pystray, pillow);
-#   4) создаёт ярлык «Библиотекарь» на рабочем столе.
-#
-# Ничего не пишет в C:\Windows, не трогает реестр автозапуска и не требует прав администратора.
+#   powershell -ExecutionPolicy Bypass -File tools\install.ps1 -NoShortcut -Run
 
 param(
-    [switch]$SkipExtras,
     [switch]$NoShortcut,
+    [switch]$Run,
     [string]$InstallDir = "$env:LOCALAPPDATA\Programs\Librarian"
 )
 
 $ErrorActionPreference = "Stop"
 $SourceDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 
-Write-Host "== Библиотекарь: установка ==" -ForegroundColor Cyan
+Write-Host "== Библиотекарь: установка из папки ==" -ForegroundColor Cyan
 Write-Host "Источник: $SourceDir"
 Write-Host "Назначение: $InstallDir"
 
-# ---------- 1. Python ----------
+# ---------- Python ----------
 $python = $null
 foreach ($candidate in @("python", "py")) {
     try {
         $version = & $candidate --version 2>$null
         if ($version -match "Python (\d+)\.(\d+)") {
-            $major = [int]$Matches[1]; $minor = [int]$Matches[2]
-            if ($major -eq 3 -and $minor -ge 11) { $python = $candidate; break }
+            if ([int]$Matches[1] -eq 3 -and [int]$Matches[2] -ge 11) { $python = $candidate; break }
         }
     } catch { }
 }
 if (-not $python) {
     Write-Host ""
-    Write-Host "Нужен Python 3.11 или новее." -ForegroundColor Yellow
-    Write-Host "Скачайте с https://www.python.org/downloads/windows/ и при установке"
-    Write-Host "отметьте галочку «Add python.exe to PATH», затем запустите этот скрипт снова."
+    Write-Host "Нужен Python 3.11+." -ForegroundColor Yellow
+    Write-Host "Проще всего: закройте этот скрипт и запустите «Библиотекарь-Установка.bat» —"
+    Write-Host "он скачает встроенный Python сам, без установки чего-либо в систему."
     exit 1
 }
-Write-Host "Python найден: $(& $python --version)"
+Write-Host "Python: $(& $python --version)"
 
-# ---------- 2. Копирование ----------
-$targets = @("run.py", "README.md", "core", "ui", "backend", "tools")
-New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-foreach ($item in $targets) {
+# ---------- копирование кода ----------
+$appDir = Join-Path $InstallDir "app"
+foreach ($dir in @($InstallDir, $appDir, (Join-Path $InstallDir "runtime"), (Join-Path $InstallDir "models"))) {
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+}
+foreach ($item in @("run.py", "README.md", "core", "ui", "backend")) {
     $from = Join-Path $SourceDir $item
-    if (Test-Path $from) {
-        Copy-Item -Recurse -Force $from (Join-Path $InstallDir $item)
-    }
+    if (Test-Path $from) { Copy-Item -Recurse -Force $from (Join-Path $appDir $item) }
 }
 
-# ---------- 3. Необязательные пакеты ----------
-if (-not $SkipExtras) {
-    Write-Host "Ставлю необязательные пакеты (окно WebView2 и трей)…"
-    try {
-        & $python -m pip install --quiet --disable-pip-version-check pywebview pystray pillow
-        Write-Host "Пакеты установлены." -ForegroundColor Green
-    } catch {
-        Write-Host "Не удалось поставить пакеты — окно откроется в браузере. Это не мешает работе." -ForegroundColor Yellow
-    }
-}
+$dataDir = Join-Path $env:LOCALAPPDATA "Librarian"
+New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
-# ---------- 4. Обёртка запуска ----------
+# маркер установки: без него кнопка «Удалить программу» откажется что-либо удалять
+@{
+    install_dir = $InstallDir
+    data_dir    = $dataDir
+    created     = (Get-Date).ToUniversalTime().ToString("s") + "Z"
+    setup       = "folder"
+} | ConvertTo-Json | Set-Content -Path (Join-Path $dataDir "install.json") -Encoding UTF8
+
+# ---------- запуск и ярлык ----------
 $launcher = Join-Path $InstallDir "Librarian.cmd"
 @"
 @echo off
+set LIBRARIAN_HOME=%~dp0
 cd /d "%~dp0"
-start "" pythonw run.py
+start "" $python "%~dp0app\run.py" %*
 "@ | Set-Content -Path $launcher -Encoding ASCII
 
-# ---------- 5. Ярлык ----------
 if (-not $NoShortcut) {
-    $desktop = [Environment]::GetFolderPath("Desktop")
-    $lnk = Join-Path $desktop "Библиотекарь.lnk"
+    $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Библиотекарь.lnk"
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut($lnk)
     $shortcut.TargetPath = $launcher
@@ -84,15 +80,13 @@ if (-not $NoShortcut) {
     $shortcut.Description = "Библиотекарь — личный ИИ-агент"
     $shortcut.WindowStyle = 7
     $shortcut.Save()
-    Write-Host "Ярлык на рабочем столе: $lnk" -ForegroundColor Green
+    Write-Host "Ярлык: $lnk" -ForegroundColor Green
 }
 
 Write-Host ""
-Write-Host "Готово. Двойной клик по «Библиотекарь» на рабочем столе открывает окно чата." -ForegroundColor Cyan
-Write-Host "Данные (каталог памяти, настройки, журнал): $env:LOCALAPPDATA\Librarian"
-Write-Host "Тел страниц на диске нет: память живёт в облаке."
-Write-Host ""
-Write-Host "Дальше по желанию:"
-Write-Host "  • LibreHardwareMonitor — реальные градусы CPU/GPU (порт 8085)"
-Write-Host "  • адрес облачной библиотеки и токен — вкладка «Настройки»"
-Write-Host "  • ключ модели — там же, для полноценного диалога"
+Write-Host "Готово." -ForegroundColor Cyan
+Write-Host "Мозги: если в $InstallDir\models лежит .gguf, агент подхватит его сам."
+Write-Host "Иначе — демо-разум или своя модель в настройках."
+Write-Host "Удалить всё: меню программы → «Удалить программу»."
+
+if ($Run) { Start-Process -FilePath $launcher }

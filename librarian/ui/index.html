@@ -3,76 +3,123 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="color-scheme" content="dark light" />
+<meta name="color-scheme" content="dark" />
 <title>Библиотекарь</title>
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+<div class="glow glow-a" aria-hidden="true"></div>
+<div class="glow glow-b" aria-hidden="true"></div>
+
 <div class="app" id="app">
-  <header class="topbar">
+  <header class="topbar glass">
     <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="26" height="26"><rect x="3" y="5" width="5" height="22" rx="1.6" fill="currentColor" opacity=".55"/><rect x="10" y="5" width="5" height="22" rx="1.6" fill="currentColor" opacity=".8"/><rect x="17" y="5" width="5" height="22" rx="1.6" fill="currentColor"/><path d="M24 7l4 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" opacity=".35"/></svg>
+      <div class="avatar-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H10v16H5.5A1.5 1.5 0 0 1 4 18.5v-13Z" fill="currentColor" opacity=".55"/>
+          <path d="M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14V4Z" fill="currentColor"/>
+          <path d="M11.6 2.8 12.4 5l2.2.8-2.2.8-.8 2.2-.8-2.2L8.6 5.8 10.8 5l.8-2.2Z" fill="#fff" opacity=".9"/>
+        </svg>
       </div>
-      <div>
+      <div class="brand-text">
         <h1>Библиотекарь</h1>
-        <p id="mode-line" class="muted small">подключение к локальному ядру…</p>
+        <p id="mode-line" class="muted small">подключаюсь к ядру…</p>
       </div>
     </div>
-    <div class="pills">
-      <span class="pill" id="pill-thermal" title="Температура и режим торможения">🌡 —</span>
-      <span class="pill" id="pill-memory" title="Страниц в каталоге памяти">📚 —</span>
-      <span class="pill" id="pill-model" title="Активная модель">⚙ демо-разум</span>
-      <button class="icon-btn" id="btn-panel" title="Панель памяти и настроек">☰</button>
+
+    <div class="top-right">
+      <div class="chips">
+        <span class="chip-pill" id="pill-brain" title="Локальная модель">🧠 —</span>
+        <span class="chip-pill" id="pill-thermal" title="Температура и торможение">🌡 —</span>
+        <span class="chip-pill" id="pill-memory" title="Страниц в каталоге">📚 —</span>
+      </div>
+      <button class="round-btn" id="btn-menu" aria-haspopup="menu" aria-expanded="false" title="Меню приложения">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>
+      <button class="round-btn only-mobile" id="btn-panel" title="Панель">☰</button>
+
+      <div class="menu glass hidden" id="menu" role="menu">
+        <button class="menu-item" data-action="brain" role="menuitem">
+          <span>🧠 <span id="menu-brain-label">Мозги</span></span><span class="menu-hint" id="menu-brain-hint">—</span>
+        </button>
+        <button class="menu-item" data-action="sync" role="menuitem"><span>🔄 Синхронизировать память</span></button>
+        <button class="menu-item" data-action="folder" role="menuitem"><span>📁 Папка памяти на ПК</span></button>
+        <button class="menu-item" data-action="shortcut" role="menuitem"><span>🔗 Ярлык на рабочий стол</span></button>
+        <button class="menu-item" data-action="about" role="menuitem"><span>ⓘ О программе</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item danger" data-action="uninstall" role="menuitem"><span>🗑 Удалить программу</span></button>
+      </div>
     </div>
   </header>
 
   <main class="layout">
     <section class="chat">
       <div class="messages" id="messages" aria-live="polite"></div>
-      <form class="composer" id="composer" autocomplete="off">
-        <textarea id="input" rows="1" placeholder="Спросите или скажите «запомни: …»  (Enter — отправить, Shift+Enter — новая строка)"></textarea>
-        <div class="composer-actions">
-          <button type="button" class="ghost" id="btn-remember" title="Сохранить факт страницей в облако">＋ Запомнить</button>
-          <button type="submit" class="send" id="btn-send">Отправить</button>
+
+      <form class="composer glass" id="composer" autocomplete="off">
+        <textarea id="input" rows="1" placeholder="Спросите что угодно — или «запомни: …»"></textarea>
+        <div class="composer-bar">
+          <div class="composer-left">
+            <button type="button" class="pill-btn" id="btn-remember" title="Сохранить факт страницей в облако">＋ Запомнить</button>
+            <span class="dot-sep"></span>
+            <span class="small muted" id="brain-note">мозги</span>
+          </div>
+          <button type="submit" class="send-btn" id="btn-send" title="Отправить">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3.4 20.4 21 12 3.4 3.6l.9 6.6L15 12 4.3 13.8l-.9 6.6Z"/></svg>
+          </button>
         </div>
       </form>
-      <div class="hint small muted" id="hint">
-        Память живёт в облаке: локально хранятся только заголовки и адреса страниц.
-      </div>
+      <p class="hint small muted">Память живёт в облаке: на этом ПК только каталог и адреса страниц.</p>
     </section>
 
-    <aside class="panel" id="panel" aria-label="Панель памяти">
-      <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="memory" role="tab">Память</button>
-        <button class="tab" data-tab="thermal" role="tab">Тепло</button>
-        <button class="tab" data-tab="journal" role="tab">Журнал</button>
-        <button class="tab" data-tab="settings" role="tab">Настройки</button>
-      </nav>
+    <aside class="panel glass" id="panel" aria-label="Панель">
+      <div class="segmented" role="tablist">
+        <button class="seg active" data-tab="memory" role="tab">Память</button>
+        <button class="seg" data-tab="brain" role="tab">Мозги</button>
+        <button class="seg" data-tab="thermal" role="tab">Тепло</button>
+        <button class="seg" data-tab="journal" role="tab">Журнал</button>
+        <button class="seg" data-tab="settings" role="tab">Ещё</button>
+      </div>
 
       <div class="tab-body" data-body="memory">
         <div class="row">
           <input id="search" type="search" placeholder="Поиск по каталогу…" />
-          <button class="ghost" id="btn-sync" title="Синхронизировать каталог из облака">⟳</button>
+          <button class="round-btn small" id="btn-sync" title="Синхронизировать каталог">⟳</button>
         </div>
         <ul class="pages" id="pages"></ul>
-        <div class="card muted small" id="memory-stats">—</div>
+        <div class="mini-card small muted" id="memory-stats">—</div>
+      </div>
+
+      <div class="tab-body hidden" data-body="brain">
+        <div class="mini-card">
+          <div class="row between"><span>Состояние</span><strong id="br-state">—</strong></div>
+          <div class="row between"><span>Модель</span><strong id="br-model">—</strong></div>
+          <div class="row between"><span>Размер</span><strong id="br-size">—</strong></div>
+          <div class="row between"><span>Потоков / контекст</span><strong id="br-params">—</strong></div>
+          <div class="row between"><span>Порт</span><strong id="br-port">—</strong></div>
+        </div>
+        <div class="row">
+          <button class="pill-btn" id="btn-brain-start">Разбудить</button>
+          <button class="pill-btn" id="btn-brain-stop">Усыпить</button>
+        </div>
+        <p class="small muted" id="br-hint">
+          Модель работает локально и не требует интернета. В «жару» агент сам её усыпляет.
+        </p>
       </div>
 
       <div class="tab-body hidden" data-body="thermal">
-        <div class="card">
+        <div class="mini-card">
           <div class="row between"><span>Температура</span><strong id="th-temp">—</strong></div>
           <div class="row between"><span>Цель</span><strong id="th-target">60 °C</strong></div>
           <div class="row between"><span>Режим</span><strong id="th-level">—</strong></div>
-          <div class="row between"><span>Источник датчика</span><strong id="th-source">—</strong></div>
+          <div class="row between"><span>Датчик</span><strong id="th-source">—</strong></div>
           <div class="row between"><span>Приоритет</span><strong id="th-prio">—</strong></div>
           <div class="meter"><span id="th-bar"></span></div>
           <p class="small muted" id="th-note"></p>
         </div>
         <p class="small muted">
-          Точные градусы возможны только при запущенном LibreHardwareMonitor
-          (HTTP 127.0.0.1:8085). Иначе агент работает в предельно осторожном режиме:
-          низкий приоритет, паузы, без фоновых задач.
+          Точные градусы — с LibreHardwareMonitor (127.0.0.1:8085). Без датчика агент работает
+          в предельно осторожном режиме и не обещает цифру.
         </p>
       </div>
 
@@ -90,13 +137,13 @@
         <label class="field">Токен библиотеки
           <input type="password" id="cfg-library-token" placeholder="(не задан)" />
         </label>
-        <label class="field">URL модели (OpenAI-совместимый)
-          <input type="url" id="cfg-llm" placeholder="https://api.example/v1/chat/completions" />
+        <label class="field">Своя модель (OpenAI-совместимый URL)
+          <input type="url" id="cfg-llm" placeholder="пусто = локальные мозги" />
         </label>
         <label class="field">Имя модели
-          <input type="text" id="cfg-model" placeholder="например qwen2.5-7b-instruct" />
+          <input type="text" id="cfg-model" placeholder="локальная модель" />
         </label>
-        <label class="field">Ключ модели
+        <label class="field">Ключ модели (не нужен для локальных мозгов)
           <input type="password" id="cfg-key" placeholder="(не задан)" />
         </label>
         <label class="switch"><input type="checkbox" id="cfg-write" /> Разрешить запись на диск (только в указанные папки)</label>
@@ -104,19 +151,28 @@
           <input type="text" id="cfg-roots" placeholder="D:\Работа; D:\Заметки" />
         </label>
         <div class="row">
-          <button class="send" id="btn-save">Сохранить</button>
-          <button class="ghost" id="btn-shortcut" title="Создать ярлык на рабочем столе">Ярлык на рабочий стол</button>
+          <button class="primary-btn" id="btn-save">Сохранить</button>
+          <button class="pill-btn" id="btn-shortcut">Ярлык</button>
         </div>
         <p class="small muted" id="cfg-result"></p>
         <p class="small muted">
-          Windows защищена на уровне ядра агента: чтение и запись системных каталогов,
-          реестра автозапуска и разрушительные команды отклоняются и попадают в журнал.
+          Windows защищена на уровне ядра: системные каталоги, автозапуск и разрушительные
+          команды отклоняются и попадают в журнал.
         </p>
-        <button class="danger" id="btn-quit">Завершить агента</button>
+        <button class="ghost-danger" id="btn-quit">Завершить агента</button>
       </div>
     </aside>
   </main>
 </div>
+
+<div class="modal-backdrop hidden" id="modal-backdrop">
+  <div class="modal glass" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">О программе</h2>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

@@ -99,6 +99,40 @@ class AgentServerTests(unittest.TestCase):
         code, _ = http(self.base + "/../core/config.py")
         self.assertIn(code, (400, 403, 404))
 
+    def test_brain_endpoint_reports_state(self):
+        code, data = http(self.base + "/api/brain")
+        self.assertEqual(code, 200)
+        self.assertIn("installed", data)
+        self.assertIn("running", data)
+        self.assertIn("missing", data)
+
+    def test_brain_start_without_model_is_honest(self):
+        code, data = self.post("/api/brain", {"action": "start"})
+        self.assertEqual(code, 200)
+        if not data["brain"]["installed"]:
+            self.assertFalse(data["result"]["ok"])
+            self.assertIn("не установлены", data["result"]["detail"])
+
+    def test_uninstall_requires_word(self):
+        code, data = self.post("/api/uninstall", {"confirm": "да"})
+        self.assertEqual(code, 400)
+        self.assertIn("УДАЛИТЬ", data["error"])
+
+    def test_uninstall_refuses_repository_checkout(self):
+        # тесты идут из рабочей копии репозитория — удалять её нельзя
+        code, data = self.post("/api/uninstall", {"confirm": "УДАЛИТЬ"})
+        self.assertEqual(code, 200)
+        self.assertFalse(data["ok"])
+        self.assertIn("репозитор", data["detail"])
+
+    def test_folder_and_version(self):
+        code, data = http(self.base + "/api/bootstrap")
+        self.assertTrue(data.get("version"))
+        self.assertTrue(data.get("data_dir"))
+        code, result = self.post("/api/folder", {})
+        self.assertEqual(code, 200)
+        self.assertIn("detail", result)
+
     def test_config_update_persists(self):
         code, data = self.post("/api/config", {"target_temp_c": 58, "allow_fs_write": True})
         self.assertEqual(code, 200)

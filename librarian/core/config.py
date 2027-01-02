@@ -46,6 +46,7 @@ class Config:
     llm_model: str = ""
     llm_api_key: str = ""
     llm_timeout_s: float = 45.0
+    llm_local: bool = False  # модель поднята локально (llama.cpp), без ключей
 
     # --- Разрешения ---
     allow_fs_write: bool = False  # чтение разрешено везде, кроме Windows
@@ -62,7 +63,7 @@ class Config:
         cfg = cls()
         if path.is_file():
             try:
-                raw = json.loads(path.read_text(encoding="utf-8"))
+                raw = json.loads(path.read_text(encoding="utf-8-sig"))
                 if isinstance(raw, dict):
                     known = set(asdict(cfg).keys())
                     for key, value in raw.items():
