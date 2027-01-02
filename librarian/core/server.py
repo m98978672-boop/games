@@ -91,6 +91,12 @@ class _Handler(BaseHTTPRequestHandler):
             return self._json(self.app.agent.status())
         if path == "/api/brain":
             return self._json(self.app.brain_status())
+        if path == "/api/models":
+            return self._json({
+                "models": self.app.agent.models_status(),
+                "last_model": self.app.agent.last_model,
+                "last_task": self.app.agent.last_task,
+            })
         if path.startswith("/api/page/"):
             page_id = path.rsplit("/", 1)[-1]
             try:
@@ -171,6 +177,13 @@ class _Handler(BaseHTTPRequestHandler):
                 if result.get("ok"):
                     threading.Timer(1.5, self.app.shutdown).start()
                 return self._json(result)
+            if path == "/api/models/update":
+                model_id = str(payload.pop("id", ""))
+                result = self.app.agent.update_model(model_id, payload)
+                self.app.agent.config.save(self.app.data_dir)
+                return self._json({**result, "last_model": self.app.agent.last_model})
+            if path == "/api/models/test":
+                return self._json(self.app.agent.test_model(str(payload.get("id", ""))))
             if path == "/api/folder":
                 from .desktop import open_folder
 
@@ -248,10 +261,7 @@ class AppServer:
         return (
             f"Я Библиотекарь. Память: {mode}, страниц в каталоге: {pages}. "
             f"Температура: {temp}, режим: {plan.level}. "
-            + ((" Мозги на месте: " + self.agent.llm.model + " (локально, без интернета).")
-               if self.agent.llm.configured and self.agent.config.llm_local
-               else (" Модель: " + self.agent.llm.model + "." if self.agent.llm.configured
-                     else " Мозги не установлены — работаю локальным демо-разумом."))
+            + " " + self.agent.crew_summary()
             + " Пишите «запомни: …» чтобы сохранить факт в облако, или задайте вопрос."
         )
 

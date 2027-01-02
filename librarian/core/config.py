@@ -47,6 +47,8 @@ class Config:
     llm_api_key: str = ""
     llm_timeout_s: float = 45.0
     llm_local: bool = False  # модель поднята локально (llama.cpp), без ключей
+    # бригада нейросетей: каждая под свои задачи (см. core/models.py)
+    models: list[dict] = field(default_factory=list)
 
     # --- Разрешения ---
     allow_fs_write: bool = False  # чтение разрешено везде, кроме Windows

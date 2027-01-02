@@ -11,6 +11,7 @@ from .audit import AuditLog
 from .config import Config
 from .library import RemoteLibrary
 from .llm import LLMClient, SYSTEM_PROMPT
+from .models import ModelRouter, ModelSpec, describe_task, specs_from_config, specs_to_config
 from .thermal import ThermalGovernor
 from .tools import ToolKit, ToolResult
 
@@ -39,6 +40,7 @@ class Agent:
         governor: ThermalGovernor,
         auditor: AuditLog,
         llm: LLMClient | None = None,
+        router: ModelRouter | None = None,
     ) -> None:
         self.config = config
         self.library = library
@@ -48,6 +50,10 @@ class Agent:
         self.llm = llm or LLMClient(config.llm_url, config.llm_model, config.llm_api_key, config.llm_timeout_s)
         self.history: list[dict] = []
         self.brain = None  # подключается в app.build_context, если стоят местные мозги
+        # бригада моделей: локальные + облачные, с выбором под задачу и тепловой режим
+        self.router = router or ModelRouter(specs_from_config(config), governor=governor, auditor=auditor)
+        self.last_task = ""
+        self.last_model = ""
 
     # ---------- статус ----------
 
@@ -64,6 +70,9 @@ class Agent:
                 "local": bool(self.config.llm_local),
             },
             "brain": self.brain.status() if self.brain is not None else {"installed": False},
+            "models": self.router.status(),
+            "last_task": self.last_task,
+            "last_model": self.last_model,
             "config": {
                 "target_temp_c": self.config.target_temp_c,
                 "allow_fs_write": self.config.allow_fs_write,
@@ -93,25 +102,50 @@ class Agent:
             return self._reply(note, started, [], thermal=plan.to_dict())
 
         tool_calls: list[dict] = []
-        if self.llm.configured and self.brain is not None and self.llm.url.startswith(
-                self.brain.chat_url.split("/v1/")[0]):
-            launch = self.brain.ensure(plan)
-            tool_calls.append({"tool": "brain.start", "ok": bool(launch.get("ok")), "args": {"detail": launch.get("detail", "")}})
-            if not launch.get("ok"):
-                self.auditor.record("brain", launch.get("detail", ""), allowed=False)
-                note = (
-                    f"Мозги не поднялись: {launch.get('detail', '')}.\n"
-                    "Проверьте, что папки runtime и models на месте (кнопка «Мозги» в меню)."
-                )
-                return self._reply(note, started, tool_calls, thermal=plan.to_dict())
+        task = self.router.classify(text)
+        chain = self.router.chain(task, plan, text)
+        self.last_task = task
 
-        if self.llm.configured:
+        answer = None
+        errors: list[str] = []
+        for spec in chain:
+            if spec.provider == "demo":
+                answer = self._demo_turn(text, tool_calls)
+                self.last_model = "демо-разум"
+                tool_calls.append({"tool": "model:demo", "ok": True, "args": {"task": describe_task(task)}})
+                break
+            if spec.provider == "local" and self.brain is not None:
+                launch = self.brain.ensure(plan)
+                if not launch.get("ok"):
+                    errors.append(f"{spec.title}: {launch.get('detail', '')}")
+                    self.auditor.record("brain", launch.get("detail", ""), allowed=False)
+                    tool_calls.append({"tool": "brain.start", "ok": False, "args": {"detail": launch.get("detail", "")}})
+                    continue
+                tool_calls.append({"tool": "brain.start", "ok": True, "args": {"detail": "модель проснулась"}})
+            client = self.router.client_for(spec)
+            if not client.configured:
+                errors.append(f"{spec.title}: не настроена")
+                continue
             try:
-                answer = self._llm_turn(text, tool_calls, plan.token_budget)
+                started_model = time.time()
+                answer = self._llm_turn(text, tool_calls, plan.token_budget, client, spec)
+                ms = int((time.time() - started_model) * 1000)
+                self.router.mark_used(spec.id, ms)
+                self.last_model = spec.title
+                tool_calls.append({"tool": "model:" + spec.id, "ok": True, "args": {"task": describe_task(task), "ms": ms}})
+                break
             except Exception as exc:
-                answer = f"Модель подвела ({exc}). Отвечаю локально.\n\n" + self._demo_turn(text, tool_calls)
-        else:
-            answer = self._demo_turn(text, tool_calls)
+                self.router.mark_used(spec.id, 0, str(exc))
+                errors.append(f"{spec.title}: {exc}")
+                self.auditor.record("model", f"{spec.id}: {exc}", allowed=False)
+                answer = None
+                continue
+
+        if answer is None:
+            hint = "; ".join(errors[:3])
+            answer = ("Все модели недоступны" + (f" ({hint})" if hint else "") +
+                      ".\nОтвечаю локальным демо-разумом.\n\n" + self._demo_turn(text, tool_calls))
+            self.last_model = "демо-разум"
 
         self.history.append({"role": "user", "content": text})
         self.history.append({"role": "assistant", "content": answer})
@@ -128,10 +162,56 @@ class Agent:
             "status": {
                 "pages": len(self.library.pages),
                 "library_error": self.library.last_error,
-                "model": self.llm.model or "демо-разум",
+                "model": self.last_model or self.llm.model or "демо-разум",
+                "task": self.last_task,
                 "brain_running": bool(self.brain and self.brain.running),
             },
         }
+
+    # ---------- бригада моделей ----------
+
+    def crew_summary(self) -> str:
+        """Короткая строка «кто в бригаде»: локальные мозги, облако, демо."""
+        rows = self.router.status()
+        local = [m for m in rows if m["provider"] == "local" and m["ready"]]
+        cloud = [m for m in rows if m["provider"] == "cloud" and m["ready"]]
+        parts = []
+        if local:
+            parts.append("локально: " + (self.brain.model_name if self.brain else local[0].get("local_model", "модель")))
+        if cloud:
+            parts.append("облако: " + ", ".join(m["title"] for m in cloud))
+        if not parts:
+            return ("Мозги не установлены — работаю демо-разумом. "
+                    "Вкладка «Модели» покажет, что подключить.")
+        return "Бригада: " + " · ".join(parts) + (" · плюс демо-разум" if any(m["provider"] == "demo" for m in rows) else "")
+
+    def models_status(self) -> list[dict]:
+        return self.router.status()
+
+    def update_model(self, model_id: str, patch: dict) -> dict:
+        spec = self.router.get(model_id)
+        if spec is None:
+            return {"ok": False, "detail": "нет такой модели"}
+        for key in ("enabled", "url", "model", "tier", "max_tokens", "tasks", "title"):
+            if key not in patch:
+                continue
+            if key == "tasks":
+                spec.tasks = [t for t in (patch["tasks"] or []) if isinstance(t, str)]
+            else:
+                setattr(spec, key, patch[key])
+        # секрет меняем только если пришёл непустой
+        if patch.get("api_key"):
+            spec.api_key = str(patch["api_key"]).strip()
+        self.config.models = specs_to_config(self.router.specs)
+        self.router._clients.pop(model_id, None)
+        self.auditor.record("model", f"настройки модели {model_id} обновлены")
+        return {"ok": True, "detail": "сохранено", "models": self.router.status()}
+
+    def test_model(self, model_id: str) -> dict:
+        result = self.router.test(model_id)
+        self.auditor.record("model", f"проверка {model_id}: {result.get('detail', '')}",
+                            allowed=bool(result.get("ok")))
+        return result
 
     # ---------- режим модели ----------
 
@@ -156,7 +236,10 @@ class Agent:
             tool_calls.append({"tool": "library.read", "ok": False, "error": str(exc), "args": {"id": best.id}})
         return "\n".join(lines), tool_calls
 
-    def _llm_turn(self, text: str, tool_calls: list[dict], token_budget: int) -> str:
+    def _llm_turn(self, text: str, tool_calls: list[dict], token_budget: int,
+                  client: LLMClient | None = None, spec: ModelSpec | None = None) -> str:
+        client = client or self.llm
+        spec = spec or ModelSpec(id="default", title="модель")
         context, used = self._context_for(text)
         tool_calls.extend(used)
         tools_line = ", ".join(f"{t['name']} ({t['about']})" for t in self.toolkit.describe())
@@ -168,7 +251,8 @@ class Agent:
         messages.extend(self.history[-MAX_HISTORY:])
         messages.append({"role": "user", "content": text})
 
-        reply = self.llm.decide(messages, max_tokens=max(256, min(token_budget, 1200)))
+        cap = min(spec.max_tokens or 800, max(256, min(token_budget, 1600)))
+        reply = client.decide(messages, max_tokens=cap)
         if not reply.ok:
             raise RuntimeError(reply.error)
         if reply.tool:
@@ -178,7 +262,7 @@ class Agent:
                 "role": "system",
                 "content": "Результат инструмента:\n" + json.dumps(result.to_dict(), ensure_ascii=False)[:6000],
             })
-            follow = self.llm.decide(messages, max_tokens=max(256, min(token_budget, 1200)))
+            follow = client.decide(messages, max_tokens=cap)
             if follow.ok and follow.text:
                 return follow.text
             if follow.ok and follow.tool:

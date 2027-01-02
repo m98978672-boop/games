@@ -124,6 +124,13 @@ class UiSmokeTests(unittest.TestCase):
             self.assertIn(anchor, self.html)
         self.assertIn("/api/brain", self.js)
 
+    def test_models_tab_and_cloud_chip(self):
+        for anchor in ('data-tab="models"', 'id="models-list"', 'id="pill-cloud"', 'data-action="models"'):
+            self.assertIn(anchor, self.html)
+        self.assertIn("/api/models/update", self.js)
+        self.assertIn("/api/models/test", self.js)
+        self.assertIn(".model-card", self.css)
+
     def test_2023_style_tokens(self):
         self.assertIn("backdrop-filter", self.css)
         self.assertIn("--radius-lg: 24px", self.css)

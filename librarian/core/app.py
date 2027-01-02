@@ -25,6 +25,7 @@ from .desktop import (
 )
 from .library import DemoLibraryBackend, HttpLibraryBackend, RemoteLibrary
 from .llm import LLMClient
+from .models import ModelRouter, specs_from_config, specs_to_config
 from .sandbox import PermissionGuard
 from .server import AppServer
 from .thermal import (
@@ -163,10 +164,20 @@ def build_context(data_dir: Path | None = None, host: str = "127.0.0.1", port: i
     # локальные ли мозги — считаем по факту, а не по сохранённому флагу
     config.llm_local = bool(brain.available and config.llm_url == brain.chat_url)
 
+    # Бригада моделей: локальные + облачные, каждая под свои задачи.
+    specs = specs_from_config(config)
+    for spec in specs:
+        if spec.provider == "local" and brain.model_name:
+            spec.model = brain.model_name
+    router = ModelRouter(specs, brain=brain, governor=governor, auditor=auditor)
+    if not config.models:
+        config.models = specs_to_config(specs)
+        config.save(data_dir)
+
     guard = PermissionGuard(config.allow_fs_write, config.allowed_write_roots)
     toolkit = ToolKit(guard, auditor, governor)
     llm = LLMClient(config.llm_url, config.llm_model, config.llm_api_key, config.llm_timeout_s)
-    agent = Agent(config, library, toolkit, governor, auditor, llm)
+    agent = Agent(config, library, toolkit, governor, auditor, llm, router=router)
     agent.brain = brain
 
     try:
@@ -213,6 +224,8 @@ def run(headless: bool = False, open_window: bool = True, tray: bool = False,
               f"порт {brain.port}, ставится только по требованию")
     else:
         print("Мозги не установлены:", "; ".join(brain.missing()))
+    ready = [m["title"] for m in ctx.agent.router.status() if m["ready"]]
+    print("Бригада моделей:", ", ".join(ready) if ready else "только демо-разум")
 
     if ctx.config.auto_shortcut and sys.platform == "win32":
         created = ctx.server.create_shortcut()

@@ -30,6 +30,7 @@
     <div class="top-right">
       <div class="chips">
         <span class="chip-pill" id="pill-brain" title="Локальная модель">🧠 —</span>
+        <span class="chip-pill" id="pill-cloud" title="Облачные модели">☁ —</span>
         <span class="chip-pill" id="pill-thermal" title="Температура и торможение">🌡 —</span>
         <span class="chip-pill" id="pill-memory" title="Страниц в каталоге">📚 —</span>
       </div>
@@ -42,6 +43,7 @@
         <button class="menu-item" data-action="brain" role="menuitem">
           <span>🧠 <span id="menu-brain-label">Мозги</span></span><span class="menu-hint" id="menu-brain-hint">—</span>
         </button>
+        <button class="menu-item" data-action="models" role="menuitem"><span>🧩 Модели и задачи</span></button>
         <button class="menu-item" data-action="sync" role="menuitem"><span>🔄 Синхронизировать память</span></button>
         <button class="menu-item" data-action="folder" role="menuitem"><span>📁 Папка памяти на ПК</span></button>
         <button class="menu-item" data-action="shortcut" role="menuitem"><span>🔗 Ярлык на рабочий стол</span></button>
@@ -76,6 +78,7 @@
       <div class="segmented" role="tablist">
         <button class="seg active" data-tab="memory" role="tab">Память</button>
         <button class="seg" data-tab="brain" role="tab">Мозги</button>
+        <button class="seg" data-tab="models" role="tab">Модели</button>
         <button class="seg" data-tab="thermal" role="tab">Тепло</button>
         <button class="seg" data-tab="journal" role="tab">Журнал</button>
         <button class="seg" data-tab="settings" role="tab">Ещё</button>
@@ -104,6 +107,17 @@
         </div>
         <p class="small muted" id="br-hint">
           Модель работает локально и не требует интернета. В «жару» агент сам её усыпляет.
+        </p>
+      </div>
+
+      <div class="tab-body hidden" data-body="models">
+        <div class="mini-card small muted" id="models-summary">
+          Бригада моделей: локальные под быстрые задачи, облачные — под долгие.
+        </div>
+        <div id="models-list" class="model-list"></div>
+        <p class="small muted">
+          Локальные модели работают без интернета и без денег. Облачные — только с вашим
+          ключом; в «жару» тяжёлые задачи уходят в облако, чтобы не греть процессор.
         </p>
       </div>
 

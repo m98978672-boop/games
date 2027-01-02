@@ -1,7 +1,7 @@
 /* Библиотекарь — тонкий клиент локального ядра. Без внешних библиотек и CDN. */
 "use strict";
 
-const state = { token: "", status: null, busy: false, pages: [], version: "", dataDir: "" };
+const state = { token: "", status: null, busy: false, pages: [], version: "", dataDir: "", models: [] };
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
@@ -50,6 +50,8 @@ function addMessage(role, text, extra = {}) {
   if (extra.thermal && extra.thermal.temp_c !== null && extra.thermal.temp_c !== undefined) {
     meta.appendChild(el("span", "tag", "🌡 " + extra.thermal.temp_c + " °C"));
   }
+  if (extra.model) meta.appendChild(el("span", "tag", "🧩 " + extra.model));
+  if (extra.task) meta.appendChild(el("span", "tag", extra.task));
   if (extra.ms) meta.appendChild(el("span", "tag", (extra.ms / 1000).toFixed(1) + " с"));
   if (meta.childNodes.length) content.appendChild(meta);
 
@@ -95,6 +97,14 @@ function renderStatus(status) {
   pill.textContent = "🌡 " + tempText;
   pill.className = "chip-pill " + (hasTemp ? (t.level || "") : "warm");
 
+  const models = status.models || state.models || [];
+  state.models = models;
+  const cloudReady = models.filter((m) => m.provider === "cloud" && m.ready).length;
+  const cloudPill = $("#pill-cloud");
+  cloudPill.textContent = "☁ " + (cloudReady || "выкл");
+  cloudPill.className = "chip-pill " + (cloudReady ? "ok" : "");
+  renderModels(models);
+
   const mem = $("#pill-memory");
   mem.textContent = "📚 " + (lib.pages_in_catalog ?? 0);
   mem.className = "chip-pill ok";
@@ -139,6 +149,114 @@ function renderStatus(status) {
     (lib.last_error ? " · ошибка: " + lib.last_error : "");
 
   renderJournal(status.recent_audit || []);
+}
+
+const TASK_RU = {
+  chat: "диалог",
+  code: "код",
+  reasoning: "рассуждения",
+  vision: "картинки",
+  memory: "память",
+};
+const TIER_RU = { fast: "быстрая", balanced: "средняя", deep: "глубокая" };
+
+function renderModels(models) {
+  const list = $("#models-list");
+  if (!list) return;
+  list.innerHTML = "";
+  if (!models.length) {
+    list.appendChild(el("div", "small muted", "Список моделей пуст."));
+    return;
+  }
+
+  const readyCount = models.filter((m) => m.ready).length;
+  $("#models-summary").textContent =
+    "Готовы: " + readyCount + " из " + models.length +
+    " · последняя задача: " + (state.status?.last_task || "—") +
+    " · ответила: " + (state.status?.last_model || "—");
+
+  models.forEach((model) => {
+    const card = el("div", "model-card " + (model.ready ? "ready" : "off"));
+    const head = el("div", "model-head");
+    const textWrap = el("div");
+    textWrap.appendChild(el("div", "model-title", model.title));
+    textWrap.appendChild(el("div", "model-sub", (model.model || model.local_model || "—") + " · " + TIER_RU[model.tier]));
+    head.appendChild(textWrap);
+    const badge = el("span", "badge " + (model.provider || ""), model.provider === "local" ? "локально" : model.provider === "cloud" ? "облако" : "демо");
+    head.appendChild(badge);
+    card.appendChild(head);
+
+    const tasks = el("div", "task-chips");
+    (model.tasks || []).forEach((task) => tasks.appendChild(el("span", "task-chip", TASK_RU[task] || task)));
+    if (model.last_ms) tasks.appendChild(el("span", "task-chip", model.last_ms + " мс"));
+    card.appendChild(tasks);
+
+    const stateLine = el("div", "model-state " + (model.ready ? "ok" : ""), model.state + (model.last_error ? " · " + model.last_error : ""));
+    card.appendChild(stateLine);
+
+    if (model.provider === "cloud") {
+      const fields = el("div", "model-fields");
+      const url = document.createElement("input");
+      url.placeholder = "URL: https://…/v1/chat/completions";
+      url.value = model.url || "";
+      const name = document.createElement("input");
+      name.placeholder = "имя модели, например deepseek-chat";
+      name.value = model.model || "";
+      const key = document.createElement("input");
+      key.type = "password";
+      key.placeholder = model.api_key_set ? "ключ сохранён (введите новый, чтобы заменить)" : "ключ API";
+      fields.append(url, name, key);
+      card.appendChild(fields);
+
+      const actions = el("div", "model-actions");
+      actions.appendChild(button(model.enabled ? "Выключить" : "Включить", "pill-btn", () => updateModel(model.id, { enabled: !model.enabled })));
+      actions.appendChild(button("Сохранить", "pill-btn", () => updateModel(model.id, {
+        url: url.value.trim(),
+        model: name.value.trim(),
+        api_key: key.value.trim(),
+      })));
+      actions.appendChild(button("Проверить", "pill-btn", () => testModel(model.id)));
+      card.appendChild(actions);
+    } else {
+      const actions = el("div", "model-actions");
+      actions.appendChild(button("Проверить", "pill-btn", () => testModel(model.id)));
+      if (model.provider === "local") {
+        actions.appendChild(button("Разбудить", "pill-btn", () => brainAction("start")));
+        actions.appendChild(button("Усыпить", "pill-btn", () => brainAction("stop")));
+      }
+      if (model.provider !== "demo") {
+        actions.appendChild(button(model.enabled ? "Выключить" : "Включить", "pill-btn", () => updateModel(model.id, { enabled: !model.enabled })));
+      }
+      card.appendChild(actions);
+    }
+
+    list.appendChild(card);
+  });
+}
+
+async function updateModel(modelId, patch) {
+  try {
+    const data = await post("/api/models/update", { id: modelId, ...patch });
+    if (!data.ok) {
+      addMessage("system", "Модель: " + data.detail);
+      return;
+    }
+    state.models = data.models || [];
+    renderStatus(await api("/api/status"));
+  } catch (err) {
+    addMessage("system", "Модель: " + err.message);
+  }
+}
+
+async function testModel(modelId) {
+  addMessage("system", "Проверяю модель " + modelId + "…");
+  try {
+    const data = await post("/api/models/test", { id: modelId });
+    addMessage("system", (data.ok ? "Готово: " : "Не вышло: ") + (data.detail || "") + (data.ms ? " (" + data.ms + " мс)" : ""));
+    renderStatus(await api("/api/status"));
+  } catch (err) {
+    addMessage("system", "Проверка не удалась: " + err.message);
+  }
 }
 
 function renderJournal(rows) {
@@ -212,7 +330,13 @@ async function send(message) {
   try {
     const reply = await post("/api/chat", { message });
     typing.remove();
-    addMessage("agent", reply.text, { toolCalls: reply.tool_calls, thermal: reply.thermal, ms: reply.ms });
+    addMessage("agent", reply.text, {
+      toolCalls: reply.tool_calls,
+      thermal: reply.thermal,
+      ms: reply.ms,
+      model: reply.status && reply.status.model,
+      task: reply.status && reply.status.task,
+    });
     refreshStatus();
     loadPages($("#search").value);
   } catch (err) {
@@ -357,6 +481,12 @@ function bindMenu() {
       const action = item.dataset.action;
       toggleMenu(false);
       if (action === "brain") return brainAction((state.status && state.status.brain && state.status.brain.running) ? "stop" : "start");
+      if (action === "models") {
+        const tab = document.querySelector('.seg[data-tab="models"]');
+        if (tab) tab.click();
+        $("#panel").classList.add("open");
+        return;
+      }
       if (action === "sync") return syncMemory();
       if (action === "folder") {
         try {

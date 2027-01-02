@@ -113,6 +113,53 @@ class AgentServerTests(unittest.TestCase):
             self.assertFalse(data["result"]["ok"])
             self.assertIn("не установлены", data["result"]["detail"])
 
+    def test_models_endpoint_lists_crew(self):
+        code, data = http(self.base + "/api/models")
+        self.assertEqual(code, 200)
+        ids = [m["id"] for m in data["models"]]
+        self.assertIn("local", ids)
+        self.assertIn("demo", ids)
+        self.assertIn("cloud-deep", ids)
+        local = next(m for m in data["models"] if m["id"] == "local")
+        self.assertFalse(local["ready"])  # в тестах модели не установлены
+        self.assertIn("state", local)
+
+    def test_models_update_persists_to_config(self):
+        code, data = self.post("/api/models/update", {
+            "id": "cloud-deep",
+            "enabled": True,
+            "url": "https://api.example/v1/chat/completions",
+            "model": "big-model",
+            "api_key": "test-key-123",
+        })
+        self.assertEqual(code, 200)
+        self.assertTrue(data["ok"])
+        saved = json.loads((Path(self.tmp.name) / "config.json").read_text(encoding="utf-8-sig"))
+        entry = next(m for m in saved["models"] if m["id"] == "cloud-deep")
+        self.assertTrue(entry["enabled"])
+        self.assertEqual(entry["model"], "big-model")
+        code, models = http(self.base + "/api/models")
+        cloud = next(m for m in models["models"] if m["id"] == "cloud-deep")
+        self.assertTrue(cloud["ready"])
+        self.assertTrue(cloud["api_key_set"])
+        self.assertNotIn("test-key-123", json.dumps(models))
+
+    def test_model_test_endpoint(self):
+        code, data = self.post("/api/models/test", {"id": "demo"})
+        self.assertEqual(code, 200)
+        self.assertTrue(data["ok"])
+        code, missing = self.post("/api/models/test", {"id": "нет-такой"})
+        self.assertFalse(missing["ok"])
+
+    def test_chat_records_which_model_answered(self):
+        code, data = self.post("/api/chat", {"message": "объясни подробно, почему небо синее"})
+        self.assertEqual(code, 200)
+        self.assertIn("task", data["status"])
+        self.assertIn("model", data["status"])
+        code, status = http(self.base + "/api/status")
+        self.assertIn("models", status)
+        self.assertTrue(status["last_model"])
+
     def test_uninstall_requires_word(self):
         code, data = self.post("/api/uninstall", {"confirm": "да"})
         self.assertEqual(code, 400)
