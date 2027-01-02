@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "updatedAt": "2027-01-02T05:50:44.412Z",
+  "updatedAt": "2027-01-02T13:27:53.024Z",
   "autoPost": {
     "enabled": true,
     "intervalHours": 6,
-    "lastRunAt": "2027-01-02T05:50:44.412Z",
+    "lastRunAt": "2027-01-02T13:27:53.024Z",
     "sourcesCount": 11,
     "verifiedArticlesCount": 19,
     "commentSyncTools": [
@@ -19,7 +19,7 @@
     ],
     "mode": "verified-editorial+auto-rss",
     "workflow": ".github/workflows/auto-news.yml",
-    "totalRuns": 96,
+    "totalRuns": 97,
     "lastSourcesReachable": 11,
     "categoriesCount": 6,
     "backlog": {
@@ -2526,6 +2526,1098 @@
       "imageCredit": "Games News · локальная обложка"
     },
     {
+      "id": "auto-lenta-top-46bb35332e",
+      "code": "W-410",
+      "category": "world",
+      "title": "Россиянам назвали стоимость помощи от новогоднего похмелья",
+      "summary": "Россиянам назвали стоимость помощи от новогоднего похмелья",
+      "body": [
+        "Россиянам назвали стоимость помощи от новогоднего похмелья. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Экономика"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/02/rossiyanam-nazvali-stoimost-pomoschi-ot-novogodnego-pohmelya/",
+      "publishedAt": "2027-01-02T13:19:32.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/02/rossiyanam-nazvali-stoimost-pomoschi-ot-novogodnego-pohmelya/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-410.svg",
+      "imageCaption": "Обложка рубрики: Россиянам назвали стоимость помощи от новогоднего похмелья",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-a5280a9597",
+      "code": "W-411",
+      "category": "world",
+      "title": "«Галатасарай» предложил 25 миллионов евро за футболиста ЦСКА",
+      "summary": "«Галатасарай» предложил 25 миллионов евро за футболиста ЦСКА",
+      "body": [
+        "«Галатасарай» предложил 25 миллионов евро за футболиста ЦСКА. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Спорт"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/02/galatasaray-predlozhil-25-millionov-evro-za-futbolista-tsska/",
+      "publishedAt": "2027-01-02T13:17:44.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/02/galatasaray-predlozhil-25-millionov-evro-za-futbolista-tsska/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-411.svg",
+      "imageCaption": "Обложка рубрики: «Галатасарай» предложил 25 миллионов евро за футболиста ЦСКА",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-1b5292ddfd",
+      "code": "W-412",
+      "category": "world",
+      "title": "В России высказались о влиянии ударов США по Ирану на конфликт на Украине",
+      "summary": "В России высказались о влиянии ударов США по Ирану на конфликт на Украине",
+      "body": [
+        "В России высказались о влиянии ударов США по Ирану на конфликт на Украине. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Россия"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/02/v-rossii-vyskazalis-o-vliyanii-udarov-ssha-po-iranu-na-konflikt-na-ukraine/",
+      "publishedAt": "2027-01-02T13:11:19.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/02/v-rossii-vyskazalis-o-vliyanii-udarov-ssha-po-iranu-na-konflikt-na-ukraine/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-412.svg",
+      "imageCaption": "Обложка рубрики: В России высказались о влиянии ударов США по Ирану на конфликт на Укра",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-f75d64567e",
+      "code": "T-431",
+      "category": "tech",
+      "title": "Полезная коробочка для гитариста — активный DI box с дилеем и стереоревербератором",
+      "summary": "Привет, Хабр! Разнообразных эффектов задержки и реверберации в электрогитарном мире полно, как и преобразователей высокоомного аудиосигнала в помехозащищённый балансный низкоомный для высококачественной обработки звуково",
+      "body": [
+        "Привет, Хабр! Разнообразных эффектов задержки и реверберации в электрогитарном мире полно, как и преобразователей высокоомного аудиосигнала в помехозащищённый балансный низкоомный для высококачественной обработки звуковой картой или подключения к микшерному пульту при выступлении на сцене.",
+        "Но чтобы одно устройство сочетало все эти функции — такое я вижу впервые. Конечно, есть цифровые процессоры «всё в одном», но моё сердце принадлежит традиционным аналоговым педалбордам, прошедшим проверку временем и позволяющим осознанно «лепить» звучание реальными электрическими цепями, а не их виртуальными моделями.",
+        "На Новый 2027 год мне подарили DI Verb — маленький приборчик в формате педали стандартного размера, предоставляющий гитаристу самое необходимое — эхо, объёмное звучание, балансный выход и стереовыход на наушники."
+      ],
+      "tags": [
+        "казахстан",
+        "гитарные эффекты",
+        "гитарные примочки",
+        "гитарное оборудование"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/ruvds/articles/1098784/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1098784",
+      "publishedAt": "2027-01-02T13:01:09.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/ruvds/articles/1098784/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1098784"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-431.svg",
+      "imageCaption": "Обложка рубрики: Полезная коробочка для гитариста — активный DI box с дилеем и стереоре",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-5660e276a5",
+      "code": "T-432",
+      "category": "tech",
+      "title": "Надуманный страх с отупения",
+      "summary": "На фоне происходящих в мире изменений из-за прихода ИИ у людей появился страх, что мы все останемся без работы и ОТУПЕЕМ.",
+      "body": [
+        "На фоне происходящих в мире изменений из-за прихода ИИ у людей появился страх, что мы все останемся без работы и ОТУПЕЕМ.",
+        "Предлагаю посмотреть на проблему так, что заглянем в прошлое. Проблема утраты умений и навыков сопровождала, сопровождает и будет сопровождать человечество всегда, а текущее поколение имеет тенденцию полагать, что следующее поколение потеряно. Но это же поколение забывает, что оно в своё время тоже было потерянным для предыдущего.",
+        "Называть потерю некоторых умений и навыков отуплением я бы не знал, потому что … в итоге можно выйти на самих себя.",
+        "В пещерные времена человек не мог выжить без умения выживать в пещере и определять следы животных. Чуть позднее нельзя было нормально жить, не умея вспахивать землю или ориентироваться на местности."
+      ],
+      "tags": [
+        "ии",
+        "будущее человечества"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1127610/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127610",
+      "publishedAt": "2027-01-02T12:59:49.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1127610/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127610"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-432.svg",
+      "imageCaption": "Обложка рубрики: Надуманный страх с отупения",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-64640e305f",
+      "code": "T-433",
+      "category": "tech",
+      "title": "Что такое патентоспособность? Объясняем",
+      "summary": "Патентоспособность — это несколько критериев, свойств технического характера, которым должен соответствовать представленный к регистрации в Роспатенте объект: изобретение, промышленный образец или полезная модель.",
+      "body": [
+        "Патентоспособность — это несколько критериев, свойств технического характера, которым должен соответствовать представленный к регистрации в Роспатенте объект: изобретение, промышленный образец или полезная модель.",
+        "Необходимо учитывать, что для каждой из перечисленных выше разработок Гражданский кодекс РФ определяет «свою» патентоспособность."
+      ],
+      "tags": [
+        "патентование",
+        "патентование изобретений",
+        "патентование идеи",
+        "патентование молекул"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/companies/onlinepatent/articles/1127608/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127608",
+      "publishedAt": "2027-01-02T12:50:16.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/companies/onlinepatent/articles/1127608/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127608"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-433.svg",
+      "imageCaption": "Обложка рубрики: Что такое патентоспособность? Объясняем",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-lenta-top-ab1997e16e",
+      "code": "W-409",
+      "category": "world",
+      "title": "Израиль настаивает на гибели верховного лидера Ирана, Тегеран это отрицает. Нанесен масштабный ответный удар по целям США",
+      "summary": "Израиль настаивает на гибели верховного лидера Ирана, Тегеран это отрицает. Нанесен масштабный ответный удар по целям США",
+      "body": [
+        "Израиль настаивает на гибели верховного лидера Ирана, Тегеран это отрицает. Нанесен масштабный ответный удар по целям США. Подробности доступны в первоисточнике «Лента · Главное»."
+      ],
+      "tags": [
+        "Мир"
+      ],
+      "sourceName": "Лента · Главное",
+      "sourceUrl": "https://lenta.ru/news/2027/01/02/long-izrail-nastaivaet-na-gibeli-verhovnogo-lidera-irana-tegeran-eto-otritsaet-nanesen-masshtabnyy-otvetnyy-udar-po-tselyam-ssha/",
+      "publishedAt": "2027-01-02T12:41:00.000Z",
+      "readMin": 1,
+      "icon": "🌍",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Лента · Главное)",
+          "url": "https://lenta.ru/news/2027/01/02/long-izrail-nastaivaet-na-gibeli-verhovnogo-lidera-irana-tegeran-eto-otritsaet-nanesen-masshtabnyy-otvetnyy-udar-po-tselyam-ssha/"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-409.svg",
+      "imageCaption": "Обложка рубрики: Израиль настаивает на гибели верховного лидера Ирана, Тегеран это отри",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-habr-news-b5bc41ddca",
+      "code": "T-434",
+      "category": "tech",
+      "title": "Разработчик потратил 1,7 млрд токенов на создание градостроительного симулятора весом всего 12 МБ",
+      "summary": "Пользователь Reddit под ником terpbot решил проверить, насколько сложную игру можно создать с помощью Claude Code и модели Opus 5.6. Первую рабочую версию градостроительного симулятора Q4 City он собрал за 5–6 часов.",
+      "body": [
+        "Пользователь Reddit под ником terpbot решил проверить, насколько сложную игру можно создать с помощью Claude Code и модели Opus 5.6. Первую рабочую версию градостроительного симулятора Q4 City он собрал за 5–6 часов.",
+        "В игре можно прокладывать дороги, застраивать районы, развивать инфраструктуру и управлять городом.",
+        "Любопытно, что сама игра занимает всего 1,8 МБ. Ещё около 10 МБ приходится на музыку, созданную в ElevenLabs. Практически все текстуры и трёхмерные модели генерируются программно прямо на компьютере игрока. Файлы сохранений весят 10–15 КБ, а рекламный ролик оказался тяжелее самой игры.",
+        "На разработку, включая эксперименты с переносом игры на Unity, ушло около 1,7 млрд токенов."
+      ],
+      "tags": [
+        "игры",
+        "ии"
+      ],
+      "sourceName": "Хабр Новости",
+      "sourceUrl": "https://habr.com/ru/articles/1127606/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127606",
+      "publishedAt": "2027-01-02T12:38:29.000Z",
+      "readMin": 1,
+      "icon": "🤖",
+      "accent": "violet",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Новости)",
+          "url": "https://habr.com/ru/articles/1127606/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127606"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-434.svg",
+      "imageCaption": "Обложка рубрики: Разработчик потратил 1,7 млрд токенов на создание градостроительного с",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-bbc-world-ac93f93846",
+      "code": "W-413",
+      "category": "world",
+      "title": "What we know about US and Israel's latest strikes on Iran",
+      "summary": "US says it dropped the 'Mother of All Bombs' on Iran, reported to be their most powerful non-nuclear munition.",
+      "body": [
+        "US says it dropped the 'Mother of All Bombs' on Iran, reported to be their most powerful non-nuclear munition."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/articles/ck9ddqxx042do?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2027-01-02T12:31:31.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/articles/ck9ddqxx042do?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-413.svg",
+      "imageCaption": "Обложка рубрики: What we know about US and Israel's latest strikes on Iran",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-99039404a0",
+      "code": "C-267",
+      "category": "security",
+      "title": "Alby Confirms Bitcoin Theft From Cloud Wallets, Tells Linked Self-Hosted Hubs to Shut Down",
+      "summary": "Attackers have broken into the systems of Alby, the company behind the self-custodial Alby Hub bitcoin Lightning wallet, and \"funds have been drained\" from some customers of its Alby Cloud hosting service, it said today.",
+      "body": [
+        "Attackers have broken into the systems of Alby, the company behind the self-custodial Alby Hub bitcoin Lightning wallet, and \"funds have been drained\" from some customers of its Alby Cloud hosting service, it said today.",
+        "As a precaution, it also urged anyone who runs Alby Hub on their own hardware and has a linked Alby account to shut down the wallet for now. The company took its own services"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2027/01/alby-confirms-bitcoin-theft-from-cloud.html",
+      "publishedAt": "2027-01-02T12:30:52.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2027/01/alby-confirms-bitcoin-theft-from-cloud.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-267.svg",
+      "imageCaption": "Обложка рубрики: Alby Confirms Bitcoin Theft From Cloud Wallets, Tells Linked Self-Host",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-4185784485",
+      "code": "C-268",
+      "category": "security",
+      "title": "Hackers Harvest 23,900+ WhatsApp Business Tokens to Text Customers as Real Businesses",
+      "summary": "Attackers could send WhatsApp messages from the real numbers of banks, stores, and government agencies, using credentials collected in an ongoing campaign against the providers that send messages for businesses, cybersec",
+      "body": [
+        "Attackers could send WhatsApp messages from the real numbers of banks, stores, and government agencies, using credentials collected in an ongoing campaign against the providers that send messages for businesses, cybersecurity company CloudSEK said today.",
+        "A message sent with a stolen credential lands in the customer's existing chat with that organization, under its real name and, on verified"
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2027/01/hackers-harvest-23900-whatsapp-business.html",
+      "publishedAt": "2027-01-02T12:25:16.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2027/01/hackers-harvest-23900-whatsapp-business.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-268.svg",
+      "imageCaption": "Обложка рубрики: Hackers Harvest 23,900+ WhatsApp Business Tokens to Text Customers as ",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-3dnews-9ac125bcbd",
+      "code": "T-435",
+      "category": "tech",
+      "title": "Роботы-гуманоиды стоят на пороге своего «ChatGPT-момента» — Китай ждёт прорыва уже в 2027 году",
+      "summary": "В последние годы представители китайской отрасли робототехники задавались вопросом, когда здесь наступит качественный прорыв, каким было появление ChatGPT в сегменте ИИ. Речь идёт об этапе, когда базовая технология дости",
+      "body": [
+        "В последние годы представители китайской отрасли робототехники задавались вопросом, когда здесь наступит качественный прорыв, каким было появление ChatGPT в сегменте ИИ. Речь идёт об этапе, когда базовая технология достигает уровня зрелости, способствующего её повсеместному внедрению и созданию экономической ценности. Источник изображения: unitree.com"
+      ],
+      "tags": [
+        "- мир роботехники"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153340/robotigumanoidi-stoyat-na-poroge-svoego-chatgptmomenta-kitay-gdyot-proriva-uge-v-2027-godu",
+      "publishedAt": "2027-01-02T12:19:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153340/robotigumanoidi-stoyat-na-poroge-svoego-chatgptmomenta-kitay-gdyot-proriva-uge-v-2027-godu"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-435.svg",
+      "imageCaption": "Обложка рубрики: Роботы-гуманоиды стоят на пороге своего «ChatGPT-момента» — Китай ждёт",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-hackernews-sec-4752131dfa",
+      "code": "C-269",
+      "category": "security",
+      "title": "Hackers Breach AlmaLinux Bug Tracker via Suspected Zero-Day in MantisBT Software",
+      "summary": "AlmaLinux has reset the passwords of every account that has ever signed in to its public bug tracker, after attackers compromised the site by exploiting a flaw in MantisBT, the software the tracker runs on, the community",
+      "body": [
+        "AlmaLinux has reset the passwords of every account that has ever signed in to its public bug tracker, after attackers compromised the site by exploiting a flaw in MantisBT, the software the tracker runs on, the community-run enterprise Linux distribution said yesterday.",
+        "Those users must set a new password before they can sign in to their central AlmaLinux account again."
+      ],
+      "tags": [
+        "The Hacker News"
+      ],
+      "sourceName": "The Hacker News",
+      "sourceUrl": "https://thehackernews.com/2027/01/hackers-breach-almalinux-bug-tracker.html",
+      "publishedAt": "2027-01-02T12:00:38.000Z",
+      "readMin": 1,
+      "icon": "🔐",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (The Hacker News)",
+          "url": "https://thehackernews.com/2027/01/hackers-breach-almalinux-bug-tracker.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-269.svg",
+      "imageCaption": "Обложка рубрики: Hackers Breach AlmaLinux Bug Tracker via Suspected Zero-Day in MantisB",
+      "imageCredit": "Games News · локальная обложка",
+      "queue": "now"
+    },
+    {
+      "id": "auto-securitylab-0d465e448d",
+      "code": "C-263",
+      "category": "security",
+      "title": "Надоело, что алгоритм решает за вас? В TikTok и Threads ему наконец можно возразить",
+      "summary": "Соцсети дают выбирать темы, фильтры и даже целые ленты вместо чужих правил.",
+      "body": [
+        "Соцсети дают выбирать темы, фильтры и даже целые ленты вместо чужих правил."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586468.php",
+      "publishedAt": "2027-01-02T11:43:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586468.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-263.svg",
+      "imageCaption": "Обложка рубрики: Надоело, что алгоритм решает за вас? В TikTok и Threads ему наконец мо",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-stopgame-68fdf097cc",
+      "code": "G-322",
+      "category": "games",
+      "title": "На следующей неделе пройдёт новая демонстрация геймплея Stranger Than Heaven",
+      "summary": "Сотрудники Ryu Ga Gotoku Studio анонсировали детальный показ игрового процесса своего криминального экшена Stranger Than Heaven. Новая демонстрация геймплея пройдёт уже на следующей нделе — 6 января в 05:00 пО Москве.… [",
+      "body": [
+        "Сотрудники Ryu Ga Gotoku Studio анонсировали детальный показ игрового процесса своего криминального экшена Stranger Than Heaven. Новая демонстрация геймплея пройдёт уже на следующей нделе — 6 января в 05:00 пО Москве.… […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/74042/na_sleduyuschey_nedele_proydet_novaya_demonstraciya_geympleya_stranger_than_heaven",
+      "publishedAt": "2027-01-02T11:26:05.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/74042/na_sleduyuschey_nedele_proydet_novaya_demonstraciya_geympleya_stranger_than_heaven"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-322.svg",
+      "imageCaption": "Обложка рубрики: На следующей неделе пройдёт новая демонстрация геймплея Stranger Than ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-d225f65438",
+      "code": "C-264",
+      "category": "security",
+      "title": "Хомячки, вас посчитали: букмекер фиксирует клики и время до ставки",
+      "summary": "Разработчики спрятали алгоритм формирования цифрового отпечатка за набором из 39 машинных команд.",
+      "body": [
+        "Разработчики спрятали алгоритм формирования цифрового отпечатка за набором из 39 машинных команд."
+      ],
+      "tags": [
+        "Информация/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586465.php",
+      "publishedAt": "2027-01-02T11:13:24.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586465.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-264.svg",
+      "imageCaption": "Обложка рубрики: Хомячки, вас посчитали: букмекер фиксирует клики и время до ставки",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-c6b379ded3",
+      "code": "C-265",
+      "category": "security",
+      "title": "Дали ИИ доступ к почте, а он решит, что вы богаты, и подберёт билет за 60000 вместо 9000",
+      "summary": "Агенты меняют советы по достатку, даже если просить самое дешёвое.",
+      "body": [
+        "Агенты меняют советы по достатку, даже если просить самое дешёвое."
+      ],
+      "tags": [
+        "Технологии/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586467.php",
+      "publishedAt": "2027-01-02T10:28:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586467.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-265.svg",
+      "imageCaption": "Обложка рубрики: Дали ИИ доступ к почте, а он решит, что вы богаты, и подберёт билет за",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-stopgame-80cb0b7f04",
+      "code": "G-327",
+      "category": "games",
+      "title": "«Игровая индустрия способствует развитию ИИ» — считает Аша Шарма",
+      "summary": "Год новый, а проблемы всё те же. Со стремительным развитием искусственного интеллекта всё больше разработчиков беспокоятся насчёт будущего игровой индустрии, которая уже страдает от засилья низкопробных ИИ-клонов. Свои п",
+      "body": [
+        "Год новый, а проблемы всё те же. Со стремительным развитием искусственного интеллекта всё больше разработчиков беспокоятся насчёт будущего игровой индустрии, которая уже страдает от засилья низкопробных ИИ-клонов. Свои пять копеек на этот счёт вставила и Аша Шарма (Asha Sharma).… […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/74041/igrovaya_industriya_sposobstvuet_razvitiyu_ii_schitaet_asha_sharma",
+      "publishedAt": "2027-01-02T10:13:22.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/74041/igrovaya_industriya_sposobstvuet_razvitiyu_ii_schitaet_asha_sharma"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-327.svg",
+      "imageCaption": "Обложка рубрики: «Игровая индустрия способствует развитию ИИ» — считает Аша Шарма",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-46b48b12df",
+      "code": "T-436",
+      "category": "tech",
+      "title": "В Гонконге запустили 150-километровую сеть с квантовым шифрованием на на обычном оптоволокне",
+      "summary": "Учёные Гонконгского политехнического университета при поддержке телеком-операторов China Mobile Hong Kong и Hong Kong Broadband Network разработали зашифрованную сеть квантовой связи протяжённостью 150 км — она предполаг",
+      "body": [
+        "Учёные Гонконгского политехнического университета при поддержке телеком-операторов China Mobile Hong Kong и Hong Kong Broadband Network разработали зашифрованную сеть квантовой связи протяжённостью 150 км — она предполагает применение квантовых чипов для генерации и распределения ключей при передаче по коммерческим оптоволоконным линиям. Источник изображения: polyu.edu.hk"
+      ],
+      "tags": [
+        "- сети и коммуникации"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153338/v-gonkonge-zapustili-150kilometrovuyu-set-s-kvantovim-shifrovaniem-na-na-obichnom-optovolokne",
+      "publishedAt": "2027-01-02T10:08:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153338/v-gonkonge-zapustili-150kilometrovuyu-set-s-kvantovim-shifrovaniem-na-na-obichnom-optovolokne"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-436.svg",
+      "imageCaption": "Обложка рубрики: В Гонконге запустили 150-километровую сеть с квантовым шифрованием на ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-securitylab-225d9871e5",
+      "code": "C-266",
+      "category": "security",
+      "title": "В июле 5 атак с ИИ, в ноябре уже 457. В CrowdStrike объявили о начале «киберзимы»",
+      "summary": "Нейросети ускоряют взломы, а защитникам не хватает ни людей, ни времени.",
+      "body": [
+        "Нейросети ускоряют взломы, а защитникам не хватает ни людей, ни времени."
+      ],
+      "tags": [
+        "Кибератаки/"
+      ],
+      "sourceName": "SecurityLab",
+      "sourceUrl": "https://www.securitylab.ru/news/586466.php",
+      "publishedAt": "2027-01-02T10:02:00.000Z",
+      "readMin": 1,
+      "icon": "🛡️",
+      "accent": "emerald",
+      "proofs": [
+        {
+          "label": "Первоисточник (SecurityLab)",
+          "url": "https://www.securitylab.ru/news/586466.php"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/c-266.svg",
+      "imageCaption": "Обложка рубрики: В июле 5 атак с ИИ, в ноябре уже 457. В CrowdStrike объявили о начале ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-nplus1-2ce856a9b4",
+      "code": "S-104",
+      "category": "science",
+      "title": "Шум зимнего",
+      "summary": "Даже в разгар холодов пернатым, оставшимся в наших краях, есть о чем пообщаться друг с другом с помощью чириканья, свиста и карканья. В этом тесте мы собрали голоса восьми видов птиц, которые можно услышать зимой в лесу ",
+      "body": [
+        "Даже в разгар холодов пернатым, оставшимся в наших краях, есть о чем пообщаться друг с другом с помощью чириканья, свиста и карканья. В этом тесте мы собрали голоса восьми видов птиц, которые можно услышать зимой в лесу — или даже парке — в средней полосе России."
+      ],
+      "tags": [
+        "N+1 Наука"
+      ],
+      "sourceName": "N+1 Наука",
+      "sourceUrl": "https://nplus1.ru/material/2027/01/02/winter-forest-noises",
+      "publishedAt": "2027-01-02T10:00:00.000Z",
+      "readMin": 1,
+      "icon": "🔬",
+      "accent": "indigo",
+      "proofs": [
+        {
+          "label": "Первоисточник (N+1 Наука)",
+          "url": "https://nplus1.ru/material/2027/01/02/winter-forest-noises"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/s-104.svg",
+      "imageCaption": "Обложка рубрики: Шум зимнего",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-55cfa763db",
+      "code": "G-334",
+      "category": "games",
+      "title": "StarCraft: Ghost спустя 20 лет восстановили и сделали полностью играбельной в браузере",
+      "summary": "Энтузиаст с помощью ИИ Claude воскресил замороженную Blizzard в 2006 году StarCraft: Ghost. Её можно пройти до конца даже на телефоне.",
+      "body": [
+        "Энтузиаст с помощью ИИ Claude воскресил замороженную Blizzard в 2006 году StarCraft: Ghost. Её можно пройти до конца даже на телефоне.",
+        "Отменённую StarCraft: Ghost восстановили и превратили в полноценную игру, которую можно пройти от главного меню до финальных титров прямо в браузере. Проект основан на сохранившейся сборке для Xbox от 8 мая 2004 года и включает восстановленные материалы.",
+        "StarCraft: Ghost разрабатывалась студиями Nihilistic Software и Blizzard Entertainment. В 2006 году производство приостановили, а игра так и не добралась до релиза. В уцелевшей сборке обнаружили семь уровней и фрагменты множества других.",
+        "Автор проекта разобрал оригинальные файлы, задокументировал их содержимое и восстановил 33 утраченных уровня. В итоговую версию также вошли 47 сюжетных эпизодов, пять дополнительных частей, 48 тренировочных комнат и кооперативный режим с разделённым экраном для двух игроков. Доступны все семь оригинальных уровней, а каждую миссию можно выбрать через меню."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2027/01/02/starcraft-ghost-spustia-20-let-vosstanovili-i-sdelali-polnostiu-igrabelnoi-v-brauzere.html",
+      "publishedAt": "2027-01-02T09:06:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2027/01/02/starcraft-ghost-spustia-20-let-vosstanovili-i-sdelali-polnostiu-igrabelnoi-v-brauzere.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-334.svg",
+      "imageCaption": "Обложка рубрики: StarCraft: Ghost спустя 20 лет восстановили и сделали полностью играбе",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-habr-top-ce4fcae015",
+      "code": "F-776",
+      "category": "facts",
+      "title": "История письма, часть 18. Искусственные письменности и языки от Перми Великой до клингонов, Лавкрафта и Ифкуиля",
+      "summary": "Мы уже обсудили в прошлой части то, как и зачем профессор Толкин создавал языки и системы письма для своего Средиземья. Однако им дело изобретения систем письма и языков разной степени проработанности не ограничивается. ",
+      "body": [
+        "Мы уже обсудили в прошлой части то, как и зачем профессор Толкин создавал языки и системы письма для своего Средиземья. Однако им дело изобретения систем письма и языков разной степени проработанности не ограничивается. Ещё в конце XIV века православный миссионер Стефан Пермский разработал особую систему письменности для языка коми-зырян на основе символов их прото-письма, которая заодно стала тайнописью московских дипломатов и новгородских еретиков. А в XIX веке миссионер Джеймс Эванс создал на основе принципов индийской дэванагари и английской скоропис"
+      ],
+      "tags": [
+        "ruvds_статьи_выходного_дня",
+        "ruvds_статьи",
+        "история",
+        "лингвистика"
+      ],
+      "sourceName": "Хабр Популярное",
+      "sourceUrl": "https://habr.com/ru/companies/ruvds/articles/1126994/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126994",
+      "publishedAt": "2027-01-02T09:01:52.000Z",
+      "readMin": 1,
+      "icon": "⚡",
+      "accent": "amber",
+      "proofs": [
+        {
+          "label": "Первоисточник (Хабр Популярное)",
+          "url": "https://habr.com/ru/companies/ruvds/articles/1126994/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1126994"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Популярное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/f-776.svg",
+      "imageCaption": "Обложка рубрики: История письма, часть 18. Искусственные письменности и языки от Перми ",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-7d5b1491e3",
+      "code": "G-335",
+      "category": "games",
+      "title": "«Аниме-GTA» Ananta приближается к рекорду – игрокам осталось разблокировать последнюю награду",
+      "summary": "Тем, кто ждёт выхода «аниме-GTA» Ananta, осталось набрать менее 515 тысяч предварительных регистраций.",
+      "body": [
+        "Тем, кто ждёт выхода «аниме-GTA» Ananta, осталось набрать менее 515 тысяч предварительных регистраций.",
+        "Бесплатная ролевая игра Ananta собрала более 34,4 млн предварительных регистраций по всему миру перед релизом 15 января 2027 года. До последней коллективной награды осталось менее 515 тысяч заявок.",
+        "По состоянию на 31 декабря количество регистраций достигло 34 485 065. Игроки уже разблокировали четыре из пяти предусмотренных наград. За 15 млн регистраций полагается 10 000 Golvent, за 20 млн – 10 красителей для одежды, за 25 млн – карточка профиля, а за 30 млн – 100 купонов Jillion. Достижение отметки в 35 млн откроет дополнительный костюм персонажа.",
+        "Ещё одну награду, Car Paint Selector, выдадут в случае, если общее количество подписчиков Ananta в социальных сетях достигнет 7 млн."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2027/01/02/anime-gta-ananta-priblizaetsia-k-rekordu-igrokam-ostalos-razblokirovat-posledniuiu-nagradu.html",
+      "publishedAt": "2027-01-02T08:56:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2027/01/02/anime-gta-ananta-priblizaetsia-k-rekordu-igrokam-ostalos-razblokirovat-posledniuiu-nagradu.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-335.svg",
+      "imageCaption": "Обложка рубрики: «Аниме-GTA» Ananta приближается к рекорду – игрокам осталось разблокир",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-3dnews-270ab22965",
+      "code": "T-437",
+      "category": "tech",
+      "title": "Шрифт оказался троянским конём: хакеры научились красть данные банковских карт прямо при оплате",
+      "summary": "Исследователи в области кибербезопасности обнаружили вредоносный код JavaScript, который маскируется под файл шрифта и крадёт данные принадлежащих посетителям банковских карт на скомпрометированных веб-страницах. Атака з",
+      "body": [
+        "Исследователи в области кибербезопасности обнаружили вредоносный код JavaScript, который маскируется под файл шрифта и крадёт данные принадлежащих посетителям банковских карт на скомпрометированных веб-страницах. Атака запускается в момент загрузки на странице изображения размером 1 &times; 1 пиксель — в браузере инициируется событие «onload», которое активирует вредоносный код. Источник изображения: Patrick F. / unsplash.com"
+      ],
+      "tags": [
+        "3DNews"
+      ],
+      "sourceName": "3DNews",
+      "sourceUrl": "https://3dnews.ru/1153337/shrift-okazalsya-troyanskim-konyom-hakeri-nauchilis-krast-dannie-bankovskih-kart-pryamo-pri-oplate",
+      "publishedAt": "2027-01-02T08:45:00.000Z",
+      "readMin": 1,
+      "icon": "💻",
+      "accent": "cyan",
+      "proofs": [
+        {
+          "label": "Первоисточник (3DNews)",
+          "url": "https://3dnews.ru/1153337/shrift-okazalsya-troyanskim-konyom-hakeri-nauchilis-krast-dannie-bankovskih-kart-pryamo-pri-oplate"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/t-437.svg",
+      "imageCaption": "Обложка рубрики: Шрифт оказался троянским конём: хакеры научились красть данные банковс",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-5fd6aff1bb",
+      "code": "G-336",
+      "category": "games",
+      "title": "Цены на DDR4 и DDR5 начали снижаться. Хорошая новость для геймеров?",
+      "summary": "Геймерам пока рано радоваться, хотя микросхемы оперативной памяти в оптовых сделках заметно подешевели.",
+      "body": [
+        "Геймерам пока рано радоваться, хотя микросхемы оперативной памяти в оптовых сделках заметно подешевели.",
+        "Цены на оперативную память DDR5 за последний месяц снизились на 17,4%, а DDR4 на 16,2%. Изменения на рынке дают надежду геймерам, планирующим собрать новый игровой компьютер в 2027 году.",
+        "Согласно последним данным, заметнее всего подешевели микросхемы DDR5. Снижение стоимости DDR4 составило 16,2%. При этом память GDDR6, используемая в видеокартах, за тот же период подорожала на 1,3%.",
+        "Впрочем, речь идёт об оптовых ценах на компоненты в сделках между поставщиками и производителями. В рознице ситуация пока практически не изменилась. Готовые модули оперативной памяти DDR5 за месяц подешевели всего на 0,4%."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2027/01/02/ceny-na-ddr4-i-ddr5-nacali-snizatsia-xorosaia-novost-dlia-geimerov.html",
+      "publishedAt": "2027-01-02T08:35:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2027/01/02/ceny-na-ddr4-i-ddr5-nacali-snizatsia-xorosaia-novost-dlia-geimerov.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-336.svg",
+      "imageCaption": "Обложка рубрики: Цены на DDR4 и DDR5 начали снижаться. Хорошая новость для геймеров?",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-ixbt-games-e5332f1955",
+      "code": "G-337",
+      "category": "games",
+      "title": "Известны размер и дата предзагрузки Stranger Than Heaven",
+      "summary": "Владельцы PS5 смогут заранее загрузить Stranger Than Heaven, причём новинке от создателей Yakuza понадобится меньше места, чем Like a Dragon: Infinite Wealth.",
+      "body": [
+        "Владельцы PS5 смогут заранее загрузить Stranger Than Heaven, причём новинке от создателей Yakuza понадобится меньше места, чем Like a Dragon: Infinite Wealth.",
+        "SEGA и Ryu Ga Gotoku Studio раскрыли размер Stranger Than Heaven на консолях, дату предзагрузки и системные требования ПК-версии. Релиз приключенческого экшена состоится 15 января 2027 года.",
+        "По данным PlayStation Game Size в X, версия для PS5 займёт 49,659 ГБ, а предзагрузка начнётся 13 января. В магазине Xbox указан приблизительный размер 49,03 ГБ.",
+        "Для сравнения, Yakuza: Like a Dragon и Like a Dragon: Pirate Yakuza in Hawaii требуют около 55–56 ГБ, Infinite Wealth — 78 ГБ, а Yakuza 0: Director’s Cut и Like a Dragon Gaiden — 86–87 ГБ."
+      ],
+      "tags": [
+        "iXBT.games"
+      ],
+      "sourceName": "iXBT.games",
+      "sourceUrl": "https://ixbt.games/news/2027/01/02/izvestny-razmer-i-data-predzagruzki-stranger-than-heaven.html",
+      "publishedAt": "2027-01-02T08:22:00.000Z",
+      "readMin": 1,
+      "icon": "🕹️",
+      "accent": "crimson",
+      "proofs": [
+        {
+          "label": "Первоисточник (iXBT.games)",
+          "url": "https://ixbt.games/news/2027/01/02/izvestny-razmer-i-data-predzagruzki-stranger-than-heaven.html"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-337.svg",
+      "imageCaption": "Обложка рубрики: Известны размер и дата предзагрузки Stranger Than Heaven",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-bbc-world-7ef5120c64",
+      "code": "W-415",
+      "category": "world",
+      "title": "Watch: Moment strikes hit Iran, sending clouds of smoke into sky",
+      "summary": "The US and Israel launched missile and drone strikes on Friday night against Iran.",
+      "body": [
+        "The US and Israel launched missile and drone strikes on Friday night against Iran."
+      ],
+      "tags": [
+        "BBC World"
+      ],
+      "sourceName": "BBC World",
+      "sourceUrl": "https://www.bbc.co.uk/news/videos/cw622nvrj0r2o?at_medium=RSS&at_campaign=rss",
+      "publishedAt": "2027-01-02T06:53:12.000Z",
+      "readMin": 1,
+      "icon": "🌐",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (BBC World)",
+          "url": "https://www.bbc.co.uk/news/videos/cw622nvrj0r2o?at_medium=RSS&at_campaign=rss"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/w-415.svg",
+      "imageCaption": "Обложка рубрики: Watch: Moment strikes hit Iran, sending clouds of smoke into sky",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
+      "id": "auto-stopgame-8aacd48805",
+      "code": "G-328",
+      "category": "games",
+      "title": "Команда «Архолоса» расформирована — контентная поддержка завершена",
+      "summary": "На прошлой неделе независимая команда энтузиастов The Chronicles of Myrtana Team выпустила расширенную версию своей нашумевшей модификации «Хроники Миртаны: Архолос» для второй «Готики». С наступлением Нового года моддер",
+      "body": [
+        "На прошлой неделе независимая команда энтузиастов The Chronicles of Myrtana Team выпустила расширенную версию своей нашумевшей модификации «Хроники Миртаны: Архолос» для второй «Готики». С наступлением Нового года моддеры […]"
+      ],
+      "tags": [
+        "StopGame"
+      ],
+      "sourceName": "StopGame",
+      "sourceUrl": "https://stopgame.ru/newsdata/74040/komanda_arholosa_rasformirovana_kontentnaya_podderzhka_zavershena",
+      "publishedAt": "2027-01-02T06:16:14.000Z",
+      "readMin": 1,
+      "icon": "🎮",
+      "accent": "blue",
+      "proofs": [
+        {
+          "label": "Первоисточник (StopGame)",
+          "url": "https://stopgame.ru/newsdata/74040/komanda_arholosa_rasformirovana_kontentnaya_podderzhka_zavershena"
+        }
+      ],
+      "factCheck": {
+        "verified": true,
+        "checkedAt": "2027-01-02",
+        "method": "Сверка заголовка и ссылки с первоисточником «StopGame»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
+      },
+      "comments": [],
+      "pinned": false,
+      "autoPosted": true,
+      "image": "site/assets/news/g-328.svg",
+      "imageCaption": "Обложка рубрики: Команда «Архолоса» расформирована — контентная поддержка завершена",
+      "imageCredit": "Games News · локальная обложка"
+    },
+    {
       "id": "auto-ixbt-games-cba04310ad",
       "code": "G-329",
       "category": "games",
@@ -2984,1092 +4076,6 @@
       "imageCaption": "Обложка рубрики: США сбросили на Иран «Мать всех бомб». Почти десять лет она ждала свое",
       "imageCredit": "Games News · локальная обложка",
       "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-06051b876e",
-      "code": "W-404",
-      "category": "world",
-      "title": "«Две крепости». Зачем Зеленскому держаться за Славянск и Краматорск?",
-      "summary": "«Две крепости». Зачем Зеленскому держаться за Славянск и Краматорск?",
-      "body": [
-        "«Две крепости». Зачем Зеленскому держаться за Славянск и Краматорск?. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2027/01/02/long-plan/",
-      "publishedAt": "2027-01-02T04:39:24.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2027/01/02/long-plan/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-404.svg",
-      "imageCaption": "Обложка рубрики: «Две крепости». Зачем Зеленскому держаться за Славянск и Краматорск?",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-7035c965d0",
-      "code": "T-427",
-      "category": "tech",
-      "title": "Пять ловушек RLS в Postgres, которые пропустит зелёный набор тестов",
-      "summary": "Возьмём таблицу счетов, где лежат строки разных клиентов сервиса — арендаторов. Чужие строки закрывает построчная защита Postgres (row-level security, RLS): политика на таблице оставляет в каждом запросе только строки те",
-      "body": [
-        "Возьмём таблицу счетов, где лежат строки разных клиентов сервиса — арендаторов. Чужие строки закрывает построчная защита Postgres (row-level security, RLS): политика на таблице оставляет в каждом запросе только строки текущего арендатора, а кто он, приложение сообщает настройкой app.tenant_id .",
-        "Набор тестов изоляции — три проверки: арендатор A видит свои счета, арендатор B видит свои, арендатор B создаёт новый счёт. Под postgres , суперпользователем из официального образа Docker, все три теста зелёные. Уберём с таблицы RLS совсем — по-прежнему три из трёх. Запустим тот же набор под ролью приложения — ноль из трёх.",
-        "Код, который проверяли тесты, ни разу не установил арендатора. На его SET LOCAL Postgres ответил предупреждением, арендатора не поставил, только объявил пустую заготовку настройки (подробности ниже). Суперпользователю это не помешало: RLS к нему не применяется, а в каждом SELECT теста стоял свой WHERE tenant_id = $1 . Набор проверял, что запросы с WHERE работают под суперпользователем, а изоляцию не проверял вовсе.",
-        "Под катом — пять таких ловушек. Каждую я воспроизвёл на настоящих PostgreSQL и PgBouncer: сначала ручная настройка (ДО), потом та же таблица с моим пакетом project-scope (ПОСЛЕ). Ещё пакет проверяет базу при старте приложения: четыре сломанные базы из пяти он отвергает, а ловушку 4 так не поймать, и я объясню почему."
-      ],
-      "tags": [
-        "PostgreSQL",
-        "RLS",
-        "row level security",
-        "мультиарендность"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1123688/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123688",
-      "publishedAt": "2027-01-02T04:15:38.000Z",
-      "readMin": 2,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1123688/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1123688"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-427.svg",
-      "imageCaption": "Обложка рубрики: Пять ловушек RLS в Postgres, которые пропустит зелёный набор тестов",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-6000ab9996",
-      "code": "C-261",
-      "category": "security",
-      "title": "IETF впервые за 15 лет обновила стандарт HTTP-cookie",
-      "summary": "Разработчики предусмотрели возможность узнавать даже тех посетителей, которые заходят на сайт раз в год.",
-      "body": [
-        "Разработчики предусмотрели возможность узнавать даже тех посетителей, которые заходят на сайт раз в год."
-      ],
-      "tags": [
-        "SecurityLab"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586108.php",
-      "publishedAt": "2027-01-02T04:12:16.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586108.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-261.svg",
-      "imageCaption": "Обложка рубрики: IETF впервые за 15 лет обновила стандарт HTTP-cookie",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-ff21dd52e4",
-      "code": "G-331",
-      "category": "games",
-      "title": "Моддер перенёс Fallout 4 в Китай — 37 минут геймплея Fallout Beijing",
-      "summary": "Игроки смогут увидеть последствия конфликта в другой части света.",
-      "body": [
-        "Игроки смогут увидеть последствия конфликта в другой части света.",
-        "Фанаты уже успешно переносили события франшизы Fallout из США в Великобританию — несколько лет назад состоялся релиз глобальной модификации Fallout: London. Теперь Donald Binks работает над модом, который позволит игрокам в Fallout 4 отправиться в Китай.",
-        "Недавно моддер провёл расширенную 37-минутную презентацию игрового процесса проекта Fallout Beijing. Игроки получили возможность взглянуть на его виденье постапокалиптического Пекина, познакомиться с персонажами и оценить механики:",
-        "Donald Binks отметил, что в Fallout Beijing очки «SPECIAL» будут иметь значение. В качестве примера он привёл сцену с поездом: если игрок не выполнил определённый квест, то на поезде нельзя добраться до базы. Однако если у персонажа достаточно очков, например «Харизмы», то можно обойти это ограничение — подкупить кондуктора. Другие параметры откроют иные варианты для решения возникающих проблем"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2027/01/02/modder-perenes-fallout-4-v-kitai-37-minut-geimpleia-fallout-beijing.html",
-      "publishedAt": "2027-01-02T03:33:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2027/01/02/modder-perenes-fallout-4-v-kitai-37-minut-geimpleia-fallout-beijing.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-331.svg",
-      "imageCaption": "Обложка рубрики: Моддер перенёс Fallout 4 в Китай — 37 минут геймплея Fallout Beijing",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-ixbt-games-6fcc23039d",
-      "code": "G-332",
-      "category": "games",
-      "title": "Metacritic назвал 20 лучших игр 2026 года для ПК — топ возглавил ремастер хита 11-летней давности",
-      "summary": "Игра CD Projekt RED по-прежнему пользуется популярностью.",
-      "body": [
-        "Игра CD Projekt RED по-прежнему пользуется популярностью.",
-        "На агрегаторе оценок Metacritic изучили выпущенные в 2026 году игры и проанализировали их оценки. Как обычно, для включения проекта в выборку у него должно быть не менее 7 оценок от профессиональных критиков.",
-        "В итоговый список попал новый «рогалик» от автора The Binding of Isaac; сказочная метроидвания Well Dweller, полная версия выживания Valheim и ARPG Path of Exile 2, новые части франшиз Resident Evil, Forza Horizon, Ace Combat, и не только. Также в список включили расширение Revelations для шутера DOOM: The Dark Ages (2025).",
-        "Полный список лучших игр 2026 года для ПК (по версии Metacritic):"
-      ],
-      "tags": [
-        "iXBT.games"
-      ],
-      "sourceName": "iXBT.games",
-      "sourceUrl": "https://ixbt.games/news/2027/01/02/metacritic-nazval-20-lucsix-igr-2026-goda-dlia-pk-top-vozglavil-remaster-xita-11-letnei-davnosti.html",
-      "publishedAt": "2027-01-02T03:19:00.000Z",
-      "readMin": 1,
-      "icon": "🕹️",
-      "accent": "crimson",
-      "proofs": [
-        {
-          "label": "Первоисточник (iXBT.games)",
-          "url": "https://ixbt.games/news/2027/01/02/metacritic-nazval-20-lucsix-igr-2026-goda-dlia-pk-top-vozglavil-remaster-xita-11-letnei-davnosti.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «iXBT.games»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/g-332.svg",
-      "imageCaption": "Обложка рубрики: Metacritic назвал 20 лучших игр 2026 года для ПК — топ возглавил ремас",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-hackernews-sec-3f395f555d",
-      "code": "C-262",
-      "category": "security",
-      "title": "New d0wnp0ur Exploit Kit Targets iOS 27 Users Through Hacked Websites Without User Interaction",
-      "summary": "The first known exploit chain targeting iOS 27 has emerged and threat actors are actively using it to infect targets via Apple's Safari web browser, according to new findings from iVerify and Report URI.",
-      "body": [
-        "The first known exploit chain targeting iOS 27 has emerged and threat actors are actively using it to infect targets via Apple's Safari web browser, according to new findings from iVerify and Report URI.",
-        "The exploit code has been codenamed d0wnp0ur, a reference to an exploit chain called sl0pra1n on which it's based.",
-        "Specifically, it leverages a working exploit for CVE-2026-132519 that was"
-      ],
-      "tags": [
-        "The Hacker News"
-      ],
-      "sourceName": "The Hacker News",
-      "sourceUrl": "https://thehackernews.com/2027/01/new-d0wnp0ur-exploit-kit-targets-ios-27.html",
-      "publishedAt": "2027-01-02T01:52:58.000Z",
-      "readMin": 1,
-      "icon": "🔐",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (The Hacker News)",
-          "url": "https://thehackernews.com/2027/01/new-d0wnp0ur-exploit-kit-targets-ios-27.html"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-02",
-        "method": "Сверка заголовка и ссылки с первоисточником «The Hacker News»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-262.svg",
-      "imageCaption": "Обложка рубрики: New d0wnp0ur Exploit Kit Targets iOS 27 Users Through Hacked Websites ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-2f21dfdb1c",
-      "code": "T-428",
-      "category": "tech",
-      "title": "Asus отменила рекомендацию выбросить 239 моделей ноутбуков — тачпад удалось спасти",
-      "summary": "Asus пересмотрела рекомендации владельцам 239 моделей устаревших ноутбуков, в драйвере тачпада которых обнаружили уязвимость. Компания больше не призывает пользователей прекращать эксплуатацию этих устройств, хотя возобн",
-      "body": [
-        "Asus пересмотрела рекомендации владельцам 239 моделей устаревших ноутбуков, в драйвере тачпада которых обнаружили уязвимость. Компания больше не призывает пользователей прекращать эксплуатацию этих устройств, хотя возобновлять поддержку проблемного программного обеспечения она не собирается. Источник изображения: Asus"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153334/asus-otmenila-rekomendatsiyu-vibrosit-239-modeley-noutbukov-tachpad-udalos-spasti",
-      "publishedAt": "2027-01-01T20:11:59.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153334/asus-otmenila-rekomendatsiyu-vibrosit-239-modeley-noutbukov-tachpad-udalos-spasti"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-428.svg",
-      "imageCaption": "Обложка рубрики: Asus отменила рекомендацию выбросить 239 моделей ноутбуков — тачпад уд",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-03c02383b5",
-      "code": "T-429",
-      "category": "tech",
-      "title": "Google встретила Новый год резким повышением цен на смартфоны Pixel 11",
-      "summary": "Google повысила цены на смартфоны семейства Pixel 11 менее чем через пять месяцев после их выхода на рынок. Наибольший рост стоимости пришелся на модификации с максимальным объемом встроенной памяти, за которые покупател",
-      "body": [
-        "Google повысила цены на смартфоны семейства Pixel 11 менее чем через пять месяцев после их выхода на рынок. Наибольший рост стоимости пришелся на модификации с максимальным объемом встроенной памяти, за которые покупателям теперь придется доплатить до $350. Источник изображения: Google"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153333/google-vstretila-noviy-god-rezkim-povisheniem-tsen-na-smartfoni-pixel-11",
-      "publishedAt": "2027-01-01T19:47:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153333/google-vstretila-noviy-god-rezkim-povisheniem-tsen-na-smartfoni-pixel-11"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-429.svg",
-      "imageCaption": "Обложка рубрики: Google встретила Новый год резким повышением цен на смартфоны Pixel 11",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-3dnews-03d6c4cd68",
-      "code": "T-430",
-      "category": "tech",
-      "title": "Claude делился секретами пользователей с посторонними — Anthropic призналась, что передавала данные подрядчику",
-      "summary": "Anthropic случайно раскрывала стороннему поставщику данные пользователей Claude, включая названия чатов и в некоторых случаях местоположение. После обнаружения проблемы компания пообещала пересмотреть правила сбора инфор",
-      "body": [
-        "Anthropic случайно раскрывала стороннему поставщику данные пользователей Claude, включая названия чатов и в некоторых случаях местоположение. После обнаружения проблемы компания пообещала пересмотреть правила сбора информации, проверить всех внешних подрядчиков и отказаться от накопления лишних пользовательских данных. Об этом сообщает Reuters. Источник изображения: Markus Spiske/unsplash.com"
-      ],
-      "tags": [
-        "3DNews"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153329/claude-delilsya-sekretami-polzovateley-s-postoronnimi-anthropic-peredavala-dannie-podryadchiku",
-      "publishedAt": "2027-01-01T19:46:00.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153329/claude-delilsya-sekretami-polzovateley-s-postoronnimi-anthropic-peredavala-dannie-podryadchiku"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-430.svg",
-      "imageCaption": "Обложка рубрики: Claude делился секретами пользователей с посторонними — Anthropic приз",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-lenta-top-121df31104",
-      "code": "W-395",
-      "category": "world",
-      "title": "Осужденного за избиение военнообязанных заметили в ТЦК на Украине",
-      "summary": "Осужденного за избиение военнообязанных заметили в ТЦК на Украине",
-      "body": [
-        "Осужденного за избиение военнообязанных заметили в ТЦК на Украине. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2027/01/01/osuzhdennogo-za-izbienie-voennoobyazannyh-zametili-v-ttsk-na-ukraine/",
-      "publishedAt": "2027-01-01T19:34:00.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2027/01/01/osuzhdennogo-za-izbienie-voennoobyazannyh-zametili-v-ttsk-na-ukraine/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-395.svg",
-      "imageCaption": "Обложка рубрики: Осужденного за избиение военнообязанных заметили в ТЦК на Украине",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-7f1da51eaf",
-      "code": "W-394",
-      "category": "world",
-      "title": "Раскрыт план Зеленского по Славянску и Краматорску",
-      "summary": "Раскрыт план Зеленского по Славянску и Краматорску",
-      "body": [
-        "Раскрыт план Зеленского по Славянску и Краматорску. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Бывший СССР"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2027/01/01/raskryt-plan-zelenskogo-po-slavyansku-i-kramatorsku/",
-      "publishedAt": "2027-01-01T19:26:26.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2027/01/01/raskryt-plan-zelenskogo-po-slavyansku-i-kramatorsku/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-394.svg",
-      "imageCaption": "Обложка рубрики: Раскрыт план Зеленского по Славянску и Краматорску",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-519a9ac4e7",
-      "code": "W-396",
-      "category": "world",
-      "title": "В Германии раскритиковали новогоднее обращение Мерца",
-      "summary": "В Германии раскритиковали новогоднее обращение Мерца",
-      "body": [
-        "В Германии раскритиковали новогоднее обращение Мерца. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2027/01/01/v-germanii-raskritikovali-novogodnee-obraschenie-mertsa/",
-      "publishedAt": "2027-01-01T19:23:45.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2027/01/01/v-germanii-raskritikovali-novogodnee-obraschenie-mertsa/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-396.svg",
-      "imageCaption": "Обложка рубрики: В Германии раскритиковали новогоднее обращение Мерца",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-lenta-top-623ceb3400",
-      "code": "W-397",
-      "category": "world",
-      "title": "Во Франции встретили Новый год сожжением почти тысячи машин",
-      "summary": "Во Франции встретили Новый год сожжением почти тысячи машин",
-      "body": [
-        "Во Франции встретили Новый год сожжением почти тысячи машин. Подробности доступны в первоисточнике «Лента · Главное»."
-      ],
-      "tags": [
-        "Мир"
-      ],
-      "sourceName": "Лента · Главное",
-      "sourceUrl": "https://lenta.ru/news/2027/01/01/vo-frantsii-vstretili-novyy-god-sozhzheniem-pochti-tysyachi-mashin/",
-      "publishedAt": "2027-01-01T19:17:48.000Z",
-      "readMin": 1,
-      "icon": "🌍",
-      "accent": "amber",
-      "proofs": [
-        {
-          "label": "Первоисточник (Лента · Главное)",
-          "url": "https://lenta.ru/news/2027/01/01/vo-frantsii-vstretili-novyy-god-sozhzheniem-pochti-tysyachi-mashin/"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Лента · Главное»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-397.svg",
-      "imageCaption": "Обложка рубрики: Во Франции встретили Новый год сожжением почти тысячи машин",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-3a63f1259f",
-      "code": "T-417",
-      "category": "tech",
-      "title": "KaraAj 1.0.0: как я написал язык программирования на карачаево-балкарском с лексером, парсером Пратта и горутинами",
-      "summary": "KaraAj 1.0.0: как я написал язык программирования на карачаево-балкарском с лексером, парсером Пратта и горутинами",
-      "body": [
-        "KaraAj 1.0.0: как я написал язык программирования на карачаево-балкарском с лексером, парсером Пратта и горутинами",
-        "Но при этом это не игрушечный калькулятор на 100 строк. Движок умеет поднимать HTTP-серверы, работать с Telegram Bot API, парсить HTML регулярными выражениями, запускать функции в параллельных потоках и собираться в один нативный бинарник под macOS, Linux, Windows и Android."
-      ],
-      "tags": [
-        "karaaj",
-        "golang",
-        "языки программирования",
-        "парсер"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127484/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127484",
-      "publishedAt": "2027-01-01T19:00:23.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127484/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127484"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-417.svg",
-      "imageCaption": "Обложка рубрики: KaraAj 1.0.0: как я написал язык программирования на карачаево-балкарс",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nplus1-bd63183aca",
-      "code": "S-096",
-      "category": "science",
-      "title": "Особенности корневой архитектуры сои связали с генетикой",
-      "summary": "Американские исследователи создали систему для автоматизированного анализа 3D-архитектуры корней. Отсняв корни 371 разновидности сои и сравнив их характеристики с генетическими данными, они обнаружили гены RCE1 и NPR3, с",
-      "body": [
-        "Американские исследователи создали систему для автоматизированного анализа 3D-архитектуры корней. Отсняв корни 371 разновидности сои и сравнив их характеристики с генетическими данными, они обнаружили гены RCE1 и NPR3, связанные с особенностями корневой архитектуры. Работа опубликована в журнале Science Advances."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2027/01/01/3d-roots",
-      "publishedAt": "2027-01-01T19:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2027/01/01/3d-roots"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-096.svg",
-      "imageCaption": "Обложка рубрики: Особенности корневой архитектуры сои связали с генетикой",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-nplus1-9974d0175c",
-      "code": "S-097",
-      "category": "science",
-      "title": "Встреча с компонентами бактерий передвинула циркадные часы эукариот",
-      "summary": "Встреча с компонентами бактерий оказалась способна сдвинуть фазу циркадных ритмов клеток млекопитающих, растений и одноклеточных водорослей. В экспериментах с мышиными фибробластами сдвиг пика циркадного белка PER2 дости",
-      "body": [
-        "Встреча с компонентами бактерий оказалась способна сдвинуть фазу циркадных ритмов клеток млекопитающих, растений и одноклеточных водорослей. В экспериментах с мышиными фибробластами сдвиг пика циркадного белка PER2 достигал 12 часов, причем для этого не требовалось присутствия живых бактерий. За наблюдаемый эффект, по всей видимости, отвечают неизвестные пока низкомолекулярные соединения. Статья опубликована в журнале Science Advances."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/news/2027/01/01/bacteria-driven-circadian-shift",
-      "publishedAt": "2027-01-01T19:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/news/2027/01/01/bacteria-driven-circadian-shift"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-097.svg",
-      "imageCaption": "Обложка рубрики: Встреча с компонентами бактерий передвинула циркадные часы эукариот",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-85a1742010",
-      "code": "T-418",
-      "category": "tech",
-      "title": "Так ли важен порядок полей в таблице в MS SQL и PostgreSQL?",
-      "summary": "С точки зрения стандарта, порядок полей в таблице имеет значение только в случае SELECT *. И даже тут редко кто уделяет этому внимание. По крайней мере я почти всегда вижу, что при необходимости добавления нового поля в ",
-      "body": [
-        "С точки зрения стандарта, порядок полей в таблице имеет значение только в случае SELECT *. И даже тут редко кто уделяет этому внимание. По крайней мере я почти всегда вижу, что при необходимости добавления нового поля в таблицу, его добавляют по умолчанию в конец через ALTER TABLE, а не перестраивают всю таблицу для того, чтобы это поле не оказалось в конце кортежей. Но давайте проверим, действительно ли порядок полей в таблице не имеет значения."
-      ],
-      "tags": [
-        "postgresql",
-        "sql",
-        "tuples"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127482/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127482",
-      "publishedAt": "2027-01-01T18:54:40.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127482/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127482"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-418.svg",
-      "imageCaption": "Обложка рубрики: Так ли важен порядок полей в таблице в MS SQL и PostgreSQL?",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-3dnews-9fdc06f492",
-      "code": "T-422",
-      "category": "tech",
-      "title": "Apple сняла с поддержки все 15-дюймовые MacBook Pro с панелью Touch Bar",
-      "summary": "Apple обновила список устаревших и снятых с поддержки продуктов, переведя 15-дюймовый MacBook Pro 2019 года во вторую категорию. Таким образом, с поддержки теперь сняты все 15-дюймовые MacBook Pro с панелью Touch Bar. Ис",
-      "body": [
-        "Apple обновила список устаревших и снятых с поддержки продуктов, переведя 15-дюймовый MacBook Pro 2019 года во вторую категорию. Таким образом, с поддержки теперь сняты все 15-дюймовые MacBook Pro с панелью Touch Bar. Источник изображения: apple.com"
-      ],
-      "tags": [
-        "- ноутбуки и нетбуки"
-      ],
-      "sourceName": "3DNews",
-      "sourceUrl": "https://3dnews.ru/1153331/apple-snyala-s-poddergki-vse-15dyuymovie-macbook-pro-s-panelyu-touch-bar",
-      "publishedAt": "2027-01-01T18:34:55.000Z",
-      "readMin": 1,
-      "icon": "💻",
-      "accent": "cyan",
-      "proofs": [
-        {
-          "label": "Первоисточник (3DNews)",
-          "url": "https://3dnews.ru/1153331/apple-snyala-s-poddergki-vse-15dyuymovie-macbook-pro-s-panelyu-touch-bar"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «3DNews»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-422.svg",
-      "imageCaption": "Обложка рубрики: Apple сняла с поддержки все 15-дюймовые MacBook Pro с панелью Touch Ba",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-bbc-world-16a829839f",
-      "code": "W-400",
-      "category": "world",
-      "title": "Cuba says drones targeted in US strikes were for 'defensive' use",
-      "summary": "The head of the military complex said it housed up to 30 aerial and 50 naval drones, none of which were intended for offensive use.",
-      "body": [
-        "The head of the military complex said it housed up to 30 aerial and 50 naval drones, none of which were intended for offensive use."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/c94ggked2rzjo?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2027-01-01T18:18:02.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/c94ggked2rzjo?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-400.svg",
-      "imageCaption": "Обложка рубрики: Cuba says drones targeted in US strikes were for 'defensive' use",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-a327976bd2",
-      "code": "T-419",
-      "category": "tech",
-      "title": "С Новым годом! Ваши разговоры, возможно, теперь слушаем не только мы. Утечка данных Plaud AI",
-      "summary": "Первого января 2027 года в 02:37 по Москве меня поздравил Plaud. Компания сообщила, что посторонний получил доступ к её облачному хранилищу в AWS. Среди пострадавших оказались и мои файлы.",
-      "body": [
-        "Первого января 2027 года в 02:37 по Москве меня поздравил Plaud. Компания сообщила, что посторонний получил доступ к её облачному хранилищу в AWS. Среди пострадавших оказались и мои файлы.",
-        "Мне предложили 90 дней бесплатной подписки. Хе Хе.",
-        "Стиснув зубы после отборного мата, я начал считать импакт…"
-      ],
-      "tags": [
-        "Plaud",
-        "Plaud AI",
-        "утечка данных",
-        "информационная безопасност"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127480/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127480",
-      "publishedAt": "2027-01-01T18:15:49.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127480/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127480"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-419.svg",
-      "imageCaption": "Обложка рубрики: С Новым годом! Ваши разговоры, возможно, теперь слушаем не только мы. ",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-securitylab-c4a9b227b5",
-      "code": "C-250",
-      "category": "security",
-      "title": "«Электронные кандалы» за 200 юаней. Китайские работодатели нашли дешёвый способ следить за персоналом",
-      "summary": "Искусственный интеллект засчитывает нужные слова, даже если покупатель давно ушёл.",
-      "body": [
-        "Искусственный интеллект засчитывает нужные слова, даже если покупатель давно ушёл."
-      ],
-      "tags": [
-        "Технологии/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586458.php",
-      "publishedAt": "2027-01-01T18:15:00.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586458.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-250.svg",
-      "imageCaption": "Обложка рубрики: «Электронные кандалы» за 200 юаней. Китайские работодатели нашли дешёв",
-      "imageCredit": "Games News · локальная обложка",
-      "queue": "now"
-    },
-    {
-      "id": "auto-habr-news-19cf0b738a",
-      "code": "T-420",
-      "category": "tech",
-      "title": "Codex отправлял в OpenAI исходный код пользователей даже при отключённой аналитике",
-      "summary": "OpenAI признали , что с июня десктопное приложение Codex отправляло на серверы компании незакоммиченные изменения из локальных Git-репозиториев. Вместе с исходным кодом туда могли попадать пароли, API-ключи и другие секр",
-      "body": [
-        "OpenAI признали , что с июня десктопное приложение Codex отправляло на серверы компании незакоммиченные изменения из локальных Git-репозиториев. Вместе с исходным кодом туда могли попадать пароли, API-ключи и другие секреты.",
-        "Для этого разработчику даже не нужно было просить агента поработать с кодом. Достаточно было открыть проект и написать в чат любое сообщение."
-      ],
-      "tags": [
-        "OpenAI",
-        "Codex",
-        "ChatGPT",
-        "информационная безопасност"
-      ],
-      "sourceName": "Хабр Новости",
-      "sourceUrl": "https://habr.com/ru/articles/1127476/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127476",
-      "publishedAt": "2027-01-01T17:56:02.000Z",
-      "readMin": 1,
-      "icon": "🤖",
-      "accent": "violet",
-      "proofs": [
-        {
-          "label": "Первоисточник (Хабр Новости)",
-          "url": "https://habr.com/ru/articles/1127476/?utm_source=habrahabr&utm_medium=rss&utm_campaign=1127476"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «Хабр Новости»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/t-420.svg",
-      "imageCaption": "Обложка рубрики: Codex отправлял в OpenAI исходный код пользователей даже при отключённ",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-f2c0687b29",
-      "code": "W-398",
-      "category": "world",
-      "title": "Kashmir villagers tell BBC they dug for avalanche survivors for days",
-      "summary": "Local people were left to search for survivors on their own as mobile networks were down and roads blocked.",
-      "body": [
-        "Local people were left to search for survivors on their own as mobile networks were down and roads blocked."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cmx22q790zl6o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2027-01-01T17:37:50.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cmx22q790zl6o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-398.svg",
-      "imageCaption": "Обложка рубрики: Kashmir villagers tell BBC they dug for avalanche survivors for days",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-ff32bcc2b6",
-      "code": "W-399",
-      "category": "world",
-      "title": "Inside Havana shipyard targeted by US strikes",
-      "summary": "BBC correspondent Will Grant sees inside the destroyed Cuban military facility and naval shipyard, days after a US strike.",
-      "body": [
-        "BBC correspondent Will Grant sees inside the destroyed Cuban military facility and naval shipyard, days after a US strike."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/videos/c6pww7z5782ko?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2027-01-01T17:12:38.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/videos/c6pww7z5782ko?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-399.svg",
-      "imageCaption": "Обложка рубрики: Inside Havana shipyard targeted by US strikes",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-0f32831631",
-      "code": "C-251",
-      "category": "security",
-      "title": "Математики больше не узнают свою науку: доказательство гипотезы Римана от ИИ удивило даже экспертов",
-      "summary": "Исследуя вычислительные схемы, ИИ-агенты OpenAI разработали новый геометрический аппарат для теории чисел.",
-      "body": [
-        "Исследуя вычислительные схемы, ИИ-агенты OpenAI разработали новый геометрический аппарат для теории чисел."
-      ],
-      "tags": [
-        "Наука/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586107.php",
-      "publishedAt": "2027-01-01T17:08:37.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586107.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-251.svg",
-      "imageCaption": "Обложка рубрики: Математики больше не узнают свою науку: доказательство гипотезы Римана",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-bbc-world-3818a5bd39",
-      "code": "W-403",
-      "category": "world",
-      "title": "Israeli attacks kill 18 Palestinians in Gaza, medics and witnesses say",
-      "summary": "There have been near daily attacks since Israeli Prime Minister Gadi Eisenkot took office vowing to end Hamas rule.",
-      "body": [
-        "There have been near daily attacks since Israeli Prime Minister Gadi Eisenkot took office vowing to end Hamas rule."
-      ],
-      "tags": [
-        "BBC World"
-      ],
-      "sourceName": "BBC World",
-      "sourceUrl": "https://www.bbc.co.uk/news/articles/cmzxx0gyj8k0o?at_medium=RSS&at_campaign=rss",
-      "publishedAt": "2027-01-01T16:22:45.000Z",
-      "readMin": 1,
-      "icon": "🌐",
-      "accent": "blue",
-      "proofs": [
-        {
-          "label": "Первоисточник (BBC World)",
-          "url": "https://www.bbc.co.uk/news/articles/cmzxx0gyj8k0o?at_medium=RSS&at_campaign=rss"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «BBC World»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/w-403.svg",
-      "imageCaption": "Обложка рубрики: Israeli attacks kill 18 Palestinians in Gaza, medics and witnesses say",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-8f1431d998",
-      "code": "C-252",
-      "category": "security",
-      "title": "Дальнобойный Wi-Fi своими руками. Две платы ESP32 доставят интернет туда, где обычный роутер пасует",
-      "summary": "Энтузиаст открыл код проекта и дал желающим возможность повторить эксперимент.",
-      "body": [
-        "Энтузиаст открыл код проекта и дал желающим возможность повторить эксперимент."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586098.php",
-      "publishedAt": "2027-01-01T16:03:15.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586098.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-252.svg",
-      "imageCaption": "Обложка рубрики: Дальнобойный Wi-Fi своими руками. Две платы ESP32 доставят интернет ту",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-securitylab-3588d65441",
-      "code": "C-253",
-      "category": "security",
-      "title": "Раньше хватало перезагрузки, теперь приходится менять оборудование. Хакеры нашли способ ломать технику удалённо",
-      "summary": "Избежать беды помогают скучные правила, до которых вечно не доходят руки.",
-      "body": [
-        "Избежать беды помогают скучные правила, до которых вечно не доходят руки."
-      ],
-      "tags": [
-        "Отчеты/"
-      ],
-      "sourceName": "SecurityLab",
-      "sourceUrl": "https://www.securitylab.ru/news/586096.php",
-      "publishedAt": "2027-01-01T14:03:51.000Z",
-      "readMin": 1,
-      "icon": "🛡️",
-      "accent": "emerald",
-      "proofs": [
-        {
-          "label": "Первоисточник (SecurityLab)",
-          "url": "https://www.securitylab.ru/news/586096.php"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «SecurityLab»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/c-253.svg",
-      "imageCaption": "Обложка рубрики: Раньше хватало перезагрузки, теперь приходится менять оборудование. Ха",
-      "imageCredit": "Games News · локальная обложка"
-    },
-    {
-      "id": "auto-nplus1-07f1d973c5",
-      "code": "S-100",
-      "category": "science",
-      "title": "Квадрантиды и суперлуние",
-      "summary": "Утреннее небо в новом году озарит яркий блеск Венеры. Также в январе нас ждут максимум метеорного потока Квадрантиды и довольно большая полная Луна. Рассказываем о главных астрономических событиях первого месяца 2027 год",
-      "body": [
-        "Утреннее небо в новом году озарит яркий блеск Венеры. Также в январе нас ждут максимум метеорного потока Квадрантиды и довольно большая полная Луна. Рассказываем о главных астрономических событиях первого месяца 2027 года."
-      ],
-      "tags": [
-        "N+1 Наука"
-      ],
-      "sourceName": "N+1 Наука",
-      "sourceUrl": "https://nplus1.ru/blog/2027/01/01/astrocast-january",
-      "publishedAt": "2027-01-01T14:00:00.000Z",
-      "readMin": 1,
-      "icon": "🔬",
-      "accent": "indigo",
-      "proofs": [
-        {
-          "label": "Первоисточник (N+1 Наука)",
-          "url": "https://nplus1.ru/blog/2027/01/01/astrocast-january"
-        }
-      ],
-      "factCheck": {
-        "verified": true,
-        "checkedAt": "2027-01-01",
-        "method": "Сверка заголовка и ссылки с первоисточником «N+1 Наука»; текст очищен от HTML/скриптов и проверен 10-проходным Games Antivirus."
-      },
-      "comments": [],
-      "pinned": false,
-      "autoPosted": true,
-      "image": "site/assets/news/s-100.svg",
-      "imageCaption": "Обложка рубрики: Квадрантиды и суперлуние",
-      "imageCredit": "Games News · локальная обложка"
     },
     {
       "id": "s301-voyager-1-one-light-day",
