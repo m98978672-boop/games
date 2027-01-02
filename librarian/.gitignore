@@ -1,0 +1,16 @@
+# данные и сборки «Библиотекаря» — не для git
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+
+# локальные данные агента (каталог памяти, настройки с ключами, журнал)
+data/
+*.sqlite3
+*.sqlite3-journal
+demo-cloud.json
+catalog.json
+config.json
+audit.jsonl
+app.lock

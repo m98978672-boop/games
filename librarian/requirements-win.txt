@@ -1,0 +1,7 @@
+# Необязательные пакеты для Windows. Ядро работает и без них:
+# без pywebview откроется системный браузер, без pystray — не будет иконки в трее.
+#
+#   python -m pip install -r requirements-win.txt
+pywebview>=5.0      # окно чата на системном Edge WebView2
+pystray>=0.19       # иконка в трее
+pillow>=10.0        # картинка для трея

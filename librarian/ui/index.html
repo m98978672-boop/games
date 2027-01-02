@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
+<title>Библиотекарь</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="app" id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26"><rect x="3" y="5" width="5" height="22" rx="1.6" fill="currentColor" opacity=".55"/><rect x="10" y="5" width="5" height="22" rx="1.6" fill="currentColor" opacity=".8"/><rect x="17" y="5" width="5" height="22" rx="1.6" fill="currentColor"/><path d="M24 7l4 18" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" opacity=".35"/></svg>
+      </div>
+      <div>
+        <h1>Библиотекарь</h1>
+        <p id="mode-line" class="muted small">подключение к локальному ядру…</p>
+      </div>
+    </div>
+    <div class="pills">
+      <span class="pill" id="pill-thermal" title="Температура и режим торможения">🌡 —</span>
+      <span class="pill" id="pill-memory" title="Страниц в каталоге памяти">📚 —</span>
+      <span class="pill" id="pill-model" title="Активная модель">⚙ демо-разум</span>
+      <button class="icon-btn" id="btn-panel" title="Панель памяти и настроек">☰</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="chat">
+      <div class="messages" id="messages" aria-live="polite"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <textarea id="input" rows="1" placeholder="Спросите или скажите «запомни: …»  (Enter — отправить, Shift+Enter — новая строка)"></textarea>
+        <div class="composer-actions">
+          <button type="button" class="ghost" id="btn-remember" title="Сохранить факт страницей в облако">＋ Запомнить</button>
+          <button type="submit" class="send" id="btn-send">Отправить</button>
+        </div>
+      </form>
+      <div class="hint small muted" id="hint">
+        Память живёт в облаке: локально хранятся только заголовки и адреса страниц.
+      </div>
+    </section>
+
+    <aside class="panel" id="panel" aria-label="Панель памяти">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="memory" role="tab">Память</button>
+        <button class="tab" data-tab="thermal" role="tab">Тепло</button>
+        <button class="tab" data-tab="journal" role="tab">Журнал</button>
+        <button class="tab" data-tab="settings" role="tab">Настройки</button>
+      </nav>
+
+      <div class="tab-body" data-body="memory">
+        <div class="row">
+          <input id="search" type="search" placeholder="Поиск по каталогу…" />
+          <button class="ghost" id="btn-sync" title="Синхронизировать каталог из облака">⟳</button>
+        </div>
+        <ul class="pages" id="pages"></ul>
+        <div class="card muted small" id="memory-stats">—</div>
+      </div>
+
+      <div class="tab-body hidden" data-body="thermal">
+        <div class="card">
+          <div class="row between"><span>Температура</span><strong id="th-temp">—</strong></div>
+          <div class="row between"><span>Цель</span><strong id="th-target">60 °C</strong></div>
+          <div class="row between"><span>Режим</span><strong id="th-level">—</strong></div>
+          <div class="row between"><span>Источник датчика</span><strong id="th-source">—</strong></div>
+          <div class="row between"><span>Приоритет</span><strong id="th-prio">—</strong></div>
+          <div class="meter"><span id="th-bar"></span></div>
+          <p class="small muted" id="th-note"></p>
+        </div>
+        <p class="small muted">
+          Точные градусы возможны только при запущенном LibreHardwareMonitor
+          (HTTP 127.0.0.1:8085). Иначе агент работает в предельно осторожном режиме:
+          низкий приоритет, паузы, без фоновых задач.
+        </p>
+      </div>
+
+      <div class="tab-body hidden" data-body="journal">
+        <ul class="journal" id="journal"></ul>
+      </div>
+
+      <div class="tab-body hidden" data-body="settings">
+        <label class="field">Порог температуры, °C
+          <input type="number" id="cfg-target" min="40" max="100" step="1" />
+        </label>
+        <label class="field">Адрес облачной библиотеки (REST)
+          <input type="url" id="cfg-library" placeholder="https://ваш-бэкенд/api" />
+        </label>
+        <label class="field">Токен библиотеки
+          <input type="password" id="cfg-library-token" placeholder="(не задан)" />
+        </label>
+        <label class="field">URL модели (OpenAI-совместимый)
+          <input type="url" id="cfg-llm" placeholder="https://api.example/v1/chat/completions" />
+        </label>
+        <label class="field">Имя модели
+          <input type="text" id="cfg-model" placeholder="например qwen2.5-7b-instruct" />
+        </label>
+        <label class="field">Ключ модели
+          <input type="password" id="cfg-key" placeholder="(не задан)" />
+        </label>
+        <label class="switch"><input type="checkbox" id="cfg-write" /> Разрешить запись на диск (только в указанные папки)</label>
+        <label class="field">Папки для записи (через ;)
+          <input type="text" id="cfg-roots" placeholder="D:\Работа; D:\Заметки" />
+        </label>
+        <div class="row">
+          <button class="send" id="btn-save">Сохранить</button>
+          <button class="ghost" id="btn-shortcut" title="Создать ярлык на рабочем столе">Ярлык на рабочий стол</button>
+        </div>
+        <p class="small muted" id="cfg-result"></p>
+        <p class="small muted">
+          Windows защищена на уровне ядра агента: чтение и запись системных каталогов,
+          реестра автозапуска и разрушительные команды отклоняются и попадают в журнал.
+        </p>
+        <button class="danger" id="btn-quit">Завершить агента</button>
+      </div>
+    </aside>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
