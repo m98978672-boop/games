@@ -25,10 +25,9 @@ headless внутри процесса через модуль `bpy` из PyPI. 
 
 ## Установка
 
-```bash
-python3.11 -m venv .venv            # bpy 4.2 требует Python 3.11
-.venv/bin/pip install -r tools/blender-mcp/requirements.txt
-```
+Ничего ставить вручную не нужно. `run.sh` сам вызывает `setup.sh`, если окружения
+нет или `bpy` не грузится. `setup.sh` создаёт `.venv` (нужен `python3.11`) и ставит
+`bpy==4.2.0` и `mcp` из PyPI. Переменная `BLENDER_MCP_VENV` меняет путь к окружению.
 
 ## Запуск
 
