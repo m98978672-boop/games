@@ -41,6 +41,6 @@ youtube-bot/data/help-cache.json
 /kvenya/letsplay/audio/*.wav
 /kvenya/letsplay/*.mp4
 
-# Blender MCP: заглушки системных библиотек и результаты рендера
+# Blender MCP: заглушки системных библиотек (модели и рендеры хранятся в репозитории)
 /tools/blender-mcp/stubs/build/
-/tools/blender-mcp/output/
+/tools/blender-mcp/server.log

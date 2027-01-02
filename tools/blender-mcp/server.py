@@ -19,8 +19,13 @@ from pathlib import Path
 from mcp.server.fastmcp import FastMCP
 
 HERE = Path(__file__).resolve().parent
-OUTPUT = Path(os.environ.get("BLENDER_MCP_OUTPUT", HERE / "output"))
-OUTPUT.mkdir(parents=True, exist_ok=True)
+# Результаты сохраняются внутри репозитория (папки отслеживаются Git):
+#   models/  — .blend и .glb
+#   renders/ — PNG-рендеры
+MODELS = Path(os.environ.get("BLENDER_MCP_MODELS", HERE / "models"))
+RENDERS = Path(os.environ.get("BLENDER_MCP_RENDERS", HERE / "renders"))
+MODELS.mkdir(parents=True, exist_ok=True)
+RENDERS.mkdir(parents=True, exist_ok=True)
 
 HTTP_MODE = "--http" in sys.argv
 HOST = os.environ.get("BLENDER_MCP_HOST", "0.0.0.0" if HTTP_MODE else "127.0.0.1")
@@ -61,12 +66,12 @@ mcp = FastMCP(
 )
 
 
-def _safe_name(name: str, suffix: str) -> Path:
-    """Имя файла внутри OUTPUT, без путей и с нужным расширением."""
+def _safe_name(name: str, suffix: str, folder: Path) -> Path:
+    """Имя файла внутри folder, без путей и с нужным расширением."""
     clean = Path(name).name or "untitled"
     if not clean.lower().endswith(suffix):
         clean += suffix
-    return OUTPUT / clean
+    return folder / clean
 
 
 def _reset_empty() -> None:
@@ -75,13 +80,13 @@ def _reset_empty() -> None:
 
 @mcp.tool()
 def blender_execute_code(code: str) -> str:
-    """Выполнить Python-код в Blender (доступны `bpy` и `OUTPUT_DIR`).
+    """Выполнить Python-код в Blender (доступны `bpy`, `MODELS_DIR`, `RENDERS_DIR`).
 
     Возвращает stdout и, при ошибке, трассировку. Это основной способ
     строить сцену: создавать объекты, материалы, модификаторы, анимацию.
     Код выполняется без песочницы, используйте только доверенные скрипты.
     """
-    namespace = {"bpy": bpy, "OUTPUT_DIR": str(OUTPUT), "__name__": "__blender_mcp__"}
+    namespace = {"bpy": bpy, "MODELS_DIR": str(MODELS), "RENDERS_DIR": str(RENDERS), "__name__": "__blender_mcp__"}
     with _bpy_call() as buf:
         try:
             exec(compile(code, "<blender_execute_code>", "exec"), namespace)
@@ -137,7 +142,7 @@ def blender_render(
     engine = engine.upper()
     if engine not in ("CYCLES", "BLENDER_EEVEE"):
         return f"ERROR: неизвестный engine {engine!r}"
-    path = _safe_name(filename, ".png")
+    path = _safe_name(filename, ".png", RENDERS)
     with _bpy_call():
         scene = bpy.context.scene
         if scene.camera is None:
@@ -157,17 +162,26 @@ def blender_render(
 
 @mcp.tool()
 def blender_save_blend(filename: str = "scene.blend") -> str:
-    """Сохранить сцену в .blend внутри папки output."""
-    path = _safe_name(filename, ".blend")
+    """Сохранить сцену в .blend в папку models (внутри репозитория)."""
+    path = _safe_name(filename, ".blend", MODELS)
     with _bpy_call():
         bpy.ops.wm.save_as_mainfile(filepath=str(path), compress=True)
     return f"OK: {path}"
 
 
 @mcp.tool()
+def blender_export_glb(filename: str = "model.glb") -> str:
+    """Экспортировать сцену в .glb (glTF) в папку models: удобно для веба и Three.js."""
+    path = _safe_name(filename, ".glb", MODELS)
+    with _bpy_call():
+        bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB")
+    return f"OK: {path}"
+
+
+@mcp.tool()
 def blender_open_blend(filename: str) -> str:
     """Открыть .blend из папки output и заменить текущую сцену."""
-    path = _safe_name(filename, ".blend")
+    path = _safe_name(filename, ".blend", MODELS)
     if not path.exists():
         return f"ERROR: файл не найден: {path.name}"
     with _bpy_call():
@@ -185,8 +199,10 @@ def blender_reset_scene() -> str:
 
 @mcp.tool()
 def blender_list_output() -> list[str]:
-    """Список файлов в папке output (рендеры, .blend)."""
-    return sorted(p.name for p in OUTPUT.iterdir() if p.is_file())
+    """Список сохранённых файлов: models/ и renders/."""
+    files = [f"models/{p.name}" for p in MODELS.iterdir() if p.is_file()]
+    files += [f"renders/{p.name}" for p in RENDERS.iterdir() if p.is_file()]
+    return sorted(files)
 
 
 if __name__ == "__main__":

@@ -77,4 +77,20 @@ tools/blender-mcp/run.sh --http &                       # сервер на 127.
 .venv/bin/python tools/blender-mcp/cli.py scene
 ```
 
-Готовые сцены лежат в `scenes/`. Рендеры и `.blend` пишутся в `output/` (в `.gitignore`).
+Готовые сцены лежат в `scenes/`.
+
+## Куда сохраняется результат
+
+Всё пишется внутри репозитория и коммитится в Git:
+- `models/`: `.blend` и `.glb` (`blender_save_blend`, `blender_export_glb`)
+- `renders/`: PNG (`blender_render`)
+
+## Лаунчер
+
+```bash
+tools/blender-mcp/start.sh            # поднять сервер (окружение ставится само)
+tools/blender-mcp/start.sh --build    # то же + построить дом из scenes/build_house.py
+tools/blender-mcp/start.sh --stdio    # режим для MCP-клиента по stdio
+```
+
+Примеры моделей: `scenes/build_house.py` → `models/house.blend`, `models/house.glb`, `renders/house.png`.
